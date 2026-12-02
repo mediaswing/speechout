@@ -1,0 +1,5 @@
+# Binary test documents must never have their line endings changed.
+tests/** -text
+
+# Sounds built into the app.
+assets/sounds/*.wav -text

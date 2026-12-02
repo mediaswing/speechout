@@ -1,0 +1,6 @@
+These sounds are from Freesound (https://freesound.org/), under the CC0 License.
+
+success.wav  "Success" by kagateni (Freesound sound 404358), with the silence
+             at the start removed, cut to 1.2 seconds and faded out
+failure.wav  "Failure/Wrong Action" by gabrielaraujo (Freesound sound 242503)
+alert.wav    "Soft Alert" by ethraiel (Freesound sound 362650)
