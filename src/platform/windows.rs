@@ -166,6 +166,7 @@ pub fn start_ollama() -> bool {
     let Some(dir) = dirs::data_local_dir().map(|d| d.join("Programs").join("Ollama")) else { return false };
     let tray = dir.join("ollama app.exe");
     let server = dir.join("ollama.exe");
+    let is_server = !tray.is_file();
     let mut command = if tray.is_file() {
         std::process::Command::new(tray)
     } else if server.is_file() {
@@ -180,6 +181,12 @@ pub fn start_ollama() -> bool {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
+        .map(|child| {
+            // The tray app is Ollama's own, and stays when this app exits.
+            if is_server {
+                super::keep_started_ollama(child);
+            }
+        })
         .is_ok()
 }
 

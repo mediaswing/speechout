@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are kept: `commonspeech.log` for this run, then `commonspeech.log.1` and
   `commonspeech.log.2`. Moving the log to another folder begins a new log there.
 
+### Fixed
+
+- Pressing Read Aloud or Save as MP3 while a file or image is still being
+  opened or described no longer fails with the error sound. It now waits and
+  goes ahead when the file is ready; Escape cancels it.
+- Quitting the app stops the Ollama server it started to describe an image.
+  The server used to keep running, so macOS still counted the app as open: its
+  icon stayed in the Dock and Finder wouldn't move it to the Bin.
+
 ## [5.3.0] - 2026-12-03
 
 ### Added

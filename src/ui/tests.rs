@@ -895,6 +895,48 @@ fn a_failed_job_leaves_a_file_being_opened_alone() {
 }
 
 #[test]
+fn saving_while_a_file_is_being_opened_waits_for_it_without_an_error() {
+    let (mut h, script) = window();
+    let a = app_mut(&mut h);
+    a.loading = Some("photo.HEIC".to_owned());
+    a.load_id = 4;
+    a.save_as_mp3();
+    assert!(!a.status.error, "{}", a.status.text);
+    assert_eq!(a.status.text, "photo.HEIC will be saved as an MP3 file when it is ready. Press Escape to stop.");
+    assert!(script.asked.borrow().is_empty(), "no save dialog yet");
+    a.file_loaded(4, Ok("A red square.".to_owned()));
+    assert_eq!(script.asked.borrow().as_slice(), ["Save the speech as an MP3 file: photo.mp3"]);
+}
+
+#[test]
+fn reading_while_a_file_is_being_opened_can_be_stopped() {
+    let (mut h, script) = window();
+    let a = app_mut(&mut h);
+    a.loading = Some("photo.HEIC".to_owned());
+    a.load_id = 5;
+    a.read_aloud();
+    assert!(!a.status.error);
+    a.stop();
+    assert!(a.after_loading.is_none());
+    a.file_loaded(5, Ok("A red square.".to_owned()));
+    assert!(a.job.is_none());
+    assert!(script.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_file_that_fails_to_open_drops_the_waiting_action() {
+    let (mut h, _) = window();
+    let a = app_mut(&mut h);
+    a.loading = Some("photo.HEIC".to_owned());
+    a.load_id = 6;
+    a.read_aloud();
+    a.file_loaded(6, Err("could not be described".to_owned()));
+    assert!(a.after_loading.is_none());
+    assert!(a.job.is_none());
+    assert!(a.status.error);
+}
+
+#[test]
 fn stop_goes_to_the_job_before_a_file_being_opened() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);

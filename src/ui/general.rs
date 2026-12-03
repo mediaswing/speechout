@@ -121,6 +121,7 @@ impl App {
         let name = display_name(&path);
         self.load_id += 1;
         self.opened = None;
+        self.after_loading = None;
         let verb = if kind.is_image() { "Describing" } else { "Opening" };
         self.set_info(format!("{verb} {name}."));
         self.loading = Some(name);
@@ -137,6 +138,7 @@ impl App {
             return;
         }
         let name = self.loading.take().unwrap_or_default();
+        let after = self.after_loading.take().filter(|_| self.source == Source::File);
         match result {
             Ok(text) => {
                 let words = text.split_whitespace().count();
@@ -145,7 +147,11 @@ impl App {
                     preview.push_str("\n\nThis box shows only the start of the text. All of it is read aloud and saved.");
                 }
                 self.opened = Some(Opened { text: Arc::new(text), preview, name: name.clone() });
-                self.set_success(format!("{name} is ready to read aloud: {words} words."));
+                match after {
+                    Some(JobKind::Speaking) => self.read_aloud(),
+                    Some(JobKind::Saving) => self.save_as_mp3(),
+                    None => self.set_success(format!("{name} is ready to read aloud: {words} words.")),
+                }
             }
             Err(e) => self.set_error(format!("{name}: {e}")),
         }
@@ -190,7 +196,23 @@ impl App {
         Ok(SpeechJob { text, provider, key, voice, wordlists })
     }
 
+    /// While a file is being opened, notes that `kind` should be done once it
+    /// is ready, and says so. Returns whether it did.
+    fn wait_for_loading(&mut self, kind: JobKind) -> bool {
+        let Some(name) = self.loading.clone().filter(|_| self.source == Source::File) else { return false };
+        let what = match kind {
+            JobKind::Speaking => "read aloud",
+            JobKind::Saving => "saved as an MP3 file",
+        };
+        self.after_loading = Some(kind);
+        self.set_info(format!("{name} will be {what} when it is ready. Press Escape to stop."));
+        true
+    }
+
     pub(super) fn read_aloud(&mut self) {
+        if self.wait_for_loading(JobKind::Speaking) {
+            return;
+        }
         let job = match self.speech_job() {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
@@ -203,6 +225,9 @@ impl App {
     }
 
     pub(super) fn save_as_mp3(&mut self) {
+        if self.wait_for_loading(JobKind::Saving) {
+            return;
+        }
         let job = match self.speech_job() {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
@@ -271,6 +296,7 @@ impl App {
         } else if let Some(name) = self.loading.take() {
             // The work can't be interrupted, but its answer will be ignored.
             self.load_id += 1;
+            self.after_loading = None;
             self.set_info(format!("Stopped opening {name}."));
         } else {
             self.set_info("Nothing is being read aloud.");

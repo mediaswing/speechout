@@ -161,6 +161,9 @@ pub struct App {
     /// Which request to open a file is the latest. Answers to others are ignored.
     load_id: u64,
     loading: Option<String>,
+    /// Read Aloud or Save to MP3 was pressed while the file was still being
+    /// opened, so it is done when the file is ready.
+    after_loading: Option<JobKind>,
     job: Option<(JobKind, Arc<Control>)>,
     paused: bool,
     progress: f32,
@@ -247,6 +250,7 @@ impl App {
             opened: None,
             load_id: 0,
             loading: None,
+            after_loading: None,
             job: None,
             paused: false,
             progress: 0.0,
@@ -478,5 +482,12 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
+    }
+
+    /// Called on closing the window and on Cmd+Q, after which macOS ends the
+    /// app without returning to `main`.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        crate::platform::stop_started_ollama();
+        log::info!("Exiting");
     }
 }

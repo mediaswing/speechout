@@ -7,6 +7,8 @@
 //! * `synthesize(text, voice_id)`: speak text with a built-in voice, as WAV bytes.
 //! * `heic_to_jpeg(path)`: convert a HEIF/HEIC photo into JPEG bytes.
 //! * `start_ollama()`: start an installed Ollama, returning whether it tried.
+//!   A server it starts itself is handed to `keep_started_ollama`, so that
+//!   `stop_started_ollama` can stop it when the app exits.
 //! * `whisper_programs()`, `whisper_installer()` and `WHISPER_HELP`: where
 //!   whisper.cpp is usually installed, how to install it if the system has a
 //!   way (only ever used once the user agrees), and what to tell them if not.
@@ -39,3 +41,71 @@ pub use imp::{
     WHISPER_HELP, create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices,
     whisper_installer, whisper_programs,
 };
+
+/// The Ollama server this app started, if it started one itself rather than
+/// opening Ollama's own app.
+static STARTED_OLLAMA: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+
+/// How long the server gets to shut down tidily before it is ended.
+const OLLAMA_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Remembers the server just started, so it can be stopped on exit.
+fn keep_started_ollama(child: std::process::Child) {
+    if let Ok(mut started) = STARTED_OLLAMA.lock() {
+        *started = Some(child);
+    }
+}
+
+/// Stops the Ollama server this app started, if any. It would otherwise outlive
+/// the app, and macOS counts it as part of the app: the Dock keeps showing the
+/// app as open and Finder won't let it be moved to the Bin.
+pub fn stop_started_ollama() {
+    let Some(mut child) = STARTED_OLLAMA.lock().ok().and_then(|mut started| started.take()) else { return };
+    if let Ok(Some(_)) = child.try_wait() {
+        return;
+    }
+    log::info!("Stopping the Ollama server this app started");
+    // Asked politely first on macOS and Linux, so it stops the model runners it
+    // started too.
+    #[cfg(unix)]
+    {
+        let asked = std::process::Command::new("/bin/kill")
+            .arg("-TERM")
+            .arg(child.id().to_string())
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if asked {
+            let end = std::time::Instant::now() + OLLAMA_STOP_WAIT;
+            while std::time::Instant::now() < end {
+                if let Ok(Some(_)) = child.try_wait() {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_started_server_is_stopped() {
+        let child = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
+        let pid = child.id();
+        keep_started_ollama(child);
+        let started = std::time::Instant::now();
+        stop_started_ollama();
+        assert!(started.elapsed() < OLLAMA_STOP_WAIT, "sleep stops on SIGTERM");
+        let alive = std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).status().unwrap().success();
+        assert!(!alive);
+        // Nothing is left to stop.
+        stop_started_ollama();
+    }
+}

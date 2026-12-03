@@ -114,6 +114,7 @@ pub fn start_ollama() -> bool {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
+        .map(super::keep_started_ollama)
         .is_ok()
 }
 
