@@ -46,7 +46,9 @@ pub use imp::{
 /// opening Ollama's own app.
 static STARTED_OLLAMA: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 
-/// How long the server gets to shut down tidily before it is ended.
+/// How long the server gets to shut down tidily before it is ended. Windows
+/// has no polite way to ask, so there it is ended straight away.
+#[cfg(unix)]
 const OLLAMA_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Remembers the server just started, so it can be stopped on exit.
