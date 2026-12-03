@@ -1,5 +1,7 @@
 //! The debug log: a file in a folder the user can choose on the Settings tab,
-//! which can change while the app runs.
+//! which can change while the app runs. Each start of the app begins a new log,
+//! and only the three most recent are kept: `commonspeech.log` for this run,
+//! then `commonspeech.log.1` and `commonspeech.log.2` for the runs before it.
 //!
 //! The log holds what the app did and what went wrong. It never holds API keys
 //! or the text being read, and only this app's own messages are recorded at
@@ -15,13 +17,15 @@ use anyhow::{Context, bail};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
 pub const LOG_FILE: &str = "commonspeech.log";
-/// When the log reaches this size it is moved aside, so it can't fill the disk.
-const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
+/// How many logs a folder keeps, this run's included.
+const KEEP_LOGS: usize = 3;
 
-static LOGGER: FileLogger = FileLogger { file: Mutex::new(None) };
+static LOGGER: FileLogger = FileLogger { file: Mutex::new(None), dir: Mutex::new(None) };
 
 struct FileLogger {
     file: Mutex<Option<File>>,
+    /// The folder the log is in, so choosing it again keeps writing this run's log.
+    dir: Mutex<Option<PathBuf>>,
 }
 
 impl Log for FileLogger {
@@ -69,22 +73,39 @@ fn format_time(seconds: u64) -> String {
     format!("{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
-/// Opens the log in `dir`, creating the folder if needed. The folder is the
+/// The name of the log from `runs_ago` runs before this one.
+fn log_name(runs_ago: usize) -> String {
+    if runs_ago == 0 { LOG_FILE.to_owned() } else { format!("{LOG_FILE}.{runs_ago}") }
+}
+
+/// Moves each log in `dir` one run older, dropping the oldest, so a new log can
+/// begin. Earlier versions moved a full log to `.old`; that goes too.
+fn rotate(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(format!("{LOG_FILE}.old")));
+    let _ = std::fs::remove_file(dir.join(log_name(KEEP_LOGS - 1)));
+    for runs_ago in (0..KEEP_LOGS - 1).rev() {
+        let _ = std::fs::rename(dir.join(log_name(runs_ago)), dir.join(log_name(runs_ago + 1)));
+    }
+}
+
+/// Opens the log in `dir`, creating the folder if needed. With `fresh`, the
+/// logs already there are moved one run older and a new log begins. The folder is the
 /// user's to choose, so its permissions are left alone, but the file is private
 /// as document names can be sensitive. A symbolic link in place of the log is
 /// refused, so writing can't be redirected onto another file.
-fn open_log(dir: &Path) -> anyhow::Result<(File, PathBuf)> {
+fn open_log(dir: &Path, fresh: bool) -> anyhow::Result<(File, PathBuf)> {
     if !dir.is_absolute() {
         bail!("the log folder must be a full path, such as {}", crate::store::data_dir().join("logs").display());
     }
     std::fs::create_dir_all(dir).with_context(|| format!("could not create the folder {}", dir.display()))?;
     let path = dir.join(LOG_FILE);
-    match std::fs::symlink_metadata(&path) {
-        Ok(meta) if !meta.file_type().is_file() => bail!("{} is not an ordinary file", path.display()),
-        Ok(meta) if meta.len() > MAX_LOG_BYTES => {
-            let _ = std::fs::rename(&path, dir.join(format!("{LOG_FILE}.old")));
-        }
-        _ => {}
+    if let Ok(meta) = std::fs::symlink_metadata(&path)
+        && !meta.file_type().is_file()
+    {
+        bail!("{} is not an ordinary file", path.display());
+    }
+    if fresh {
+        rotate(dir);
     }
     crate::platform::create_private_file(&path).with_context(|| format!("could not write to {}", path.display()))?;
     let file = std::fs::OpenOptions::new()
@@ -107,12 +128,17 @@ pub fn init(dir: &Path) -> anyhow::Result<PathBuf> {
     set_dir(dir)
 }
 
-/// Moves the log to `dir`. If that fails, the log stays where it was.
+/// Moves the log to `dir`, where it begins a new log unless it is already
+/// there. If that fails, the log stays where it was.
 pub fn set_dir(dir: &Path) -> anyhow::Result<PathBuf> {
-    let (file, path) = open_log(dir)?;
+    let Ok(mut current_dir) = LOGGER.dir.lock() else { bail!("the log is unavailable") };
+    let fresh = current_dir.as_deref() != Some(dir);
+    let (file, path) = open_log(dir, fresh)?;
     if let Ok(mut current) = LOGGER.file.lock() {
         *current = Some(file);
     }
+    *current_dir = Some(dir.to_owned());
+    drop(current_dir);
     log::info!("{} {} logging to {}", crate::APP_TITLE, env!("CARGO_PKG_VERSION"), path.display());
     Ok(path)
 }
@@ -132,7 +158,7 @@ mod tests {
     fn makes_the_folder_and_a_private_file() {
         let dir = tempfile::tempdir().unwrap();
         let logs = dir.path().join("a").join("b");
-        let (_file, path) = open_log(&logs).unwrap();
+        let (_file, path) = open_log(&logs, true).unwrap();
         assert_eq!(path, logs.join(LOG_FILE));
         #[cfg(unix)]
         {
@@ -143,16 +169,35 @@ mod tests {
 
     #[test]
     fn refuses_relative_folders() {
-        assert!(open_log(Path::new("logs")).is_err());
+        assert!(open_log(Path::new("logs"), true).is_err());
     }
 
     #[test]
-    fn moves_a_full_log_aside() {
+    fn each_start_begins_a_new_log_and_keeps_the_last_three() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(LOG_FILE), vec![b'x'; MAX_LOG_BYTES as usize + 1]).unwrap();
-        open_log(dir.path()).unwrap();
-        assert_eq!(std::fs::metadata(dir.path().join(LOG_FILE)).unwrap().len(), 0);
-        assert!(dir.path().join(format!("{LOG_FILE}.old")).exists());
+        std::fs::write(dir.path().join(format!("{LOG_FILE}.old")), b"from an old version").unwrap();
+        for run in 1..=5 {
+            let (mut file, _) = open_log(dir.path(), true).unwrap();
+            write!(file, "run {run}").unwrap();
+        }
+        let read = |runs_ago| std::fs::read_to_string(dir.path().join(log_name(runs_ago))).unwrap();
+        assert_eq!(read(0), "run 5");
+        assert_eq!(read(1), "run 4");
+        assert_eq!(read(2), "run 3");
+        let mut names: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        assert_eq!(names, ["commonspeech.log", "commonspeech.log.1", "commonspeech.log.2"]);
+    }
+
+    #[test]
+    fn reopening_without_a_fresh_start_keeps_writing_the_same_log() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut file, _) = open_log(dir.path(), true).unwrap();
+        write!(file, "one ").unwrap();
+        let (mut file, _) = open_log(dir.path(), false).unwrap();
+        write!(file, "two").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap(), "one two");
+        assert!(!dir.path().join(log_name(1)).exists());
     }
 
     #[cfg(unix)]
@@ -162,7 +207,7 @@ mod tests {
         let target = dir.path().join("precious.txt");
         std::fs::write(&target, b"keep").unwrap();
         std::os::unix::fs::symlink(&target, dir.path().join(LOG_FILE)).unwrap();
-        assert!(open_log(dir.path()).is_err());
+        assert!(open_log(dir.path(), true).is_err());
     }
 
     #[test]

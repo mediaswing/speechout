@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Each start of the app begins a new debug log, and only the three most recent
+  are kept: `commonspeech.log` for this run, then `commonspeech.log.1` and
+  `commonspeech.log.2`. Moving the log to another folder begins a new log there.
+
 ## [5.3.0] - 2026-12-03
 
 ### Added
