@@ -42,18 +42,79 @@ impl Heard {
     pub fn seconds(&self) -> f32 {
         self.samples.len() as f32 / RATE as f32
     }
+
+    /// What was found, without the samples, which a playlist can't keep for
+    /// every track at once.
+    pub fn summary(&self) -> Summary {
+        Summary { seconds: self.seconds(), verdict: self.verdict, shortened: self.shortened, made_here: self.made_here }
+    }
+}
+
+/// What hearing one track of a playlist found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Summary {
+    pub seconds: f32,
+    pub verdict: Verdict,
+    pub shortened: bool,
+    pub made_here: bool,
+}
+
+impl Summary {
+    /// Whether it is worth transcribing without being asked.
+    pub fn wanted(&self) -> bool {
+        self.verdict.is_speech() && !self.made_here
+    }
+}
+
+/// A finished transcript, and for a playlist, how its tracks went.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transcript {
+    pub text: String,
+    /// What was said, leaving out track names and notes.
+    pub words: usize,
+    /// Tracks transcribed, and tracks that couldn't be.
+    pub tracks: usize,
+    pub failed: usize,
+    /// Stopped before every track was done.
+    pub stopped: bool,
+}
+
+impl Transcript {
+    pub fn of_one(text: String) -> Self {
+        let words = text.split_whitespace().count();
+        Self { text, words, tracks: 1, failed: 0, stopped: false }
+    }
+}
+
+/// Starts the note in a playlist's transcript under a track that couldn't be
+/// transcribed.
+const NOT_TRANSCRIBED: &str = "(Not transcribed: ";
+
+/// Adds one track's transcript, or why there isn't one, under its name.
+pub fn add_section(transcript: &mut String, name: &str, text: Result<&str, &str>) {
+    if !transcript.is_empty() {
+        transcript.push_str("\n\n");
+    }
+    transcript.push_str(name);
+    transcript.push_str("\n\n");
+    match text {
+        Ok(text) => transcript.push_str(text),
+        Err(reason) => {
+            transcript.push_str(NOT_TRANSCRIBED);
+            transcript.push_str(reason.trim_end_matches('.'));
+            transcript.push_str(".)");
+        }
+    }
 }
 
 /// Decodes an audio file and judges whether it is speech.
-pub fn listen(path: &Path) -> anyhow::Result<Heard> {
-    let file = std::fs::File::open(path).context("the file could not be opened")?;
-    let decoder = rodio::Decoder::try_from(file).context("this isn't audio that can be played, or it is damaged")?;
-    let (samples, shortened) = decode_16k_mono(decoder);
+pub fn listen(track: &crate::playlist::Track) -> anyhow::Result<Heard> {
+    let (samples, shortened) = decode_16k_mono(track.open()?);
     if samples.is_empty() {
         bail!("no sound could be read from it");
     }
     let verdict = detect::judge(&samples);
-    Ok(Heard { samples, verdict, shortened, made_here: crate::id3::made_here(path) })
+    Ok(Heard { samples, verdict, shortened, made_here: track.made_here() })
 }
 
 /// Mixes down to mono and resamples to 16 kHz as it decodes, so a long file
@@ -320,15 +381,16 @@ mod tests {
         let mp3 = dir.path().join("chord.mp3");
         let pcm = crate::audio::Pcm { samples: detect::tests::chord(3.0), rate: RATE };
         crate::audio::save_mp3(&pcm, &mp3).unwrap();
-        let heard = listen(&mp3).unwrap();
+        let file = crate::playlist::Track::File;
+        let heard = listen(&file(mp3)).unwrap();
         assert!((heard.seconds() - 3.0).abs() < 0.2, "{}", heard.seconds());
         assert!(!heard.verdict.is_speech());
         assert!(!heard.shortened);
 
         let junk = dir.path().join("junk.mp3");
         std::fs::write(&junk, b"this is not audio at all").unwrap();
-        assert!(listen(&junk).is_err());
-        assert!(listen(&dir.path().join("missing.mp3")).is_err());
+        assert!(listen(&file(junk)).is_err());
+        assert!(listen(&file(dir.path().join("missing.mp3"))).is_err());
     }
 
     #[test]
@@ -368,7 +430,7 @@ mod tests {
     fn real_transcription() {
         let path = std::env::var("E2E_AUDIO").expect("set E2E_AUDIO to an audio file");
         let model = std::env::var("E2E_MODEL").map(std::path::PathBuf::from).unwrap_or_else(|_| whisper::model_path());
-        let heard = listen(Path::new(&path)).unwrap();
+        let heard = listen(&crate::playlist::Track::File(path.into())).unwrap();
         println!("{:.0} seconds, {:?}", heard.seconds(), heard.verdict);
         let program = whisper::find_program(None).expect("whisper.cpp is installed");
         let text = transcribe(&program, &model, &heard.samples, &Control::default(), &|_| {}).unwrap().unwrap();

@@ -1,5 +1,5 @@
 //! Turning speech into sound: decoding what the voices produce, playing it,
-//! and encoding it as MP3.
+//! and encoding it as MP3. Also opens audio files (MP3, WAV, WMA) to play.
 
 use std::io::{Cursor, Write};
 use std::num::NonZero;
@@ -28,6 +28,148 @@ pub fn decode(bytes: Vec<u8>) -> anyhow::Result<Pcm> {
         interleaved.chunks(channels).map(|frame| frame.iter().sum::<f32>() / frame.len() as f32).collect()
     };
     Ok(Pcm { samples, rate })
+}
+
+/// Every ASF file, and so every WMA file, starts with this GUID.
+const ASF_HEADER: [u8; 16] = [
+    0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
+];
+
+const CANT_DECODE: &str = "this isn't audio that can be played, or it is damaged";
+
+/// Opens an audio file to be decoded as it is read: WMA with karbon-audio,
+/// anything else (MP3, WAV) with rodio. What it holds decides, not its name.
+pub fn open_file(path: &Path) -> anyhow::Result<Box<dyn rodio::Source + Send>> {
+    use std::io::{Read, Seek};
+    let mut file = std::fs::File::open(path).context("the file could not be opened")?;
+    let mut start = [0; 16];
+    let is_asf = file.read_exact(&mut start).is_ok() && start == ASF_HEADER;
+    file.rewind().context("the file could not be read")?;
+    if is_asf {
+        return Ok(Box::new(WmaSource::open(Box::new(file))?));
+    }
+    Ok(Box::new(rodio::Decoder::try_from(file).context(CANT_DECODE)?))
+}
+
+/// The same as [`open_file`], for audio already in memory, such as from a zip.
+pub fn open_bytes(bytes: Vec<u8>) -> anyhow::Result<Box<dyn rodio::Source + Send>> {
+    if bytes.starts_with(&ASF_HEADER) {
+        return Ok(Box::new(WmaSource::open(Box::new(Cursor::new(bytes)))?));
+    }
+    let len = bytes.len() as u64;
+    let decoder = rodio::Decoder::builder().with_data(Cursor::new(bytes)).with_byte_len(len).build();
+    Ok(Box::new(decoder.context(CANT_DECODE)?))
+}
+
+/// WMA, decoded a block at a time into interleaved samples for rodio.
+struct WmaSource {
+    decoder: Box<dyn karbon_audio::decoder::AudioDecoder>,
+    channels: rodio::ChannelCount,
+    rate: rodio::SampleRate,
+    total: Option<std::time::Duration>,
+    block: Vec<f32>,
+    at: usize,
+    done: bool,
+}
+
+impl WmaSource {
+    fn open(source: Box<dyn karbon_audio::decoder::ReadSeek>) -> anyhow::Result<Self> {
+        use karbon_audio::decoder::{DecoderOptions, SampleFormat, open_audio_decoder_from};
+        // Its own errors are in French, so they go to the log, not the user.
+        let decoder = open_audio_decoder_from(source, DecoderOptions::default()).map_err(|e| {
+            log::warn!("WMA decoder: {e}");
+            anyhow::anyhow!("this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged")
+        })?;
+        let spec = decoder.spec();
+        if matches!(spec.format, SampleFormat::Dsd) {
+            anyhow::bail!(CANT_DECODE);
+        }
+        let channels = NonZero::new(spec.channels).context(CANT_DECODE)?;
+        let rate = NonZero::new(spec.sample_rate).context(CANT_DECODE)?;
+        let total = decoder
+            .total_frames()
+            .map(|frames| std::time::Duration::from_secs_f64(frames as f64 / f64::from(spec.sample_rate)));
+        Ok(Self { decoder, channels, rate, total, block: Vec::new(), at: 0, done: false })
+    }
+
+    /// Fills `block` with the next block's samples. False at the end, or at
+    /// damage, after which what was decoded still plays.
+    fn refill(&mut self) -> bool {
+        use karbon_audio::decoder::AudioPlanes;
+        self.block.clear();
+        self.at = 0;
+        while self.block.is_empty() {
+            let block = match self.decoder.next_block() {
+                Ok(Some(block)) => block,
+                Ok(None) => return false,
+                Err(e) => {
+                    log::warn!("WMA decoding stopped early: {e}");
+                    return false;
+                }
+            };
+            let channels = usize::from(self.channels.get());
+            match block.planes {
+                AudioPlanes::Float(planes) if holds_block(planes, channels, block.frames) => {
+                    for i in 0..block.frames {
+                        self.block.extend(planes[..channels].iter().map(|plane| plane[i]));
+                    }
+                }
+                AudioPlanes::Int(planes) if holds_block(planes, channels, block.frames) => {
+                    let bits = match block.spec.format {
+                        karbon_audio::decoder::SampleFormat::Int { bits } => bits.clamp(1, 32),
+                        _ => 16,
+                    };
+                    let scale = 1.0 / (1u64 << (bits - 1)) as f32;
+                    for i in 0..block.frames {
+                        self.block.extend(planes[..channels].iter().map(|plane| plane[i] as f32 * scale));
+                    }
+                }
+                _ => {
+                    log::warn!("WMA decoding stopped early: a block didn't match the stream's {channels} channels");
+                    return false;
+                }
+            }
+        }
+        true
+    }
+}
+
+/// Whether there is a plane for every channel, each holding the whole block,
+/// so that reading them can't go past the end.
+fn holds_block<T>(planes: &[Vec<T>], channels: usize, frames: usize) -> bool {
+    planes.len() >= channels && planes[..channels].iter().all(|plane| plane.len() >= frames)
+}
+
+impl Iterator for WmaSource {
+    type Item = rodio::Sample;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.at == self.block.len() && (self.done || !self.refill()) {
+            self.done = true;
+            return None;
+        }
+        self.at += 1;
+        Some(self.block[self.at - 1] as rodio::Sample)
+    }
+}
+
+impl rodio::Source for WmaSource {
+    fn current_span_len(&self) -> Option<usize> {
+        // Blocks always hold whole frames, so the channel count never shifts.
+        None
+    }
+
+    fn channels(&self) -> rodio::ChannelCount {
+        self.channels
+    }
+
+    fn sample_rate(&self) -> rodio::SampleRate {
+        self.rate
+    }
+
+    fn total_duration(&self) -> Option<std::time::Duration> {
+        self.total
+    }
 }
 
 /// Linear interpolation, which is plenty for speech.
@@ -255,5 +397,54 @@ mod tests {
     #[test]
     fn garbage_is_an_error() {
         assert!(decode(b"not audio".to_vec()).is_err());
+    }
+
+    /// tests/tone.wma: one second of a 440 Hz sine at 1/8 amplitude, 22050 Hz
+    /// mono, made with `ffmpeg -f lavfi -i sine=frequency=440:sample_rate=22050:duration=1
+    /// -c:a wmav2 -b:a 32k`.
+    const WMA_TONE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/tone.wma");
+
+    #[test]
+    fn wma_decodes() {
+        use rodio::Source;
+        let source = open_file(Path::new(WMA_TONE)).unwrap();
+        assert_eq!((source.channels().get(), source.sample_rate().get()), (1, 22050));
+        let seconds = source.total_duration().unwrap().as_secs_f32();
+        assert!((0.9..1.2).contains(&seconds), "{seconds}");
+        let samples: Vec<f32> = source.collect();
+        assert!((20_000..26_000).contains(&samples.len()), "{}", samples.len());
+        // Skip the codec's start-up, then the tone should be loud enough and at 440 Hz.
+        let steady = &samples[4096..20_000];
+        let rms = (steady.iter().map(|s| s * s).sum::<f32>() / steady.len() as f32).sqrt();
+        assert!((0.07..0.11).contains(&rms), "{rms}");
+        let crossings = steady.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count() as f32;
+        let hz = crossings * 22050.0 / steady.len() as f32;
+        assert!((430.0..450.0).contains(&hz), "{hz}");
+    }
+
+    #[test]
+    fn wma_is_known_by_its_contents_not_its_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("misnamed.mp3");
+        std::fs::copy(WMA_TONE, &path).unwrap();
+        assert!(open_file(&path).unwrap().count() > 20_000);
+    }
+
+    #[test]
+    fn wma_and_mp3_decode_from_memory() {
+        assert!(open_bytes(std::fs::read(WMA_TONE).unwrap()).unwrap().count() > 20_000);
+        let mp3 = encode_mp3(&tone(22050, 0.5)).unwrap();
+        // The encoder pads and trims a little, as in mp3_round_trip_keeps_length.
+        assert!(open_bytes(mp3).unwrap().count() > 22050 / 4);
+        assert!(open_bytes(b"not audio".to_vec()).is_err());
+    }
+
+    #[test]
+    fn damaged_wma_is_an_error_in_english() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cut.wma");
+        std::fs::write(&path, &std::fs::read(WMA_TONE).unwrap()[..40]).unwrap();
+        let e = open_file(&path).err().unwrap().to_string();
+        assert!(e.contains("WMA file can't be played"), "{e}");
     }
 }

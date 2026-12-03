@@ -14,9 +14,10 @@ use anyhow::Context;
 use crate::audio::{self, Playback};
 use crate::document::{self, FileKind};
 use crate::id3;
+use crate::playlist::Track;
 use crate::speech::{self, Provider, Voice};
 use crate::store::AiKind;
-use crate::transcribe::{self, Heard, whisper};
+use crate::transcribe::{self, Heard, Summary, Transcript, whisper};
 use crate::update::{self, Version};
 use crate::vision::{self, LocalAi};
 use crate::wordlist::{Substitutions, Wordlist};
@@ -39,6 +40,10 @@ pub enum Msg {
     Failed(String),
     /// An audio file, heard and judged, numbered like `Loaded`.
     Heard(u64, Result<Arc<Heard>, String>),
+    /// How many of a playlist's tracks have been heard so far, then what was
+    /// found for each, numbered like `Heard`.
+    PlaylistHearing(u64, usize),
+    PlaylistHeard(u64, Vec<Result<Summary, String>>),
     /// The audio player finished: whether it got to the end, rather than being
     /// stopped. The number says which time Play was pressed.
     Played(u64, Result<bool, String>),
@@ -48,7 +53,7 @@ pub enum Msg {
     TranscribeStage(u64, String),
     TranscribeProgress(u64, f32),
     /// A transcript, or `None` if stopped. An error is ready for the status bar.
-    Transcribed(u64, Result<Option<String>, String>),
+    Transcribed(u64, Result<Option<Transcript>, String>),
     /// A newer version, if there is one, and whether the user asked.
     Update(Result<Option<Version>, String>, bool),
 }
@@ -454,7 +459,7 @@ pub fn hear(rep: &Reporter, id: u64, path: PathBuf) {
     rep.spawn_or(
         move |rep| {
             log::info!("Listening to an audio file");
-            let heard = transcribe::listen(&path).map(Arc::new).map_err(|e| {
+            let heard = transcribe::listen(&Track::File(path)).map(Arc::new).map_err(|e| {
                 log::warn!("Listening to an audio file failed: {e:#}");
                 sentence(&e)
             });
@@ -464,11 +469,34 @@ pub fn hear(rep: &Reporter, id: u64, path: PathBuf) {
     );
 }
 
-/// Plays an audio file, decoding it as it goes.
-pub fn play(rep: &Reporter, id: u64, control: Arc<Control>, path: PathBuf) {
+/// Listens to each track of a playlist in turn, keeping only what was found,
+/// until done or stopped.
+pub fn hear_playlist(rep: &Reporter, id: u64, control: Arc<Control>, tracks: Vec<Track>) {
     rep.spawn_or(
         move |rep| {
-            let result = run_play(&control, &path).map_err(|e| {
+            log::info!("Listening to a playlist of {} tracks", tracks.len());
+            let mut found = Vec::with_capacity(tracks.len());
+            for (i, track) in tracks.iter().enumerate() {
+                if control.stopped() {
+                    return;
+                }
+                rep.send(Msg::PlaylistHearing(id, i));
+                found.push(transcribe::listen(track).map(|heard| heard.summary()).map_err(|e| {
+                    log::warn!("Listening to a track of a playlist failed: {e:#}");
+                    sentence(&e)
+                }));
+            }
+            rep.send(Msg::PlaylistHeard(id, found));
+        },
+        move || Msg::PlaylistHeard(id, Vec::new()),
+    );
+}
+
+/// Plays a track, decoding it as it goes.
+pub fn play(rep: &Reporter, id: u64, control: Arc<Control>, track: Track) {
+    rep.spawn_or(
+        move |rep| {
+            let result = run_play(&control, &track).map_err(|e| {
                 log::warn!("Playing an audio file failed: {e:#}");
                 sentence(&e)
             });
@@ -478,9 +506,8 @@ pub fn play(rep: &Reporter, id: u64, control: Arc<Control>, path: PathBuf) {
     );
 }
 
-fn run_play(control: &Control, path: &Path) -> anyhow::Result<bool> {
-    let file = std::fs::File::open(path).context("the file could not be opened")?;
-    let decoder = rodio::Decoder::try_from(file).context("this isn't audio that can be played, or it is damaged")?;
+fn run_play(control: &Control, track: &Track) -> anyhow::Result<bool> {
+    let decoder = track.open()?;
     let playback = Playback::open()?;
     control.attach(playback.player());
     playback.append_source(decoder);
@@ -490,9 +517,16 @@ fn run_play(control: &Control, path: &Path) -> anyhow::Result<bool> {
     Ok(!control.stopped())
 }
 
+/// One file, already heard, or a playlist's tracks, each heard again as it
+/// comes, so only one is ever in memory.
+pub enum ToTranscribe {
+    One(Arc<Heard>),
+    Tracks(Vec<Track>),
+}
+
 /// What transcribing needs, decided on with the user beforehand.
 pub struct TranscribeJob {
-    pub heard: Arc<Heard>,
+    pub audio: ToTranscribe,
     /// The whisper.cpp program, or `None` to install it first with `install`.
     pub program: Option<PathBuf>,
     pub install: Option<whisper::Installer>,
@@ -514,7 +548,7 @@ pub fn transcribe(rep: &Reporter, id: u64, control: Arc<Control>, job: Transcrib
     );
 }
 
-fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob) -> anyhow::Result<Option<String>> {
+fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob) -> anyhow::Result<Option<Transcript>> {
     // Whole percentages only, so the window isn't woken thousands of times.
     let last = AtomicU32::new(u32::MAX);
     let progress = |p: f32| {
@@ -542,9 +576,60 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
         }
         last.store(u32::MAX, Ordering::Relaxed);
     }
-    rep.send(Msg::TranscribeStage(id, "Transcribing. This takes a while for a long recording.".to_owned()));
-    rep.send(Msg::TranscribeProgress(id, 0.0));
-    transcribe::transcribe(&program, &job.model, &job.heard.samples, control, &progress)
+    let tracks = match job.audio {
+        ToTranscribe::One(heard) => {
+            rep.send(Msg::TranscribeStage(id, "Transcribing. This takes a while for a long recording.".to_owned()));
+            rep.send(Msg::TranscribeProgress(id, 0.0));
+            let text = transcribe::transcribe(&program, &job.model, &heard.samples, control, &progress)?;
+            return Ok(text.map(Transcript::of_one));
+        }
+        ToTranscribe::Tracks(tracks) => tracks,
+    };
+    // Each track under its name. One that fails is noted and the rest go on,
+    // unless none can be done, which is reported as the first one's failure.
+    // Stopping keeps the tracks already done.
+    let count = tracks.len();
+    let mut out = Transcript { text: String::new(), words: 0, tracks: 0, failed: 0, stopped: false };
+    let mut first_error = None;
+    for (i, track) in tracks.iter().enumerate() {
+        let name = track.name();
+        let stage = format!("Transcribing track {} of {count} ({name}). This takes a while for a long recording.", i + 1);
+        rep.send(Msg::TranscribeStage(id, stage));
+        last.store(u32::MAX, Ordering::Relaxed);
+        let overall = |p: f32| progress((i as f32 + p.clamp(0.0, 1.0)) / count as f32);
+        overall(0.0);
+        let result = transcribe::listen(track).and_then(|heard| {
+            let text = transcribe::transcribe(&program, &job.model, &heard.samples, control, &overall)?;
+            Ok(text.map(|text| (text, heard.shortened)))
+        });
+        match result {
+            Ok(None) => out.stopped = true,
+            Ok(Some((mut text, shortened))) => {
+                out.words += text.split_whitespace().count();
+                if shortened {
+                    text.push_str("\n\n(Only its first two hours were transcribed.)");
+                }
+                transcribe::add_section(&mut out.text, &name, Ok(&text));
+                out.tracks += 1;
+            }
+            Err(e) => {
+                log::warn!("Transcribing a track of a playlist failed: {e:#}");
+                transcribe::add_section(&mut out.text, &name, Err(&format!("{e:#}")));
+                out.failed += 1;
+                first_error.get_or_insert(e);
+            }
+        }
+        if out.stopped || control.stopped() {
+            out.stopped = true;
+            break;
+        }
+    }
+    match first_error {
+        _ if out.stopped && out.tracks == 0 => Ok(None),
+        Some(e) if out.tracks == 0 => Err(e),
+        None if count == 0 => anyhow::bail!("there were no tracks to transcribe"),
+        _ => Ok(Some(out)),
+    }
 }
 
 pub fn display_name(path: &Path) -> String {

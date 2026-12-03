@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "commonspeech"
-version = "5.2.0"
+version = "5.3.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -764,6 +764,7 @@ dependencies = [
  "image",
  "jxl-oxide",
  "kamadak-exif",
+ "karbon-audio",
  "libheif-rs",
  "log",
  "mp3lame-encoder",
@@ -2285,6 +2286,21 @@ checksum = "8772c92c0f41c4a672cbdee6728253e5ae8fcc1c5eb5c6c676579565684bbf68"
 dependencies = [
  "mutate_once",
 ]
+
+[[package]]
+name = "karbon-audio"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "103c82960d53d6454b37c234d0e26d215368b6cfe4eb516b56859f814699c7c4"
+dependencies = [
+ "karbon-audio-lgpl",
+]
+
+[[package]]
+name = "karbon-audio-lgpl"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3034aaf5e6cb90eea015b0c4c5e80613fd92b63f0e209df84a382d593e46dd32"
 
 [[package]]
 name = "khronos_api"

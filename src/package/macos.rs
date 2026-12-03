@@ -58,6 +58,8 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
     // The embedded fonts' licence must travel with them.
     std::fs::write(contents.join("Resources/fonts-UFL.txt"), include_bytes!("../../assets/fonts/UFL.txt"))?;
     std::fs::write(contents.join("Resources/LICENSE.txt"), include_bytes!("../../LICENSE"))?;
+    // So must the LGPL of the built-in WMA decoder.
+    std::fs::write(contents.join("Resources/LGPL-2.1.txt"), include_bytes!("../../assets/licences/LGPL-2.1.txt"))?;
 
     // Ad hoc signature ("-" identity), with the hardened runtime on.
     run(

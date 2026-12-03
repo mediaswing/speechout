@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-03
+
+### Added
+
+- The Audio Player plays and transcribes WMA (Windows Media Audio) files, as
+  saved by voice recorders such as Olympus ones. The decoder is built into the
+  app, so nothing needs installing; it is under the LGPL 2.1.
+- A zip of audio files opened in the Audio Player is a playlist: its tracks
+  play in order, Previous and Next (Ctrl+B and Ctrl+F) move between them, and
+  each that is speech is transcribed under its name.
+
 ## [5.2.0] - 2026-12-02
 
 ### Added

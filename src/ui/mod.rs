@@ -341,6 +341,8 @@ impl App {
                     if saved { self.set_success(text) } else { self.set_info(text) }
                 }
                 Msg::Heard(id, result) => self.audio_heard(id, result),
+                Msg::PlaylistHearing(id, heard) => self.playlist_hearing(id, heard),
+                Msg::PlaylistHeard(id, found) => self.playlist_heard(id, found),
                 Msg::Played(id, result) => self.audio_played(id, result),
                 Msg::TranscribeStage(id, text) => self.transcription_stage(id, text),
                 Msg::TranscribeProgress(id, p) => self.transcription_progress(id, p),

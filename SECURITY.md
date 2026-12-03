@@ -32,7 +32,9 @@ Documents, images and wordlists can come from anyone, so they are treated as
 untrusted:
 
 - Sizes are limited before files are read or unpacked, including what a DOCX can
-  expand to and how large an image can claim to be.
+  expand to and how large an image can claim to be. A zip played as a playlist is
+  never unpacked to disk: each track is read into memory when needed, up to 1 GB,
+  and a zip listing an absurd number of files is refused.
 - Wordlists containing a DOCTYPE are refused, which rules out entity expansion, and
   matches are plain text, so they can't be slow regular expressions.
 - Names shown from wordlists, cloud services and models have control characters and

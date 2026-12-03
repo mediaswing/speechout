@@ -63,7 +63,11 @@ const MAX_TAG: usize = 16 << 20;
 /// Whether the file at `path` was saved by this app, going by the artist in
 /// its ID3 tag. Anything unreadable is taken as not.
 pub fn made_here(path: &Path) -> bool {
-    let Ok(mut file) = std::fs::File::open(path) else { return false };
+    std::fs::File::open(path).is_ok_and(made_here_in)
+}
+
+/// The same as [`made_here`], for audio being read from elsewhere, such as a zip.
+pub fn made_here_in(mut file: impl Read) -> bool {
     let mut header = [0u8; 10];
     if file.read_exact(&mut header).is_err() || &header[..3] != b"ID3" {
         return false;

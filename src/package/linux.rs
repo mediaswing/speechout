@@ -43,6 +43,11 @@ Files: embedded fonts (Ubuntu Medium and Bold)
 Copyright: Canonical Ltd
 License: Ubuntu-Font-Licence-1.0
  See /usr/share/doc/commonspeech/fonts-UFL.txt.
+
+Files: built-in WMA decoder (karbon-audio-lgpl, derived from FFmpeg)
+Copyright: karbon-audio authors; FFmpeg developers
+License: LGPL-2.1-or-later
+ See /usr/share/doc/commonspeech/LGPL-2.1.txt.
 ";
 
 fn deb_arch() -> &'static str {
@@ -124,6 +129,7 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
         ("./usr/share/doc/commonspeech/copyright", 0o644, COPYRIGHT.as_bytes().to_vec()),
         ("./usr/share/doc/commonspeech/LICENSE", 0o644, include_bytes!("../../LICENSE").to_vec()),
         ("./usr/share/doc/commonspeech/fonts-UFL.txt", 0o644, include_bytes!("../../assets/fonts/UFL.txt").to_vec()),
+        ("./usr/share/doc/commonspeech/LGPL-2.1.txt", 0o644, include_bytes!("../../assets/licences/LGPL-2.1.txt").to_vec()),
     ];
     let dirs = [
         "./",

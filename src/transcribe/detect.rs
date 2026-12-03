@@ -137,7 +137,7 @@ pub(crate) mod tests {
     fn real_speech_detection() {
         let list = std::env::var_os("E2E_AUDIO_LIST").expect("set E2E_AUDIO_LIST to audio files");
         for path in std::env::split_paths(&list) {
-            match super::super::listen(&path) {
+            match super::super::listen(&crate::playlist::Track::File(path.clone())) {
                 Ok(heard) => println!("{:>5.0}s {:?} {}", heard.seconds(), heard.verdict, path.display()),
                 Err(e) => println!("error {e:#}: {}", path.display()),
             }

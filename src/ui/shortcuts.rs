@@ -11,6 +11,10 @@ pub(super) const READ: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMA
 pub(super) const PAUSE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::P);
 pub(super) const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
 pub(super) const STOP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
+// Back and Forward, as in Windows Media Player. Ctrl+Left and Right would take
+// moving by word away from the text boxes.
+pub(super) const PREVIOUS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::B);
+pub(super) const NEXT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
 const SHOW_SHORTCUTS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::F1);
 const REPEAT_STATUS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::F2);
 // egui itself acts on these three.
@@ -38,6 +42,7 @@ pub(super) fn describe(ctx: &egui::Context) -> Vec<(String, &'static str)> {
         (keys(&[OPEN]), "Choose a file; on the Audio Player tab, an audio file"),
         (keys(&[READ]), "Read aloud; on the Audio Player tab, play"),
         (keys(&[PAUSE]), "Pause or resume"),
+        (keys(&[PREVIOUS, NEXT]), "On the Audio Player tab, in a playlist, go to the previous or next track"),
         (
             keys(&[STOP]),
             "Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts",
@@ -128,6 +133,15 @@ impl App {
         }
         if ctx.input_mut(|i| i.consume_shortcut(&PAUSE)) {
             if on_audio { self.toggle_audio_pause() } else { self.toggle_pause() }
+        }
+        // Only taken on the Audio Player tab, so nothing changes elsewhere.
+        if on_audio {
+            if ctx.input_mut(|i| i.consume_shortcut(&PREVIOUS)) {
+                self.change_track(false);
+            }
+            if ctx.input_mut(|i| i.consume_shortcut(&NEXT)) {
+                self.change_track(true);
+            }
         }
         if ctx.input_mut(|i| i.consume_shortcut(&SAVE)) {
             match self.tab {

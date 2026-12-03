@@ -1,6 +1,6 @@
 [package]
 name = "commonspeech"
-version = "5.2.0"
+version = "5.3.0"
 edition = "2024"
 # The newest that any dependency needs.
 rust-version = "1.95"
@@ -28,6 +28,9 @@ encoding_rs = "0.8"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 jxl-oxide = { version = "0.12.6", features = ["image"] }
 kamadak-exif = "0.6"
+# Only to decode WMA (Windows Media Audio), as voice recorders save; rodio
+# can't. Its WMA decoder is LGPL-2.1-or-later: see assets/licences.
+karbon-audio = { version = "0.2.3", default-features = false, features = ["wma"] }
 log = "0.4"
 mp3lame-encoder = "0.2"
 pdf-extract = "0.12"

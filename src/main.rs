@@ -7,6 +7,7 @@ mod id3;
 mod logging;
 mod package;
 mod platform;
+mod playlist;
 mod sounds;
 mod speech;
 mod store;

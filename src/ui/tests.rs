@@ -1313,13 +1313,12 @@ fn nothing_is_downloaded_without_asking() {
     assert!(!model.exists());
 }
 
-/// The whole way through, with a stand-in for whisper.cpp that answers as it does.
+/// A window using a stand-in for whisper.cpp that answers as it does, always
+/// hearing "Hello there."
 #[cfg(unix)]
-#[test]
-fn transcribing_through_the_window() {
+fn window_with_stand_in_whisper(dir: &std::path::Path) -> (Window, Script) {
     use std::os::unix::fs::PermissionsExt;
-    let dir = tempfile::tempdir().unwrap();
-    let program = dir.path().join("whisper-cli");
+    let program = dir.join("whisper-cli");
     std::fs::write(
         &program,
         "#!/bin/sh\nout=''\nwhile [ $# -gt 0 ]; do [ \"$1\" = --output-file ] && out=\"$2\"; shift; done\n\
@@ -1329,11 +1328,20 @@ fn transcribing_through_the_window() {
     )
     .unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let model = dir.path().join("model.bin");
+    let model = dir.join("model.bin");
     std::fs::write(&model, b"stand-in").unwrap();
     let (mut h, script) = window();
     app_mut(&mut h).settings.whisper_program = Some(program);
     app_mut(&mut h).audio.model = Some(model);
+    (h, script)
+}
+
+/// The whole way through, with the stand-in whisper.cpp.
+#[cfg(unix)]
+#[test]
+fn transcribing_through_the_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window_with_stand_in_whisper(dir.path());
     transcribe_the_chord(&mut h, &script, dir.path());
     wait_for_status(&mut h, "Transcribed chord.mp3");
     assert_eq!(status(&h), "Transcribed chord.mp3: 5 words, 1 speaker.");
@@ -1345,6 +1353,225 @@ fn transcribing_through_the_window() {
     command(&mut h, Key::S);
     assert_eq!(script.asked.borrow().last().unwrap(), "Save the transcript: chord transcript.txt");
     assert_eq!(std::fs::read_to_string(dir.path().join("words.txt")).unwrap(), "Speaker 1 (0:00): Hello there.");
+}
+
+/// Each track of a playlist is transcribed under its name, and one that can't
+/// be read is said to be, while the rest go on.
+#[cfg(unix)]
+#[test]
+fn transcribing_a_playlist() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("day.zip");
+    let chord = std::fs::read(chord_mp3(dir.path())).unwrap();
+    crate::playlist::tests::make_zip(
+        &path,
+        &[("b/two.mp3", &chord), ("a/one.mp3", &chord), ("broken.mp3", b"this is not audio at all")],
+    );
+    let (mut h, script) = window_with_stand_in_whisper(dir.path());
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(path);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "won't be transcribed");
+    assert!(status(&h).ends_with("1 track couldn't be read."), "{}", status(&h));
+    focus_on(&mut h, "Transcribe");
+    press(&mut h, Key::Space);
+    wait_for_status(&mut h, "Transcribed");
+    assert_eq!(status(&h), "Transcribed 2 tracks of day.zip: 10 words.");
+    assert_eq!(
+        app(&h).audio.transcript(),
+        "a/one.mp3\n\nSpeaker 1 (0:00): Hello there.\n\nb/two.mp3\n\nSpeaker 1 (0:00): Hello there."
+    );
+    let out = dir.path().join("words.txt");
+    script.files.borrow_mut().push_back(out);
+    command(&mut h, Key::S);
+    assert_eq!(script.asked.borrow().last().unwrap(), "Save the transcript: day transcript.txt");
+}
+
+/// A zip of two chords, and a file that isn't audio, as a playlist.
+fn chords_zip(dir: &std::path::Path) -> PathBuf {
+    let chord = std::fs::read(chord_mp3(dir)).unwrap();
+    let path = dir.join("day.zip");
+    crate::playlist::tests::make_zip(&path, &[("chord 10.mp3", &chord), ("notes.txt", b"hi"), ("chord 9.mp3", &chord)]);
+    path
+}
+
+#[test]
+fn a_zip_is_a_playlist_with_previous_and_next() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window();
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(chords_zip(dir.path()));
+    command(&mut h, Key::O);
+    assert!(status(&h).starts_with("Opened day.zip, a playlist of 2 tracks."), "{}", status(&h));
+    wait_for_status(&mut h, "won't be transcribed");
+    assert!(status(&h).starts_with("None of the tracks in day.zip sound like speech"), "{}", status(&h));
+    assert!(!app(&h).audio.is_transcribing());
+
+    command(&mut h, Key::F);
+    assert_eq!(status(&h), "Track 2 of 2, chord 10.mp3. Press Play to play it.");
+    command(&mut h, Key::F);
+    assert_eq!(status(&h), "This is the last track.");
+    command(&mut h, Key::B);
+    assert_eq!(status(&h), "Track 1 of 2, chord 9.mp3. Press Play to play it.");
+    command(&mut h, Key::B);
+    assert_eq!(status(&h), "This is the first track.");
+
+    // Previous and Next are in the order they are seen.
+    focus_on(&mut h, "Audio file to play");
+    let stops = tab_stops(&mut h, Modifiers::NONE);
+    let buttons: Vec<_> = ["Previous", "Play", "Pause", "Stop", "Next", "Transcribe"]
+        .iter()
+        .map(|b| stops.iter().position(|s| s.contains(b)).unwrap_or_else(|| panic!("{b} in {stops:?}")))
+        .collect();
+    assert!(buttons.is_sorted(), "{stops:?}");
+    h.check_accessibility();
+}
+
+/// Opens day.zip from [`chords_zip`] and waits until its tracks are heard.
+fn open_chords_zip(h: &mut Window, script: &Script, dir: &std::path::Path) {
+    command(h, Key::Num4);
+    script.files.borrow_mut().push_back(chords_zip(dir));
+    command(h, Key::O);
+    wait_for_status(h, "won't be transcribed");
+}
+
+#[test]
+fn a_playlist_goes_on_to_the_next_track() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window();
+    open_chords_zip(&mut h, &script, dir.path());
+    let a = app_mut(&mut h);
+    let id = a.audio.begin_playing_for_test();
+    a.audio_played(id, Ok(true));
+    assert_eq!(a.audio.current_track(), 1);
+    assert!(a.status.text.starts_with("Playing track 2 of 2, chord 10.mp3"), "{}", a.status.text);
+    // The last track finishing ends the playlist, ready to start again.
+    let id = a.audio.begin_playing_for_test();
+    a.audio_played(id, Ok(true));
+    assert_eq!(a.audio.current_track(), 0);
+    assert_eq!(a.status.text, "Finished playing day.zip.");
+}
+
+/// Stop pressed just as a track ends: the end arrives with nothing playing,
+/// and mustn't start the next track.
+#[test]
+fn stop_as_a_track_ends_stays_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window();
+    open_chords_zip(&mut h, &script, dir.path());
+    let a = app_mut(&mut h);
+    let id = a.audio.begin_playing_for_test();
+    a.stop_audio();
+    a.audio_played(id, Ok(true));
+    assert_eq!(a.audio.current_track(), 0);
+    assert!(!a.audio.busy());
+    assert_eq!(a.status.text, "Stopped playing.");
+}
+
+/// A track already found unreadable is skipped; any other failure stops,
+/// as it may be one, such as no sound device, that every track would have.
+#[test]
+fn a_playlist_skips_only_tracks_known_to_be_unreadable() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("day.zip");
+    let chord = std::fs::read(chord_mp3(dir.path())).unwrap();
+    crate::playlist::tests::make_zip(&path, &[("1.mp3", &chord), ("2.mp3", b"not audio"), ("3.mp3", &chord)]);
+    let (mut h, script) = window();
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(path);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "won't be transcribed");
+    let a = app_mut(&mut h);
+    a.audio.select_track_for_test(1);
+    let id = a.audio.begin_playing_for_test();
+    a.audio_played(id, Err("This isn't audio that can be played.".to_owned()));
+    assert_eq!(a.audio.current_track(), 2, "the unreadable track was skipped");
+
+    a.audio.select_track_for_test(0);
+    let id = a.audio.begin_playing_for_test();
+    a.audio_played(id, Err("No audio output device is available.".to_owned()));
+    assert_eq!(a.audio.current_track(), 0);
+    assert_eq!(
+        a.status.text,
+        "Track 1 of 3, 1.mp3: No audio output device is available. Press Next, then Play, to skip it."
+    );
+}
+
+#[test]
+fn a_zip_that_cant_be_opened_leaves_no_playlist() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("fake.zip");
+    std::fs::write(&path, b"not a zip").unwrap();
+    let (mut h, script) = window();
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(path);
+    command(&mut h, Key::O);
+    assert!(status(&h).starts_with("fake.zip: This zip file is damaged"), "{}", status(&h));
+    assert!(!app(&h).audio.is_playlist());
+    command(&mut h, Key::F);
+    assert!(status(&h).starts_with("Next and Previous are for playlists."), "{}", status(&h));
+}
+
+/// Stopping while the tracks are being listened to stops it, and what the
+/// listening says afterwards is ignored.
+#[test]
+fn stop_ends_listening_to_a_playlist() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = chords_zip(dir.path());
+    let (mut h, _) = window();
+    command(&mut h, Key::Num4);
+    let a = app_mut(&mut h);
+    a.open_audio(path);
+    assert!(a.audio.busy());
+    a.stop_audio();
+    assert!(!a.audio.busy());
+    let stopped = "Stopped listening to the tracks. Press Transcribe to transcribe them all anyway.";
+    assert_eq!(a.status.text, stopped);
+    for _ in 0..20 {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(status(&h), stopped);
+}
+
+/// A playlist transcription stopped part way keeps the tracks already done.
+#[test]
+fn a_stopped_playlist_transcription_keeps_what_was_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window();
+    open_chords_zip(&mut h, &script, dir.path());
+    let a = app_mut(&mut h);
+    let id = a.audio.begin_transcription_for_test();
+    let text = "chord 9.mp3\n\nSpeaker 1 (0:00): Hello there.".to_owned();
+    let done = crate::transcribe::Transcript { text: text.clone(), words: 5, tracks: 1, failed: 0, stopped: true };
+    a.transcribed(id, Ok(Some(done)));
+    assert_eq!(a.status.text, "Stopped after transcribing 1 track of day.zip: 5 words.");
+    assert_eq!(a.audio.transcript(), text);
+}
+
+#[test]
+fn a_zip_without_audio_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("docs.zip");
+    crate::playlist::tests::make_zip(&path, &[("notes.txt", b"hi")]);
+    let (mut h, script) = window();
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(path);
+    command(&mut h, Key::O);
+    assert_eq!(status(&h), "docs.zip has no MP3, WAV or WMA files in it, so there's nothing to play.");
+    assert_eq!(status_live(&h), Live::Assertive);
+}
+
+#[test]
+fn next_is_only_for_playlists() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script) = window();
+    command(&mut h, Key::Num4);
+    script.files.borrow_mut().push_back(chord_mp3(dir.path()));
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "won't be transcribed");
+    command(&mut h, Key::F);
+    assert!(status(&h).starts_with("Next and Previous are for playlists."), "{}", status(&h));
 }
 
 /// Opening a new file stops the old file's transcription and may start one for
@@ -1362,7 +1589,7 @@ fn a_stopped_transcription_cannot_end_the_next_one() {
     assert_ne!(a.status.text, "Stopped transcribing.");
     assert!(!a.status.text.starts_with("Downloading"));
 
-    a.transcribed(new, Ok(Some("Speaker 1 (0:00): Hello there.".to_owned())));
+    a.transcribed(new, Ok(Some(crate::transcribe::Transcript::of_one("Speaker 1 (0:00): Hello there.".to_owned()))));
     assert!(!a.audio.is_transcribing());
     assert!(a.status.text.starts_with("Transcribed"), "{}", a.status.text);
 }
@@ -1371,6 +1598,7 @@ fn a_stopped_transcription_cannot_end_the_next_one() {
 fn audio_files_are_told_apart_from_documents() {
     assert!(audio_tab::is_audio(std::path::Path::new("a.MP3")));
     assert!(audio_tab::is_audio(std::path::Path::new("a.wav")));
+    assert!(audio_tab::is_audio(std::path::Path::new("Recorder 0001.WMA")));
     assert!(!audio_tab::is_audio(std::path::Path::new("a.pdf")));
     assert!(!audio_tab::is_audio(std::path::Path::new("mp3")));
 }

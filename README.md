@@ -132,13 +132,21 @@ unless you say otherwise. The longest match wins.
 
 ### Audio Player
 
-Choose an MP3 (or WAV) file, then use **Play**, **Pause** and **Stop**. While the file
+Choose an MP3, WAV or WMA file, then use **Play**, **Pause** and **Stop**. While the file
 opens, the app listens to its waveform to tell whether it is mostly speech. If it is,
 it is transcribed, and the transcript appears in the **Transcript** box, with a new
 paragraph each time the speaker changes, such as `Speaker 2 (1:05): Thanks for
 having me.` Music and other sounds aren't transcribed, and nor are MP3s this app
 saved, as you already have their text, but **Transcribe** tries anyway. **Save the transcript** saves it as a text file. Only the first two hours of
 a recording are transcribed.
+
+Choose a zip file to play the MP3, WAV and WMA files in it as a playlist, in the order
+of their names, with numbers compared as numbers, so `Track 2` comes before `Track 10`.
+Play goes from one track to the next, and **Previous** and **Next** (Ctrl+B and
+Ctrl+F) move between them. Each track that is speech is transcribed in turn, into one
+transcript with each track's name above its text; if none is speech, **Transcribe**
+tries them all. Nothing is unzipped to disk, and a track larger than 1 GB must be
+unzipped before it can be played.
 
 Transcribing uses whisper.cpp's `whisper-cli` program and its base English model.
 **Nothing is installed or downloaded without asking you first**:
@@ -171,6 +179,7 @@ F1 and F2 may need you to hold Fn as well.
 | Ctrl+O | Choose a file; on the Audio Player tab, an audio file |
 | Ctrl+R | Read aloud; on the Audio Player tab, play |
 | Ctrl+P | Pause or resume |
+| Ctrl+B, Ctrl+F | On the Audio Player tab, in a playlist, go to the previous or next track |
 | Escape | Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts |
 | Ctrl+S | Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript |
 | F1 | Show or hide the keyboard shortcuts |
@@ -262,3 +271,9 @@ and ad hoc signed by `speechout --package-macos`, with no shell code.
 
 The sounds in `assets/sounds` are CC0, from Freesound: see
 [their credits](assets/sounds/CREDITS.txt).
+
+WMA files are decoded by [karbon-audio-lgpl](https://crates.io/crates/karbon-audio-lgpl),
+which is derived from FFmpeg and licensed under the LGPL 2.1 or later. It is built
+into the app, and its licence is installed with it: see
+[assets/licences/LGPL-2.1.txt](assets/licences/LGPL-2.1.txt), which also says how
+to rebuild the app with a modified version of it.
