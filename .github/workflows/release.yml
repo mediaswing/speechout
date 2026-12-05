@@ -7,7 +7,8 @@
 #     (src/package/macos.rs) builds the .app bundle, signs it ad hoc, wraps it in
 #     an installer package (.pkg) and checks the result. There is no shell code.
 #   * Ubuntu: `speechout --package-deb dist` (src/package/linux.rs) writes the
-#     .deb.
+#     .deb. The job runs twice, on amd64 and arm64 runners, each building and
+#     testing a .deb natively.
 #   * Windows: `speechout --package-msi dist` (src/package/windows.rs) writes
 #     the WiX source for an .msi and builds it with the WiX Toolset. The job runs
 #     twice, on x64 and Arm runners, each building and testing an MSI natively.
@@ -79,10 +80,20 @@ jobs:
           retention-days: 28
 
   linux:
-    name: Ubuntu .deb (amd64)
+    name: Ubuntu .deb (${{ matrix.arch }})
     needs: version
-    # The oldest supported Ubuntu LTS, so the package installs on 22.04 and later.
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # Let both builds finish, so a failure in one doesn't hide the other's.
+      fail-fast: false
+      matrix:
+        # The oldest supported Ubuntu LTS, so the package installs on 22.04 and
+        # later. Each runner builds natively; arch names the download.
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,7 +116,8 @@ jobs:
           packages: >-
             espeak-ng pkg-config libasound2-dev libxkbcommon-dev libwayland-dev
             libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
-          version: 1
+          # The architecture keeps amd64 and arm64 packages in separate caches.
+          version: 1-${{ matrix.arch }}
       # The step above carries on when a package fails to download.
       - name: Check the packages are installed
         run: |
@@ -123,7 +135,7 @@ jobs:
       - run: target/release/speechout --package-deb dist
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: linux
+          name: linux-${{ matrix.arch }}
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 28

@@ -31,7 +31,8 @@ Downloads are on the [releases page](https://github.com/mediaswing/speechout/rel
 | Windows on x64 PCs | `speechout-<version>-windows-x86_64.msi` |
 | Windows on Arm PCs | `speechout-<version>-windows-aarch64.msi` |
 | macOS on Apple Silicon | `speechout-<version>-macos-aarch64.pkg` |
-| Ubuntu 22.04 or later | `speechout-<version>-ubuntu-amd64.deb` |
+| Ubuntu 22.04 or later on x64 PCs | `speechout-<version>-ubuntu-amd64.deb` |
+| Ubuntu 22.04 or later on Arm | `speechout-<version>-ubuntu-arm64.deb` |
 
 The downloads aren't signed with a paid certificate, so your computer may warn
 you. On Windows, choose **More info**, then **Run anyway**, then follow the
@@ -39,9 +40,9 @@ installer's steps; its last page has a box to open the app. On a Mac the app has
 ad hoc signature: if macOS refuses the package, open **System Settings**, then
 **Privacy & Security**, and choose **Open Anyway**.
 
-On Ubuntu, install with `sudo apt install ./speechout-<version>-ubuntu-amd64.deb`,
-which also installs the eSpeak NG voices. HEIC photos need `libheif-examples`,
-which is recommended and normally installed with it.
+On Ubuntu, install with `sudo apt install ./speechout-<version>-ubuntu-amd64.deb`
+(or the `arm64` one), which also installs the eSpeak NG voices. HEIC photos need
+`libheif-examples`, which is recommended and normally installed with it.
 
 ## Using it
 
@@ -273,8 +274,8 @@ On Windows, HEIC photos use Windows' own codecs unless you build with
 
 Set the version in `Cargo.toml`, add a section to `CHANGELOG.md`, and push a tag
 such as `v0.1.0`. [The release workflow](.github/workflows/release.yml) builds the
-.msi files, the .pkg and the .deb, and publishes them. The macOS package is built
-and ad hoc signed by `speechout --package-macos`, with no shell code.
+.msi files, the .pkg and the .deb files, and publishes them. The macOS package is
+built and ad hoc signed by `speechout --package-macos`, with no shell code.
 
 ## Licence
 

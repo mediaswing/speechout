@@ -54,9 +54,18 @@ jobs:
       - run: cargo test --locked
 
   ubuntu:
-    name: Ubuntu
-    # As in release.yml: the oldest supported Ubuntu LTS.
-    runs-on: ubuntu-22.04
+    name: Ubuntu (${{ matrix.arch }})
+    # As in release.yml: the oldest supported Ubuntu LTS, on both architectures.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # Let both builds finish, so a failure in one doesn't hide the other's.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,7 +89,8 @@ jobs:
           packages: >-
             espeak-ng pkg-config libasound2-dev libxkbcommon-dev libwayland-dev
             libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
-          version: 1
+          # The architecture keeps amd64 and arm64 packages in separate caches.
+          version: 1-${{ matrix.arch }}
       # The step above carries on, and caches what it got, when a package fails
       # to download. Stop here and say which, rather than later at the linker.
       - name: Check the packages are installed
