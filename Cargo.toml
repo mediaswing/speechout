@@ -34,7 +34,8 @@ karbon-audio = { version = "0.2.3", default-features = false, features = ["wma"]
 log = "0.4"
 mp3lame-encoder = "0.2"
 pdf-extract = "0.12"
-quick-xml = "0.42"
+# escape-html: the named characters such as &eacute; that older ebooks use.
+quick-xml = { version = "0.42", features = ["escape-html"] }
 regex = "1"
 rfd = "0.17"
 rodio = { version = "0.22", default-features = false, features = ["playback", "mp3", "wav", "symphonia-mp3", "symphonia-wav"] }

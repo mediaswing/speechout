@@ -20,12 +20,13 @@ pub const LOG_FILE: &str = "commonspeech.log";
 /// How many logs a folder keeps, this run's included.
 const KEEP_LOGS: usize = 3;
 
-static LOGGER: FileLogger = FileLogger { file: Mutex::new(None), dir: Mutex::new(None) };
+static LOGGER: FileLogger = FileLogger { file: Mutex::new(None), dirs: Mutex::new(Vec::new()) };
 
 struct FileLogger {
     file: Mutex<Option<File>>,
-    /// The folder the log is in, so choosing it again keeps writing this run's log.
-    dir: Mutex<Option<PathBuf>>,
+    /// Every folder this run has logged to, so going back to one carries on
+    /// with this run's log there rather than beginning another.
+    dirs: Mutex<Vec<PathBuf>>,
 }
 
 impl Log for FileLogger {
@@ -115,6 +116,13 @@ fn open_log(dir: &Path, fresh: bool) -> anyhow::Result<(File, PathBuf)> {
     Ok((file, path))
 }
 
+/// The folder with symbolic links and `..` resolved, so that different paths
+/// to the same folder, such as `/var` and `/private/var` on a Mac, count as one.
+fn folder_key(dir: &Path) -> PathBuf {
+    let _ = std::fs::create_dir_all(dir);
+    std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_owned())
+}
+
 /// Starts logging to `dir`, and logs panics too.
 pub fn init(dir: &Path) -> anyhow::Result<PathBuf> {
     if log::set_logger(&LOGGER).is_ok() {
@@ -128,17 +136,20 @@ pub fn init(dir: &Path) -> anyhow::Result<PathBuf> {
     set_dir(dir)
 }
 
-/// Moves the log to `dir`, where it begins a new log unless it is already
-/// there. If that fails, the log stays where it was.
+/// Moves the log to `dir`, where it begins a new log unless this run has
+/// logged there before. If that fails, the log stays where it was.
 pub fn set_dir(dir: &Path) -> anyhow::Result<PathBuf> {
-    let Ok(mut current_dir) = LOGGER.dir.lock() else { bail!("the log is unavailable") };
-    let fresh = current_dir.as_deref() != Some(dir);
+    let Ok(mut dirs) = LOGGER.dirs.lock() else { bail!("the log is unavailable") };
+    let same = folder_key(dir);
+    let fresh = !dirs.contains(&same);
     let (file, path) = open_log(dir, fresh)?;
     if let Ok(mut current) = LOGGER.file.lock() {
         *current = Some(file);
     }
-    *current_dir = Some(dir.to_owned());
-    drop(current_dir);
+    if fresh {
+        dirs.push(same);
+    }
+    drop(dirs);
     log::info!("{} {} logging to {}", crate::APP_TITLE, env!("CARGO_PKG_VERSION"), path.display());
     Ok(path)
 }
@@ -198,6 +209,16 @@ mod tests {
         write!(file, "two").unwrap();
         assert_eq!(std::fs::read_to_string(dir.path().join(LOG_FILE)).unwrap(), "one two");
         assert!(!dir.path().join(log_name(1)).exists());
+    }
+
+    #[test]
+    fn going_back_to_a_folder_carries_on_with_its_log() {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        set_dir(a.path()).unwrap();
+        set_dir(b.path()).unwrap();
+        set_dir(&a.path().join("x").join("..")).unwrap();
+        assert!(a.path().join(LOG_FILE).exists());
+        assert!(!a.path().join(log_name(1)).exists(), "this run's log there wasn't moved aside");
     }
 
     #[cfg(unix)]

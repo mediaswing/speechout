@@ -186,13 +186,24 @@ impl SpeechJob {
     /// each part in pieces the service will accept. A book's parts are its
     /// chapters; other text's are at most [`speech::PART_CHARS`] characters.
     fn parts(&self) -> anyhow::Result<Vec<Vec<String>>> {
-        let parts = if self.chapters.is_empty() {
-            speech::split_into_parts(&self.spoken()?)
-        } else {
-            let substitutions = Substitutions::new(&self.wordlists)?;
-            self.chapters.iter().map(|c| substitutions.apply(&c.text)).collect()
-        };
-        Ok(parts.iter().map(|part| speech::split_text(part, self.provider)).collect())
+        Ok(self.chapter_parts()?.into_iter().map(|(_, pieces)| pieces).collect())
+    }
+
+    /// The parts, each with the chapter it is, if the text is a book. A
+    /// chapter the wordlists leave nothing of to say is left out, so every
+    /// part has a file and every file has a part.
+    fn chapter_parts(&self) -> anyhow::Result<Vec<(Option<&Chapter>, Vec<String>)>> {
+        if self.chapters.is_empty() {
+            let parts = speech::split_into_parts(&self.spoken()?);
+            return Ok(parts.iter().map(|part| (None, speech::split_text(part, self.provider))).collect());
+        }
+        let substitutions = Substitutions::new(&self.wordlists)?;
+        Ok(self
+            .chapters
+            .iter()
+            .map(|c| (Some(c), speech::split_text(&substitutions.apply(&c.text), self.provider)))
+            .filter(|(_, pieces)| !pieces.is_empty())
+            .collect())
     }
 
     /// Whether saving will write a file for each chapter of a book.
@@ -208,8 +219,13 @@ impl SpeechJob {
     }
 
     fn outputs(&self, path: &Path, stitch: bool) -> anyhow::Result<Vec<Output>> {
-        let chapters: &[Chapter] = if self.by_chapter(stitch) { &self.chapters } else { &[] };
-        Ok(outputs(path, self.parts()?.len(), stitch, chapters))
+        let parts = self.chapter_parts()?;
+        let chapters: Vec<Chapter> = if self.by_chapter(stitch) {
+            parts.iter().filter_map(|(chapter, _)| chapter.map(|c| (*c).clone())).collect()
+        } else {
+            Vec::new()
+        };
+        Ok(outputs(path, parts.len(), stitch, &chapters))
     }
 
     fn sound_of(&self, piece: &str) -> anyhow::Result<audio::Pcm> {
@@ -472,23 +488,32 @@ fn output_paths(path: &Path, parts: usize, stitch: bool) -> Vec<PathBuf> {
 
 /// `book.mp3` becomes `book 03 - Chapter Three.mp3`. The number has enough
 /// digits for every chapter, so the files sort in order. Characters that
-/// can't be in a file name are left out of the title, which is kept short.
+/// can't be in a file name are left out of the title, which is kept short,
+/// and the title and then the book's name are shortened further if the
+/// whole name would be too long for the file system.
 fn chapter_path(path: &Path, number: usize, count: usize, title: &str) -> PathBuf {
     const MAX_TITLE_CHARS: usize = 80;
-    let stem = path.file_stem().map_or_else(|| "book".into(), |s| s.to_string_lossy().into_owned());
+    // Most file systems allow 255 bytes, or 255 UTF-16 units, which is never
+    // more bytes than UTF-8 takes; this leaves room for a temporary suffix.
+    const MAX_NAME_BYTES: usize = 240;
+    let mut stem = path.file_stem().map_or_else(|| "book".into(), |s| s.to_string_lossy().into_owned());
     let extension = path.extension().map_or_else(|| "mp3".into(), |e| e.to_string_lossy().into_owned());
     let width = count.to_string().len().max(2);
     let cleaned: String =
         title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
     let mut title: String = cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE_CHARS).collect();
-    // Windows doesn't allow a name to end with a full stop or a space.
-    title.truncate(title.trim_end_matches(['.', ' ']).len());
-    let name = if title.is_empty() {
-        format!("{stem} {number:0width$}.{extension}")
-    } else {
-        format!("{stem} {number:0width$} - {title}.{extension}")
+    let name = |stem: &str, title: &mut String| {
+        // Windows doesn't allow a name to end with a full stop or a space.
+        title.truncate(title.trim_end_matches(['.', ' ']).len());
+        if title.is_empty() {
+            format!("{stem} {number:0width$}.{extension}")
+        } else {
+            format!("{stem} {number:0width$} - {title}.{extension}")
+        }
     };
-    path.with_file_name(name)
+    while name(&stem, &mut title).len() > MAX_NAME_BYTES && title.pop().is_some() {}
+    while name(&stem, &mut title).len() > MAX_NAME_BYTES && stem.pop().is_some() {}
+    path.with_file_name(name(&stem, &mut title))
 }
 
 /// `speech.mp3` becomes `speech (part 2 of 3).mp3`, keeping the extension as
@@ -737,6 +762,15 @@ mod tests {
         ];
         let book = SpeechJob { chapters: Arc::new(chapters), ..job };
         assert_eq!(book.parts().unwrap(), [["Lester."], ["Lester again."]], "a part for each chapter, with the wordlists");
+
+        // A chapter the wordlists leave nothing of has no file, and the others
+        // keep their own names.
+        let blank = crate::wordlist::parse(r#"<wordlist name="b"><entry match="Gone." replace=" "/></wordlist>"#).unwrap();
+        let chapters = ["One", "Two", "Three"].map(|t| Chapter { title: t.into(), text: if t == "Two" { "Gone.".into() } else { format!("{t}.") } });
+        let book = SpeechJob { chapters: Arc::new(chapters.to_vec()), wordlists: vec![blank], ..book };
+        assert_eq!(book.parts().unwrap(), [["One."], ["Three."]]);
+        let names = book.output_paths(Path::new("b.mp3"), false).unwrap();
+        assert_eq!(names, [Path::new("b 01 - One.mp3"), Path::new("b 02 - Three.mp3")]);
     }
 
     /// From a document on disk to an MP3 on disk, with the real system voice.
@@ -870,6 +904,12 @@ mod tests {
             "The book was saved in 4 files, one for each chapter, Old Man 01 - Dedication.mp3 to Old Man 04 - The End.mp3."
         );
         assert_eq!(chapter_path(&path, 7, 120, "x").file_name().unwrap(), "Old Man 007 - x.mp3");
+        // Japanese takes three bytes a character, which file systems count.
+        let long = chapter_path(&Path::new("dir").join(format!("{}.mp3", "猫".repeat(60))), 1, 2, &"章".repeat(80));
+        let name = long.file_name().unwrap().to_str().unwrap();
+        assert!(name.len() <= 240 && name.ends_with(".mp3") && name.contains(" 01 - 章"), "{name}");
+        let longer = chapter_path(&Path::new("dir").join(format!("{}.mp3", "猫".repeat(84))), 1, 2, "章");
+        assert!(longer.file_name().unwrap().len() <= 240, "the book's name is shortened too: {longer:?}");
     }
 
     /// Uses the real system voice. CI installs eSpeak NG for this on Ubuntu.

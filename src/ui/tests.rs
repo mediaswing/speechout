@@ -911,6 +911,19 @@ fn saving_while_a_file_is_being_opened_waits_for_it_without_an_error() {
 }
 
 #[test]
+fn reading_while_a_file_opens_and_something_else_is_read_says_so_at_once() {
+    let (mut h, _) = window();
+    let a = app_mut(&mut h);
+    a.job = Some((JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
+    a.loading = Some("b.txt".to_owned());
+    a.load_id = 6;
+    a.read_aloud();
+    assert!(a.status.error);
+    assert_eq!(a.status.text, "Something is already being read or saved. Stop it first.");
+    assert!(a.after_loading.is_none(), "nothing is promised for later");
+}
+
+#[test]
 fn reading_while_a_file_is_being_opened_can_be_stopped() {
     let (mut h, script) = window();
     let a = app_mut(&mut h);

@@ -243,7 +243,18 @@ fn read_epub(path: &Path) -> anyhow::Result<Document> {
         let ids: HashSet<&str> = here.iter().filter_map(|e| e.fragment.as_deref()).collect();
         let (text, anchors) = xhtml_text(&xhtml, &ids);
         for entry in here {
-            let at = entry.fragment.as_ref().and_then(|f| anchors.get(f)).copied().unwrap_or(0);
+            // A link to a place that isn't there marks no chapter, rather than
+            // one at the start of the file.
+            let at = match &entry.fragment {
+                None => 0,
+                Some(fragment) => match anchors.get(fragment) {
+                    Some(&at) => at,
+                    None => {
+                        log::warn!("EPUB contents link to {name}#{fragment}, which isn't there");
+                        continue;
+                    }
+                },
+            };
             marks.push((book.len() + at, entry.label.clone()));
         }
         book.push_str(&text);
@@ -351,8 +362,7 @@ fn epub_toc(epub: &mut Epub, opf_path: &str, package: &Package) -> anyhow::Resul
 /// The links in an EPUB 3 navigation document's table of contents, as
 /// (label, href), at every level.
 fn nav_links(xhtml: &str) -> Vec<(String, String)> {
-    let mut reader = quick_xml::Reader::from_str(xhtml);
-    reader.config_mut().check_end_names = false;
+    let mut reader = lenient_reader(xhtml);
     let mut links = Vec::new();
     let mut depth = 0usize;
     let mut toc_depth = None;
@@ -386,8 +396,8 @@ fn nav_links(xhtml: &str) -> Vec<(String, String)> {
                 }
             }
             Event::GeneralRef(r) => {
-                if let (Some((label, _)), Some(c)) = (&mut link, entity(&r)) {
-                    label.push(c);
+                if let Some((label, _)) = &mut link {
+                    label.push_str(&entity(&r));
                 }
             }
             Event::Eof => break,
@@ -400,8 +410,7 @@ fn nav_links(xhtml: &str) -> Vec<(String, String)> {
 /// The entries in an NCX file's navigation map, as (label, href), at every
 /// level.
 fn ncx_links(xml: &str) -> Vec<(String, String)> {
-    let mut reader = quick_xml::Reader::from_str(xml);
-    reader.config_mut().check_end_names = false;
+    let mut reader = lenient_reader(xml);
     let mut links = Vec::new();
     let (mut in_map, mut in_label, mut in_text) = (false, false, false);
     let mut label = String::new();
@@ -427,12 +436,24 @@ fn ncx_links(xml: &str) -> Vec<(String, String)> {
                 _ => {}
             },
             Event::Text(t) if in_text => label.push_str(&t.xml10_content()),
-            Event::GeneralRef(r) if in_text => label.extend(entity(&r)),
+            Event::GeneralRef(r) if in_text => label.push_str(&entity(&r)),
             Event::Eof => break,
             _ => {}
         }
     }
     links
+}
+
+/// A reader for a book's XHTML, which is often not quite valid XML: an `&`
+/// on its own, as in "AT&T", or a closing tag that doesn't match, is read
+/// past rather than ending the chapter there.
+fn lenient_reader(xml: &str) -> quick_xml::Reader<&[u8]> {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    let config = reader.config_mut();
+    config.check_end_names = false;
+    config.allow_dangling_amp = true;
+    config.allow_unmatched_ends = true;
+    reader
 }
 
 /// Runs of spaces and line breaks become one space.
@@ -574,9 +595,7 @@ fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usiz
         "ul", "ol", "dl", "body",
     ];
     const HIDDEN: &[&str] = &["head", "script", "style", "rt", "rp"];
-    let mut reader = quick_xml::Reader::from_str(xhtml);
-    // Chapters are often not quite valid XML; read on regardless.
-    reader.config_mut().check_end_names = false;
+    let mut reader = lenient_reader(xhtml);
     let mut out = String::new();
     let mut anchors = HashMap::new();
     let mut hidden = 0usize;
@@ -646,11 +665,7 @@ fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usiz
             _ if hidden > 0 => {}
             Event::Text(t) => push_text(&mut out, &t.xml10_content()),
             Event::CData(t) => push_text(&mut out, &t.xml10_content()),
-            Event::GeneralRef(r) => {
-                if let Some(c) = entity(&r) {
-                    push_text(&mut out, c.encode_utf8(&mut [0; 4]));
-                }
-            }
+            Event::GeneralRef(r) => push_text(&mut out, &entity(&r)),
             Event::Eof => break,
             _ => {}
         }
@@ -660,28 +675,20 @@ fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usiz
     (text, anchors)
 }
 
-/// The character an entity such as `&amp;` or `&#8217;` stands for.
-fn entity(r: &quick_xml::events::BytesRef) -> Option<char> {
+/// What an entity such as `&amp;`, `&iuml;` or `&#8217;` stands for in a
+/// book. Older books' XHTML DOCTYPE declares all the HTML named characters.
+/// One that isn't known is kept as it was written, rather than lost.
+fn entity(r: &quick_xml::events::BytesRef) -> String {
     let name: &str = r;
-    match name {
-        "amp" => Some('&'),
-        "lt" => Some('<'),
-        "gt" => Some('>'),
-        "apos" => Some('\''),
-        "quot" => Some('"'),
-        // Declared by the XHTML DOCTYPE older books have.
-        "nbsp" => Some(' '),
-        "ndash" => Some('\u{2013}'),
-        "mdash" => Some('\u{2014}'),
-        "hellip" => Some('\u{2026}'),
-        "lsquo" => Some('\u{2018}'),
-        "rsquo" => Some('\u{2019}'),
-        "ldquo" => Some('\u{201c}'),
-        "rdquo" => Some('\u{201d}'),
-        "copy" => Some('\u{a9}'),
-        "pound" => Some('\u{a3}'),
-        "eacute" => Some('\u{e9}'),
-        _ => r.resolve_char_ref().ok().flatten(),
+    if name == "nbsp" {
+        return " ".to_owned();
+    }
+    if let Some(text) = quick_xml::escape::resolve_html5_entity(name) {
+        return text.to_owned();
+    }
+    match r.resolve_char_ref() {
+        Ok(Some(c)) => c.to_string(),
+        _ => format!("&{name};"),
     }
 }
 
@@ -863,6 +870,42 @@ pub(crate) mod tests {
         let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
         assert_eq!(titles, ["Fish & Chips", "The Pier"]);
         assert!(chapters[1].text.starts_with("Waves"));
+    }
+
+    #[test]
+    fn chapters_survive_a_stray_ampersand_and_html_named_characters() {
+        let ids = HashSet::new();
+        let (text, _) = xhtml_text(
+            "<html><body><p>AT&T &amp; na&iuml;ve Bront&euml; &frac12; &trade; &madeup;</p><p>Still read.</p></body></html>",
+            &ids,
+        );
+        assert_eq!(text, "AT&T & na\u{ef}ve Bront\u{eb} \u{bd} \u{2122} &madeup;\nStill read.");
+        assert_eq!(ncx_links(r#"<ncx><navMap><navPoint><navLabel><text>Caf&eacute; &amp; Co</text></navLabel><content src="a.xhtml"/></navPoint></navMap></ncx>"#),
+            [("Caf\u{e9} & Co".to_owned(), "a.xhtml".to_owned())]);
+    }
+
+    #[test]
+    fn a_contents_link_to_a_missing_place_marks_no_chapter() {
+        let opf = r#"<package><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+            <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="b"/></spine></package>"#;
+        let ncx = r#"<ncx><navMap>
+            <navPoint><navLabel><text>One</text></navLabel><content src="b.xhtml#c1"/></navPoint>
+            <navPoint><navLabel><text>Two</text></navLabel><content src="b.xhtml#C2"/></navPoint>
+            <navPoint><navLabel><text>Three</text></navLabel><content src="b.xhtml#c3"/></navPoint></navMap></ncx>"#;
+        let book = format!(
+            r#"<html><body><h1 id="c1">One</h1>{}<h1 id="c2">Two</h1>{}<h1 id="c3">Three</h1>{}</body></html>"#,
+            paragraph("Uno"),
+            paragraph("Dos"),
+            paragraph("Tres")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        let container = CONTAINER.replace("OEBPS/content.opf", "content.opf");
+        epub(&path, &[("META-INF/container.xml", &container), ("content.opf", opf), ("toc.ncx", ncx), ("b.xhtml", &book)]);
+        let chapters = read(&path, FileKind::Epub).unwrap().chapters;
+        let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["One", "Three"], "Two's link is misspelt, so it stays in One");
+        assert!(chapters[0].text.contains("Dos"));
     }
 
     #[test]

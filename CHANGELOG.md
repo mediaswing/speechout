@@ -25,13 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   large text the button goes underneath, and the focus stays where it was.
 - Each start of the app begins a new debug log, and only the three most recent
   are kept: `commonspeech.log` for this run, then `commonspeech.log.1` and
-  `commonspeech.log.2`. Moving the log to another folder begins a new log there.
+  `commonspeech.log.2`. Moving the log to another folder begins a new log there;
+  moving it back carries on with this run's log.
 
 ### Fixed
 
 - Pressing Read Aloud or Save as MP3 while a file or image is still being
   opened or described no longer fails with the error sound. It now waits and
-  goes ahead when the file is ready; Escape cancels it.
+  goes ahead when the file is ready; Escape cancels it. If something else is
+  already being read or saved, it says so straight away.
 - Quitting the app stops the Ollama server it started to describe an image.
   The server used to keep running, so macOS still counted the app as open: its
   icon stayed in the Dock and Finder wouldn't move it to the Bin.

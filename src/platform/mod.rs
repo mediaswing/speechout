@@ -42,27 +42,36 @@ pub use imp::{
     whisper_installer, whisper_programs,
 };
 
-/// The Ollama server this app started, if it started one itself rather than
-/// opening Ollama's own app.
-static STARTED_OLLAMA: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+/// The Ollama servers this app started itself, rather than opening Ollama's
+/// own app. Usually one, but starting it again, as when a second photo is
+/// opened while the first server is still starting, adds another.
+static STARTED_OLLAMA: std::sync::Mutex<Vec<std::process::Child>> = std::sync::Mutex::new(Vec::new());
 
 /// How long the server gets to shut down tidily before it is ended. Windows
 /// has no polite way to ask, so there it is ended straight away.
 #[cfg(unix)]
 const OLLAMA_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Remembers the server just started, so it can be stopped on exit.
+/// Remembers the server just started, so it can be stopped on exit, along
+/// with any started before it that are still running.
 fn keep_started_ollama(child: std::process::Child) {
     if let Ok(mut started) = STARTED_OLLAMA.lock() {
-        *started = Some(child);
+        started.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+        started.push(child);
     }
 }
 
-/// Stops the Ollama server this app started, if any. It would otherwise outlive
-/// the app, and macOS counts it as part of the app: the Dock keeps showing the
-/// app as open and Finder won't let it be moved to the Bin.
+/// Stops the Ollama servers this app started, if any. They would otherwise
+/// outlive the app, and macOS counts them as part of the app: the Dock keeps
+/// showing the app as open and Finder won't let it be moved to the Bin.
 pub fn stop_started_ollama() {
-    let Some(mut child) = STARTED_OLLAMA.lock().ok().and_then(|mut started| started.take()) else { return };
+    let started = STARTED_OLLAMA.lock().map(|mut started| std::mem::take(&mut *started)).unwrap_or_default();
+    for child in started {
+        stop(child);
+    }
+}
+
+fn stop(mut child: std::process::Child) {
     if let Ok(Some(_)) = child.try_wait() {
         return;
     }
@@ -98,15 +107,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_started_server_is_stopped() {
-        let child = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
-        let pid = child.id();
-        keep_started_ollama(child);
+    fn every_started_server_is_stopped() {
+        // Started twice, as when a second photo is opened while the first
+        // server is still starting.
+        let pids: Vec<u32> = (0..2)
+            .map(|_| {
+                let child = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
+                let pid = child.id();
+                keep_started_ollama(child);
+                pid
+            })
+            .collect();
         let started = std::time::Instant::now();
         stop_started_ollama();
         assert!(started.elapsed() < OLLAMA_STOP_WAIT, "sleep stops on SIGTERM");
-        let alive = std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).status().unwrap().success();
-        assert!(!alive);
+        for pid in pids {
+            // Reaped by `stop`, so a pid still there would be a running server.
+            let alive = std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).status().unwrap().success();
+            assert!(!alive, "{pid}");
+        }
         // Nothing is left to stop.
         stop_started_ollama();
     }

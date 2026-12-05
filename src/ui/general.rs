@@ -204,6 +204,12 @@ impl App {
     /// is ready, and says so. Returns whether it did.
     fn wait_for_loading(&mut self, kind: JobKind) -> bool {
         let Some(name) = self.loading.clone().filter(|_| self.source == Source::File) else { return false };
+        // It couldn't go ahead once the file is ready, and Escape would stop
+        // what is running, so say so now rather than promise.
+        if self.job.is_some() {
+            self.set_error("Something is already being read or saved. Stop it first.");
+            return true;
+        }
         let what = match kind {
             JobKind::Speaking => "read aloud",
             JobKind::Saving => "saved as an MP3 file",
