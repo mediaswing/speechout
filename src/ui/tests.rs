@@ -14,6 +14,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::NodeT;
 
 use super::*;
+use crate::document::Document;
 use crate::store::{AiKind, Appearance};
 
 /// Stands in for the native dialogs: answers from a list, and remembers asks.
@@ -889,7 +890,7 @@ fn a_failed_job_leaves_a_file_being_opened_alone() {
     a.load_id = 7;
     a.job = Some((JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
     a.handle_failure_for_test("The service failed.");
-    a.file_loaded(7, Ok("Words here.".to_owned()));
+    a.file_loaded(7, Ok(Document::plain("Words here.".to_owned())));
     assert!(a.job.is_none());
     assert_eq!(a.status.text, "big.pdf is ready to read aloud: 2 words.");
 }
@@ -904,7 +905,7 @@ fn saving_while_a_file_is_being_opened_waits_for_it_without_an_error() {
     assert!(!a.status.error, "{}", a.status.text);
     assert_eq!(a.status.text, "photo.HEIC will be saved as an MP3 file when it is ready. Press Escape to stop.");
     assert!(script.asked.borrow().is_empty(), "no save dialog yet");
-    a.file_loaded(4, Ok("A red square.".to_owned()));
+    a.file_loaded(4, Ok(Document::plain("A red square.".to_owned())));
     assert_eq!(script.asked.borrow().as_slice(), ["Save the speech as an MP3 file: photo.mp3"]);
 }
 
@@ -918,7 +919,7 @@ fn reading_while_a_file_is_being_opened_can_be_stopped() {
     assert!(!a.status.error);
     a.stop();
     assert!(a.after_loading.is_none());
-    a.file_loaded(5, Ok("A red square.".to_owned()));
+    a.file_loaded(5, Ok(Document::plain("A red square.".to_owned())));
     assert!(a.job.is_none());
     assert!(script.asked.borrow().is_empty());
 }

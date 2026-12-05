@@ -31,8 +31,20 @@ fn capitalise(word: &str) -> String {
 /// An ID3v2.3 tag, the version most players read, giving the artist and
 /// `title`. It goes at the very start of the MP3.
 pub fn tag(title: &str) -> Vec<u8> {
+    tag_with(&[(b"TPE1", ARTIST), (b"TIT2", title)])
+}
+
+/// A tag for one chapter of a book saved a file for each: the book is the
+/// album, and the chapter's number is the track number, so players keep the
+/// chapters in order.
+pub fn chapter_tag(title: &str, book: &str, number: usize, count: usize) -> Vec<u8> {
+    let track = format!("{number}/{count}");
+    tag_with(&[(b"TPE1", ARTIST), (b"TIT2", title), (b"TALB", book), (b"TRCK", &track)])
+}
+
+fn tag_with(fields: &[(&[u8; 4], &str)]) -> Vec<u8> {
     let mut frames = Vec::new();
-    for (id, text) in [(b"TPE1", ARTIST), (b"TIT2", title)] {
+    for &(id, text) in fields {
         // UTF-16 with a byte order mark, which ID3v2.3 needs for anything
         // beyond Latin-1.
         let mut body = vec![1u8, 0xFF, 0xFE];

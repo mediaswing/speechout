@@ -10,7 +10,7 @@ terminal, and the name of the file that is installed.
 
 ## What it does
 
-- **Reads PDF, TXT, DOCX and CSV files aloud**, in a voice built into your computer or
+- **Reads PDF, TXT, DOCX, EPUB and CSV files aloud**, in a voice built into your computer or
   a cloud voice from ElevenLabs, OpenAI TTS, Deepgram Aura or Speechify.
 - **Saves the speech as an MP3 file.**
 - **Describes JPEG, JPEG XL and HEIF/HEIC photos** using an AI model on your own computer,
@@ -65,6 +65,15 @@ Text over 4,500 characters is saved as several MP3 files, named like
 `speech (part 1 of 3).mp3`. If any of those files already exist, the app asks
 before replacing them. To get one file instead, choose **Stitch the parts
 together into one file** under **Saving MP3 Files** on the Settings tab.
+
+An EPUB book is saved as one MP3 file for each chapter instead, however long the
+chapter is, using the book's table of contents. Saving `Old Man.mp3` writes
+`Old Man 01 - Opening pages.mp3`, `Old Man 02 - The Old Man and the Sea.mp3` and so
+on. Each file is tagged with the book as its album and the chapter's number as
+its track number, so players keep the chapters in order. A heading that has
+almost nothing under it, such as "Chapter I." just before "Death Trap.", goes
+with the chapter after it. Stitching the parts together saves the whole book as
+one file. **Read Aloud** always reads the whole book.
 
 Each MP3 is tagged with the artist "Common Speech Output" and a title made from
 its file name, so `my_talk-notes.mp3` is called "My Talk Notes".
@@ -250,7 +259,7 @@ On Windows, HEIC photos use Windows' own codecs unless you build with
 | `src/platform/` | Code that differs by system, one file per system |
 | `src/package/` | Release packaging, one file per system |
 | `src/speech/` | System and cloud voices |
-| `src/document.rs` | Text from PDF, TXT, DOCX and CSV |
+| `src/document.rs` | Text from PDF, TXT, DOCX, EPUB and CSV |
 | `src/table.rs` | CSV tables as sentences to read aloud |
 | `src/id3.rs` | The ID3 tags on saved MP3s, and spotting the app's own |
 | `src/vision.rs` | Image descriptions and GPS |

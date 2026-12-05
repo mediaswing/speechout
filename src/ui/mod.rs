@@ -126,6 +126,8 @@ enum JobKind {
 struct Opened {
     /// The whole text, or an image's description.
     text: Arc<String>,
+    /// A book's chapters, which are saved a file for each.
+    chapters: Arc<Vec<crate::document::Chapter>>,
     /// What the text box shows: a long document would make it too slow.
     preview: String,
     name: String,

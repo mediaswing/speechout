@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reads EPUB ebooks aloud. The chapters are read in the book's order, leaving
+  out the parts a book marks as outside it, such as pop-up notes. Books
+  protected with DRM can't be read, and the app says so.
+- Saving an EPUB book as MP3 writes one file for each chapter, found from the
+  book's table of contents and named after it, such as
+  `Old Man 02 - The Old Man and the Sea.mp3`. The files are tagged with the
+  book as the album and the chapter number as the track number.
+
 ### Changed
 
 - Each start of the app begins a new debug log, and only the three most recent

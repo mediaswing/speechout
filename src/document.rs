@@ -1,7 +1,8 @@
-//! Getting the text out of PDF, TXT, DOCX and CSV files. Files are untrusted: sizes
+//! Getting the text out of PDF, TXT, DOCX, EPUB and CSV files. Files are untrusted: sizes
 //! are limited before anything is read or unpacked, so a small file can't
 //! expand to fill the memory, and a crash in the PDF parser is contained.
 
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
@@ -12,6 +13,8 @@ const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 /// The most a DOCX's main part may unpack to, and so the size of the largest
 /// zip bomb that can do any harm.
 const MAX_DOCX_XML_BYTES: u64 = 256 * 1024 * 1024;
+/// The most an EPUB's parts may unpack to, all together.
+const MAX_EPUB_XML_BYTES: u64 = 256 * 1024 * 1024;
 
 /// What a chosen file holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +22,8 @@ pub enum FileKind {
     Pdf,
     Txt,
     Docx,
+    /// An ebook: XHTML chapters in a zip, read in the book's order.
+    Epub,
     /// A table, read a row at a time by `crate::table`.
     Csv,
     Jpeg,
@@ -34,6 +39,7 @@ impl FileKind {
             "pdf" => Some(FileKind::Pdf),
             "txt" => Some(FileKind::Txt),
             "docx" => Some(FileKind::Docx),
+            "epub" => Some(FileKind::Epub),
             "csv" => Some(FileKind::Csv),
             "jpg" | "jpeg" => Some(FileKind::Jpeg),
             "heic" | "heif" => Some(FileKind::Heif),
@@ -48,26 +54,58 @@ impl FileKind {
 }
 
 /// The extensions offered in the file picker.
-pub const EXTENSIONS: &[&str] = &["pdf", "txt", "docx", "csv", "jpg", "jpeg", "heic", "heif", "jxl"];
+pub const EXTENSIONS: &[&str] = &["pdf", "txt", "docx", "epub", "csv", "jpg", "jpeg", "heic", "heif", "jxl"];
 
-/// Reads the text of a PDF, TXT or DOCX file, or a CSV file's table as
+/// A document's text, and its chapters if it is a book that has them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Document {
+    pub text: String,
+    /// The text again, a chapter at a time. Empty unless there are at least
+    /// two.
+    pub chapters: Vec<Chapter>,
+}
+
+impl Document {
+    /// Text with no chapters.
+    pub fn plain(text: String) -> Self {
+        Document { text, chapters: Vec::new() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chapter {
+    /// As the book's table of contents gives it.
+    pub title: String,
+    pub text: String,
+}
+
+/// Reads the text of a PDF, TXT, DOCX or EPUB file, or a CSV file's table as
 /// sentences to read aloud.
+#[cfg(test)]
 pub fn read_text(path: &Path, kind: FileKind) -> anyhow::Result<String> {
+    Ok(read(path, kind)?.text)
+}
+
+/// Reads a document's text, and an EPUB book's chapters.
+pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
     if std::fs::metadata(path).context("the file could not be opened")?.len() > MAX_FILE_BYTES {
         bail!("the file is larger than 200 MB");
     }
-    let text = match kind {
-        FileKind::Pdf => read_pdf(path)?,
-        FileKind::Txt => decode_text(&std::fs::read(path).context("the file could not be read")?),
-        FileKind::Docx => read_docx(path)?,
-        FileKind::Csv => crate::table::speakable(&decode_text(&std::fs::read(path).context("the file could not be read")?))?,
+    let document = match kind {
+        FileKind::Pdf => Document::plain(read_pdf(path)?),
+        FileKind::Txt => Document::plain(decode_text(&std::fs::read(path).context("the file could not be read")?)),
+        FileKind::Docx => Document::plain(read_docx(path)?),
+        FileKind::Epub => read_epub(path)?,
+        FileKind::Csv => Document::plain(crate::table::speakable(&decode_text(
+            &std::fs::read(path).context("the file could not be read")?,
+        ))?),
         FileKind::Jpeg | FileKind::Heif | FileKind::JpegXl => bail!("this is an image, not a document"),
     };
-    let text = tidy(&text);
+    let text = tidy(&document.text);
     if text.is_empty() {
         bail!("no text was found in this file. If it is a scanned document, it holds only pictures of text");
     }
-    Ok(text)
+    Ok(Document { text, chapters: document.chapters })
 }
 
 fn read_pdf(path: &Path) -> anyhow::Result<String> {
@@ -147,6 +185,506 @@ fn docx_text(xml: &str) -> anyhow::Result<String> {
     Ok(out)
 }
 
+/// An EPUB's open zip, and how much more of it may be unpacked.
+struct Epub {
+    archive: zip::ZipArchive<std::fs::File>,
+    budget: u64,
+}
+
+impl Epub {
+    /// One part of the book, as text. `None` if the book has no such part.
+    fn part(&mut self, name: &str) -> anyhow::Result<Option<String>> {
+        let part = match self.archive.by_name(name) {
+            Ok(part) => part,
+            Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+            Err(e) => {
+                log::warn!("EPUB part {name} could not be opened: {e}");
+                bail!("this EPUB file is damaged")
+            }
+        };
+        let mut bytes = Vec::new();
+        part.take(self.budget + 1).read_to_end(&mut bytes).context("this EPUB file is damaged")?;
+        if bytes.len() as u64 > self.budget {
+            bail!("this EPUB file is too large to read");
+        }
+        self.budget -= bytes.len() as u64;
+        Ok(Some(decode_text(&bytes)))
+    }
+}
+
+/// The book's text in reading order, as its package document (OPF) lists its
+/// files in its spine. Files marked as not in the reading order, such as
+/// pop-up notes, are left out. The chapters are where its table of contents
+/// says they start, which may be part way through a file.
+fn read_epub(path: &Path) -> anyhow::Result<Document> {
+    let file = std::fs::File::open(path).context("the file could not be opened")?;
+    let archive = zip::ZipArchive::new(file).context("this EPUB file is damaged")?;
+    let mut epub = Epub { archive, budget: MAX_EPUB_XML_BYTES };
+    if let Some(xml) = epub.part("META-INF/encryption.xml")?
+        && has_drm(&xml)?
+    {
+        bail!("this EPUB book is protected with DRM, so its text can't be read");
+    }
+    let container = epub.part("META-INF/container.xml")?.context("this EPUB file has no book in it")?;
+    let opf_path = epub_rootfile(&container)?.context("this EPUB file has no book in it")?;
+    let opf = epub.part(&opf_path)?.context("this EPUB file has no book in it")?;
+    let package = epub_package(&opf)?;
+    let toc = epub_toc(&mut epub, &opf_path, &package)?;
+    let mut book = String::new();
+    // Where each entry in the table of contents starts in `book`.
+    let mut marks = Vec::new();
+    for href in &package.spine {
+        let Some((name, _)) = epub_resolve(&opf_path, href) else { continue };
+        let Some(xhtml) = epub.part(&name)? else {
+            log::warn!("EPUB chapter {name} is missing");
+            continue;
+        };
+        let here: Vec<&TocEntry> = toc.iter().filter(|e| e.name == name).collect();
+        let ids: HashSet<&str> = here.iter().filter_map(|e| e.fragment.as_deref()).collect();
+        let (text, anchors) = xhtml_text(&xhtml, &ids);
+        for entry in here {
+            let at = entry.fragment.as_ref().and_then(|f| anchors.get(f)).copied().unwrap_or(0);
+            marks.push((book.len() + at, entry.label.clone()));
+        }
+        book.push_str(&text);
+        book.push_str("\n\n");
+    }
+    let chapters = split_chapters(&book, marks);
+    Ok(Document { text: book, chapters })
+}
+
+/// The fewest characters a chapter may have. A shorter one, such as "Chapter
+/// One" with "The Storm" as its first section, goes with the one after it.
+const MIN_CHAPTER_CHARS: usize = 200;
+
+/// Cuts the book at each mark, a place a chapter starts and its title. Text
+/// before the first mark is the opening pages.
+fn split_chapters(book: &str, mut marks: Vec<(usize, String)>) -> Vec<Chapter> {
+    marks.sort_by_key(|(at, _)| *at);
+    let mut starts: Vec<(usize, Vec<String>)> = vec![(0, Vec::new())];
+    for (at, title) in marks {
+        let at = book.floor_char_boundary(at);
+        match starts.last_mut() {
+            Some((last, titles)) if *last == at => titles.push(title),
+            _ => starts.push((at, vec![title])),
+        }
+    }
+    let mut chapters: Vec<Chapter> = Vec::new();
+    let mut titles = Vec::new();
+    let mut text = String::new();
+    for (i, (start, these)) in starts.iter().enumerate() {
+        let end = starts.get(i + 1).map_or(book.len(), |(next, _)| *next);
+        titles.extend(these.iter().cloned());
+        text.push_str(&book[*start..end]);
+        let tidied = tidy(&text);
+        if tidied.chars().count() >= MIN_CHAPTER_CHARS {
+            let title = if titles.is_empty() { "Opening pages".to_owned() } else { join_titles(&titles) };
+            chapters.push(Chapter { title, text: tidied });
+            titles.clear();
+            text.clear();
+        }
+    }
+    // A short ending, such as "The End", goes with the chapter before it.
+    let rest = tidy(&text);
+    if !rest.is_empty() {
+        match chapters.last_mut() {
+            Some(last) => {
+                last.text.push_str("\n\n");
+                last.text.push_str(&rest);
+            }
+            None => chapters.push(Chapter { title: join_titles(&titles), text: rest }),
+        }
+    }
+    if chapters.len() < 2 {
+        chapters.clear();
+    }
+    chapters
+}
+
+/// "Chapter I." and "Death Trap." become "Chapter I. Death Trap.", and
+/// "Part One" and "Chapter 1" become "Part One: Chapter 1".
+fn join_titles(titles: &[String]) -> String {
+    let mut joined = String::new();
+    for title in titles.iter().filter(|t| !t.is_empty()) {
+        if joined.ends_with(char::is_alphanumeric) {
+            joined.push_str(": ");
+        } else if !joined.is_empty() {
+            joined.push(' ');
+        }
+        joined.push_str(title);
+    }
+    joined
+}
+
+/// An entry in a book's table of contents.
+#[derive(Debug, PartialEq)]
+struct TocEntry {
+    label: String,
+    /// The file in the zip it links to, and the `id` in that file, if any.
+    name: String,
+    fragment: Option<String>,
+}
+
+/// The table of contents: the EPUB 3 navigation document if there is one,
+/// otherwise the older NCX file. A missing or broken one isn't an error, as
+/// the book can still be read.
+fn epub_toc(epub: &mut Epub, opf_path: &str, package: &Package) -> anyhow::Result<Vec<TocEntry>> {
+    type Links = fn(&str) -> Vec<(String, String)>;
+    let tocs: [(&Option<String>, Links); 2] = [(&package.nav, nav_links), (&package.ncx, ncx_links)];
+    for (href, links) in tocs {
+        let Some((toc_name, _)) = href.as_deref().and_then(|h| epub_resolve(opf_path, h)) else { continue };
+        let Some(xml) = epub.part(&toc_name)? else { continue };
+        let entries: Vec<TocEntry> = links(&xml)
+            .into_iter()
+            .filter_map(|(label, href)| {
+                let (name, fragment) = epub_resolve(&toc_name, &href)?;
+                Some(TocEntry { label, name, fragment })
+            })
+            .collect();
+        if !entries.is_empty() {
+            return Ok(entries);
+        }
+    }
+    Ok(Vec::new())
+}
+
+/// The links in an EPUB 3 navigation document's table of contents, as
+/// (label, href), at every level.
+fn nav_links(xhtml: &str) -> Vec<(String, String)> {
+    let mut reader = quick_xml::Reader::from_str(xhtml);
+    reader.config_mut().check_end_names = false;
+    let mut links = Vec::new();
+    let mut depth = 0usize;
+    let mut toc_depth = None;
+    let mut link: Option<(String, String)> = None;
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(e) if e.local_name().as_ref() == "nav" => {
+                depth += 1;
+                let is_toc = attribute(&e, "type").is_some_and(|t| t.split_whitespace().any(|t| t == "toc"));
+                if toc_depth.is_none() && is_toc {
+                    toc_depth = Some(depth);
+                }
+            }
+            Event::End(e) if e.local_name().as_ref() == "nav" => {
+                if toc_depth == Some(depth) {
+                    break;
+                }
+                depth = depth.saturating_sub(1);
+            }
+            Event::Start(e) if toc_depth.is_some() && e.local_name().as_ref() == "a" => {
+                link = attribute(&e, "href").map(|href| (String::new(), href));
+            }
+            Event::End(e) if e.local_name().as_ref() == "a" => {
+                if let Some((label, href)) = link.take() {
+                    links.push((collapse(&label), href));
+                }
+            }
+            Event::Text(t) => {
+                if let Some((label, _)) = &mut link {
+                    label.push_str(&t.xml10_content());
+                }
+            }
+            Event::GeneralRef(r) => {
+                if let (Some((label, _)), Some(c)) = (&mut link, entity(&r)) {
+                    label.push(c);
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    links
+}
+
+/// The entries in an NCX file's navigation map, as (label, href), at every
+/// level.
+fn ncx_links(xml: &str) -> Vec<(String, String)> {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    reader.config_mut().check_end_names = false;
+    let mut links = Vec::new();
+    let (mut in_map, mut in_label, mut in_text) = (false, false, false);
+    let mut label = String::new();
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(e) => match e.local_name().as_ref() {
+                "navMap" => in_map = true,
+                "navLabel" => {
+                    in_label = true;
+                    label.clear();
+                }
+                "text" => in_text = in_label,
+                "content" if in_map => links.extend(attribute(&e, "src").map(|src| (collapse(&label), src))),
+                _ => {}
+            },
+            Event::Empty(e) if in_map && e.local_name().as_ref() == "content" => {
+                links.extend(attribute(&e, "src").map(|src| (collapse(&label), src)));
+            }
+            Event::End(e) => match e.local_name().as_ref() {
+                "navMap" => in_map = false,
+                "navLabel" => in_label = false,
+                "text" => in_text = false,
+                _ => {}
+            },
+            Event::Text(t) if in_text => label.push_str(&t.xml10_content()),
+            Event::GeneralRef(r) if in_text => label.extend(entity(&r)),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    links
+}
+
+/// Runs of spaces and line breaks become one space.
+fn collapse(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether any part is encrypted other than with the font obfuscation many
+/// books use, which leaves the text readable.
+fn has_drm(encryption_xml: &str) -> anyhow::Result<bool> {
+    const FONT_OBFUSCATION: &[&str] = &["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"];
+    let mut reader = quick_xml::Reader::from_str(encryption_xml);
+    loop {
+        match reader.read_event().context("this EPUB file is damaged")? {
+            Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "EncryptionMethod" => {
+                let algorithm = attribute(&e, "Algorithm").unwrap_or_default();
+                if !FONT_OBFUSCATION.contains(&algorithm.as_str()) {
+                    return Ok(true);
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+/// An attribute's value, found by its name without any namespace prefix.
+fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.local_name().as_ref() == name)
+        .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
+        .map(|v| v.into_owned())
+}
+
+/// Where the package document is, from `META-INF/container.xml`.
+fn epub_rootfile(container_xml: &str) -> anyhow::Result<Option<String>> {
+    let mut reader = quick_xml::Reader::from_str(container_xml);
+    loop {
+        match reader.read_event().context("this EPUB file is damaged")? {
+            Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "rootfile" => {
+                if let Some(path) = attribute(&e, "full-path") {
+                    return Ok(Some(path));
+                }
+            }
+            Event::Eof => return Ok(None),
+            _ => {}
+        }
+    }
+}
+
+/// What the package document says: the addresses of the files in reading
+/// order, and of the table of contents, all relative to the package document.
+#[derive(Debug, Default, PartialEq)]
+struct Package {
+    spine: Vec<String>,
+    /// The EPUB 3 navigation document.
+    nav: Option<String>,
+    /// The EPUB 2 table of contents.
+    ncx: Option<String>,
+}
+
+fn epub_package(opf_xml: &str) -> anyhow::Result<Package> {
+    let mut reader = quick_xml::Reader::from_str(opf_xml);
+    let mut manifest = HashMap::new();
+    let mut package = Package::default();
+    let mut spine = Vec::new();
+    let mut ncx_id = None;
+    loop {
+        match reader.read_event().context("this EPUB file is damaged")? {
+            Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                "item" => {
+                    let Some(href) = attribute(&e, "href") else { continue };
+                    let properties = attribute(&e, "properties").unwrap_or_default();
+                    if package.nav.is_none() && properties.split_whitespace().any(|p| p == "nav") {
+                        package.nav = Some(href.clone());
+                    }
+                    if package.ncx.is_none() && attribute(&e, "media-type").as_deref() == Some("application/x-dtbncx+xml") {
+                        package.ncx = Some(href.clone());
+                    }
+                    if let Some(id) = attribute(&e, "id") {
+                        manifest.insert(id, href);
+                    }
+                }
+                "spine" => ncx_id = attribute(&e, "toc"),
+                "itemref" if attribute(&e, "linear").as_deref() != Some("no") => spine.extend(attribute(&e, "idref")),
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if let Some(href) = ncx_id.and_then(|id| manifest.get(&id)) {
+        package.ncx = Some(href.clone());
+    }
+    package.spine = spine.into_iter().filter_map(|id| manifest.get(&id).cloned()).collect();
+    Ok(package)
+}
+
+/// The name in the zip of a part that the part named `from` links to, and
+/// the `#fragment` the link ends with, if any. `%20` and the like are decoded.
+fn epub_resolve(from: &str, href: &str) -> Option<(String, Option<String>)> {
+    let base = url::Url::parse("epub:/").ok()?.join(from).ok()?;
+    let url = base.join(href).ok()?;
+    if url.scheme() != "epub" {
+        return None;
+    }
+    let decode = |s: &str| String::from_utf8_lossy(&percent_decode(s)).into_owned();
+    let name = decode(url.path().trim_start_matches('/'));
+    Some((name, url.fragment().filter(|f| !f.is_empty()).map(decode)))
+}
+
+fn percent_decode(s: &str) -> Vec<u8> {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(byte) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The words of an XHTML chapter, a line for each paragraph, heading or list
+/// item. Spaces are collapsed as a browser would, and the head, scripts and
+/// styles aren't read. A chapter that isn't well-formed is read as far as it
+/// can be. Also where in the text each element with one of `ids` starts.
+fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usize>) {
+    const BLOCKS: &[&str] = &[
+        "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "section", "article",
+        "aside", "header", "footer", "tr", "dt", "dd", "pre", "figcaption", "caption", "hr", "table",
+        "ul", "ol", "dl", "body",
+    ];
+    const HIDDEN: &[&str] = &["head", "script", "style", "rt", "rp"];
+    let mut reader = quick_xml::Reader::from_str(xhtml);
+    // Chapters are often not quite valid XML; read on regardless.
+    reader.config_mut().check_end_names = false;
+    let mut out = String::new();
+    let mut anchors = HashMap::new();
+    let mut hidden = 0usize;
+    let mut anchor = |e: &quick_xml::events::BytesStart, at: usize| {
+        if ids.is_empty() {
+            return;
+        }
+        // Older books mark places with `<a name>`.
+        for key in ["id", "name"] {
+            if let Some(id) = attribute(e, key).filter(|id| ids.contains(id.as_str())) {
+                anchors.entry(id).or_insert(at);
+            }
+        }
+    };
+    let new_line = |out: &mut String| {
+        let trimmed = out.trim_end_matches(' ').len();
+        out.truncate(trimmed);
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+    };
+    let push_text = |out: &mut String, text: &str| {
+        for c in text.chars() {
+            if c.is_whitespace() && c != '\u{a0}' {
+                if !out.is_empty() && !out.ends_with([' ', '\n']) {
+                    out.push(' ');
+                }
+            } else {
+                out.push(c);
+            }
+        }
+    };
+    loop {
+        let event = match reader.read_event() {
+            Ok(event) => event,
+            Err(e) => {
+                log::warn!("EPUB chapter could not be read to its end: {e}");
+                break;
+            }
+        };
+        match event {
+            Event::Start(e) => {
+                let name = e.local_name();
+                if HIDDEN.contains(&name.as_ref()) {
+                    hidden += 1;
+                } else if BLOCKS.contains(&name.as_ref()) {
+                    new_line(&mut out);
+                }
+                anchor(&e, out.len());
+            }
+            Event::End(e) => {
+                let name = e.local_name();
+                if HIDDEN.contains(&name.as_ref()) {
+                    hidden = hidden.saturating_sub(1);
+                } else if BLOCKS.contains(&name.as_ref()) {
+                    new_line(&mut out);
+                } else if matches!(name.as_ref(), "td" | "th") {
+                    push_text(&mut out, " ");
+                }
+            }
+            Event::Empty(e) => {
+                if matches!(e.local_name().as_ref(), "br" | "hr") {
+                    new_line(&mut out);
+                }
+                anchor(&e, out.len());
+            }
+            _ if hidden > 0 => {}
+            Event::Text(t) => push_text(&mut out, &t.xml10_content()),
+            Event::CData(t) => push_text(&mut out, &t.xml10_content()),
+            Event::GeneralRef(r) => {
+                if let Some(c) = entity(&r) {
+                    push_text(&mut out, c.encode_utf8(&mut [0; 4]));
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    new_line(&mut out);
+    let text = out.trim_end().to_owned();
+    (text, anchors)
+}
+
+/// The character an entity such as `&amp;` or `&#8217;` stands for.
+fn entity(r: &quick_xml::events::BytesRef) -> Option<char> {
+    let name: &str = r;
+    match name {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "apos" => Some('\''),
+        "quot" => Some('"'),
+        // Declared by the XHTML DOCTYPE older books have.
+        "nbsp" => Some(' '),
+        "ndash" => Some('\u{2013}'),
+        "mdash" => Some('\u{2014}'),
+        "hellip" => Some('\u{2026}'),
+        "lsquo" => Some('\u{2018}'),
+        "rsquo" => Some('\u{2019}'),
+        "ldquo" => Some('\u{201c}'),
+        "rdquo" => Some('\u{201d}'),
+        "copy" => Some('\u{a9}'),
+        "pound" => Some('\u{a3}'),
+        "eacute" => Some('\u{e9}'),
+        _ => r.resolve_char_ref().ok().flatten(),
+    }
+}
+
 /// Normalises line endings, removes control characters and trims.
 fn tidy(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
@@ -179,6 +717,7 @@ pub(crate) mod tests {
         assert_eq!(FileKind::of(Path::new("a.heif")), Some(FileKind::Heif));
         assert_eq!(FileKind::of(Path::new("a.JXL")), Some(FileKind::JpegXl));
         assert_eq!(FileKind::of(Path::new("a.Csv")), Some(FileKind::Csv));
+        assert_eq!(FileKind::of(Path::new("a.EPUB")), Some(FileKind::Epub));
         assert_eq!(FileKind::of(Path::new("a.exe")), None);
         assert_eq!(FileKind::of(Path::new("noextension")), None);
         for ext in EXTENSIONS {
@@ -194,6 +733,177 @@ pub(crate) mod tests {
         assert_eq!(read_text(&path, FileKind::Docx).unwrap(), "Hello & welcome to Leicester.\nSecond\u{2019}s line.");
     }
 
+    /// A small EPUB file holding `parts`, named as they are in the zip.
+    fn epub(path: &Path, parts: &[(&str, &str)]) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("mimetype", stored).unwrap();
+        zip.write_all(b"application/epub+zip").unwrap();
+        for (name, content) in parts {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    const CONTAINER: &str = r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+        <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#;
+
+    #[test]
+    fn reads_epub_chapters_in_reading_order() {
+        let opf = r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>
+            <item id="notes" href="text/notes.xhtml" media-type="application/xhtml+xml"/>
+            <item id="two" href="text/chapter%202.xhtml" media-type="application/xhtml+xml"/>
+            <item id="one" href="text/one.xhtml#start" media-type="application/xhtml+xml"/>
+            <item id="css" href="../style.css" media-type="text/css"/>
+            </manifest><spine><itemref idref="one"/><itemref idref="notes" linear="no"/><itemref idref="two"/></spine></package>"#;
+        let one = r#"<?xml version="1.0" encoding="utf-8"?>
+            <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+            <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Not read</title><style>p { color: red }</style></head>
+            <body><h1>Chapter&nbsp;One</h1>
+              <p>It was a   <em>bright</em>
+                 cold day&mdash;and the clocks<br/>were striking.</p>
+              <script>alert("not read")</script>
+              <p>Fish &amp; chips&#8217;s.</p></body></html>"#;
+        let two = r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><div><p>The end.</p></div></body></html>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        epub(
+            &path,
+            &[
+                ("META-INF/container.xml", CONTAINER),
+                ("OEBPS/content.opf", opf),
+                ("OEBPS/text/one.xhtml", one),
+                ("OEBPS/text/notes.xhtml", "<html><body><p>A note.</p></body></html>"),
+                ("OEBPS/text/chapter 2.xhtml", two),
+            ],
+        );
+        assert_eq!(
+            read_text(&path, FileKind::Epub).unwrap(),
+            "Chapter One\nIt was a bright cold day\u{2014}and the clocks\nwere striking.\nFish & chips\u{2019}s.\n\nThe end."
+        );
+    }
+
+    /// A paragraph long enough to be a chapter on its own.
+    fn paragraph(words: &str) -> String {
+        format!("<p>{}</p>", format!("{words} ").repeat(60).trim_end())
+    }
+
+    #[test]
+    fn epub_chapters_come_from_the_ncx_table_of_contents() {
+        // All the chapters in one file, as Project Gutenberg books have them,
+        // and the second chapter's heading on its own in the contents.
+        let opf = r#"<package xmlns="http://www.idpf.org/2007/opf"><manifest>
+            <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+            <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+            <item id="book" href="book.xhtml" media-type="application/xhtml+xml"/>
+            </manifest><spine toc="ncx"><itemref idref="front"/><itemref idref="book"/></spine></package>"#;
+        let ncx = r#"<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><docTitle><text>Not a chapter</text></docTitle><navMap>
+            <navPoint><navLabel><text>CHAPTER I.</text></navLabel><content src="book.xhtml#c1"/>
+              <navPoint><navLabel><text>DEATH   TRAP.</text></navLabel><content src="book.xhtml#c1t"/></navPoint></navPoint>
+            <navPoint><navLabel><text>CHAPTER II.</text></navLabel><content src="book.xhtml#c2"/></navPoint>
+            <navPoint><navLabel><text>Missing</text></navLabel><content src="gone.xhtml"/></navPoint>
+            </navMap></ncx>"#;
+        let front = format!("<html><body>{}</body></html>", paragraph("Licence"));
+        let book = format!(
+            r#"<html><body><h2><a id="c1"></a>CHAPTER I.</h2><h3 id="c1t">DEATH TRAP.</h3>{}
+               <p>More of <a name="c2"/>it.</p>{}<p>THE END</p></body></html>"#,
+            paragraph("Rain"),
+            paragraph("Dark")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        epub(
+            &path,
+            &[
+                ("META-INF/container.xml", CONTAINER),
+                ("OEBPS/content.opf", opf),
+                ("OEBPS/toc.ncx", ncx),
+                ("OEBPS/front.xhtml", &front),
+                ("OEBPS/book.xhtml", &book),
+            ],
+        );
+        let document = read(&path, FileKind::Epub).unwrap();
+        let titles: Vec<&str> = document.chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["Opening pages", "CHAPTER I. DEATH TRAP.", "CHAPTER II."]);
+        let texts: Vec<&str> = document.chapters.iter().map(|c| c.text.as_str()).collect();
+        assert!(texts[0].starts_with("Licence Licence") && !texts[0].contains("CHAPTER"), "{:?}", texts[0]);
+        assert!(texts[1].starts_with("CHAPTER I.\nDEATH TRAP.\nRain Rain") && texts[1].ends_with("More of"), "{:?}", texts[1]);
+        assert!(texts[2].starts_with("it.\nDark") && texts[2].ends_with("Dark\nTHE END"), "the short end goes with it: {:?}", texts[2]);
+        assert!(document.text.starts_with("Licence") && document.text.ends_with("THE END"));
+    }
+
+    #[test]
+    fn epub_chapters_come_from_the_epub3_navigation_document() {
+        let opf = r#"<package xmlns="http://www.idpf.org/2007/opf"><manifest>
+            <item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>
+            <item id="a" href="text/a.xhtml" media-type="application/xhtml+xml"/>
+            <item id="b" href="text/b.xhtml" media-type="application/xhtml+xml"/>
+            </manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>"#;
+        let nav = r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+            <nav epub:type="landmarks"><ol><li><a href="text/b.xhtml">Not a chapter</a></li></ol></nav>
+            <nav epub:type="toc"><ol><li><a href="text/a.xhtml">Fish &amp; Chips</a></li>
+              <li><a href="text/b.xhtml"><span>The</span> Pier</a></li></ol></nav></body></html>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        let a = format!("<html><body>{}</body></html>", paragraph("Salt"));
+        let b = format!("<html><body>{}</body></html>", paragraph("Waves"));
+        let container = CONTAINER.replace("OEBPS/content.opf", "content.opf");
+        epub(
+            &path,
+            &[
+                ("META-INF/container.xml", &container),
+                ("content.opf", opf),
+                ("nav.xhtml", nav),
+                ("text/a.xhtml", &a),
+                ("text/b.xhtml", &b),
+            ],
+        );
+        let chapters = read(&path, FileKind::Epub).unwrap().chapters;
+        let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["Fish & Chips", "The Pier"]);
+        assert!(chapters[1].text.starts_with("Waves"));
+    }
+
+    #[test]
+    fn short_books_and_other_files_have_no_chapters() {
+        let book = "One short chapter.\n\nAnother.";
+        assert!(split_chapters(book, vec![(0, "One".into()), (20, "Two".into())]).is_empty());
+        assert!(split_chapters(&"Word. ".repeat(100), Vec::new()).is_empty());
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        std::fs::write(&path, "Plain text.").unwrap();
+        assert_eq!(read(&path, FileKind::Txt).unwrap(), Document::plain("Plain text.".into()));
+    }
+
+    #[test]
+    fn titles_are_joined_sensibly() {
+        let join = |t: &[&str]| join_titles(&t.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        assert_eq!(join(&["CHAPTER I.", "DEATH TRAP."]), "CHAPTER I. DEATH TRAP.");
+        assert_eq!(join(&["Part One", "", "Chapter 1"]), "Part One: Chapter 1");
+    }
+
+    #[test]
+    fn epub_with_drm_says_so() {
+        let encryption = r#"<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+            <enc:EncryptedData><enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></enc:EncryptedData></encryption>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        epub(&path, &[("META-INF/container.xml", CONTAINER), ("META-INF/encryption.xml", encryption)]);
+        assert!(read_text(&path, FileKind::Epub).unwrap_err().to_string().contains("DRM"));
+        // Obfuscated fonts don't stop the text being read.
+        assert!(!has_drm(&encryption.replace("http://www.w3.org/2001/04/xmlenc#aes128-cbc", "http://www.idpf.org/2008/embedding")).unwrap());
+    }
+
+    #[test]
+    fn resolves_epub_links() {
+        let resolve = |from, href| epub_resolve(from, href).map(|(name, fragment)| (name, fragment.unwrap_or_default()));
+        assert_eq!(resolve("OEBPS/content.opf", "text/a%20b.xhtml#x%201"), Some(("OEBPS/text/a b.xhtml".into(), "x 1".into())));
+        assert_eq!(resolve("content.opf", "a.xhtml"), Some(("a.xhtml".into(), String::new())));
+        assert_eq!(resolve("OEBPS/content.opf", "../a.xhtml"), Some(("a.xhtml".into(), String::new())));
+        assert_eq!(epub_resolve("OEBPS/content.opf", "https://example.com/a.xhtml"), None);
+    }
+
     #[test]
     fn reads_csv_as_sentences() {
         let dir = tempfile::tempdir().unwrap();
@@ -205,6 +915,19 @@ pub(crate) mod tests {
             text,
             "This table has 2 rows, with the columns item and price.\nItem Tea: price 1 pound 50 pence.\nItem Cake: price 2 pounds."
         );
+    }
+
+    /// Prints the chapters and text of a real EPUB book:
+    /// `E2E_EPUB=book.epub cargo test real_epub -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_epub() {
+        let path = std::env::var("E2E_EPUB").expect("set E2E_EPUB to an EPUB file");
+        let document = read(Path::new(&path), FileKind::Epub).unwrap();
+        for chapter in &document.chapters {
+            println!("== {} ({} words)", chapter.title, chapter.text.split_whitespace().count());
+        }
+        println!("{}", document.text);
     }
 
     /// Prints what a real CSV file sounds like:
@@ -241,7 +964,7 @@ pub(crate) mod tests {
     #[test]
     fn damaged_files_are_errors_not_crashes() {
         let dir = tempfile::tempdir().unwrap();
-        for (name, kind) in [("a.pdf", FileKind::Pdf), ("a.docx", FileKind::Docx)] {
+        for (name, kind) in [("a.pdf", FileKind::Pdf), ("a.docx", FileKind::Docx), ("a.epub", FileKind::Epub)] {
             let path = dir.path().join(name);
             std::fs::write(&path, b"this is not what it says it is").unwrap();
             assert!(read_text(&path, kind).is_err(), "{name}");

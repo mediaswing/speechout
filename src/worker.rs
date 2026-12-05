@@ -12,7 +12,7 @@ use std::time::Duration;
 use anyhow::Context;
 
 use crate::audio::{self, Playback};
-use crate::document::{self, FileKind};
+use crate::document::{self, Chapter, Document, FileKind};
 use crate::id3;
 use crate::playlist::Track;
 use crate::speech::{self, Provider, Voice};
@@ -28,7 +28,7 @@ pub enum Msg {
     /// The number says which request it answers.
     Models(u64, Result<Vec<String>, String>, bool),
     /// A file's text or description. The number says which request it answers.
-    Loaded(u64, Result<String, String>),
+    Loaded(u64, Result<Document, String>),
     /// What is happening with a file being opened, numbered in the same way.
     LoadStatus(u64, String),
     Progress(f32),
@@ -103,7 +103,7 @@ pub fn sentence(error: &anyhow::Error) -> String {
     out
 }
 
-fn logged(what: &str, result: anyhow::Result<String>) -> Result<String, String> {
+fn logged<T>(what: &str, result: anyhow::Result<T>) -> Result<T, String> {
     result.map_err(|e| {
         log::warn!("{what} failed: {e:#}");
         sentence(&e)
@@ -167,6 +167,8 @@ pub struct SpeechJob {
     pub voice: String,
     /// The wordlists that are turned on.
     pub wordlists: Vec<Wordlist>,
+    /// A book's chapters, each saved as its own file. Empty for other text.
+    pub chapters: Arc<Vec<Chapter>>,
 }
 
 impl SpeechJob {
@@ -180,17 +182,34 @@ impl SpeechJob {
         Ok(speech::split_text(&self.spoken()?, self.provider))
     }
 
-    /// The text as it should be spoken, in parts of at most
-    /// [`speech::PART_CHARS`] characters, one for each MP3 file, and each part
-    /// in pieces the service will accept.
+    /// The text as it should be spoken, in parts, one for each MP3 file, and
+    /// each part in pieces the service will accept. A book's parts are its
+    /// chapters; other text's are at most [`speech::PART_CHARS`] characters.
     fn parts(&self) -> anyhow::Result<Vec<Vec<String>>> {
-        Ok(speech::split_into_parts(&self.spoken()?).iter().map(|part| speech::split_text(part, self.provider)).collect())
+        let parts = if self.chapters.is_empty() {
+            speech::split_into_parts(&self.spoken()?)
+        } else {
+            let substitutions = Substitutions::new(&self.wordlists)?;
+            self.chapters.iter().map(|c| substitutions.apply(&c.text)).collect()
+        };
+        Ok(parts.iter().map(|part| speech::split_text(part, self.provider)).collect())
+    }
+
+    /// Whether saving will write a file for each chapter of a book.
+    pub fn by_chapter(&self, stitch: bool) -> bool {
+        !stitch && self.chapters.len() > 1
     }
 
     /// The files that saving as `path` will write: `path` itself, or a
-    /// numbered file for each part when the text is long and not stitched.
+    /// numbered file for each chapter, or for each part when the text is long,
+    /// unless they are stitched together.
     pub fn output_paths(&self, path: &Path, stitch: bool) -> anyhow::Result<Vec<PathBuf>> {
-        Ok(output_paths(path, self.parts()?.len(), stitch))
+        Ok(self.outputs(path, stitch)?.into_iter().map(|o| o.path).collect())
+    }
+
+    fn outputs(&self, path: &Path, stitch: bool) -> anyhow::Result<Vec<Output>> {
+        let chapters: &[Chapter] = if self.by_chapter(stitch) { &self.chapters } else { &[] };
+        Ok(outputs(path, self.parts()?.len(), stitch, chapters))
     }
 
     fn sound_of(&self, piece: &str) -> anyhow::Result<audio::Pcm> {
@@ -252,9 +271,9 @@ pub fn load_file(rep: &Reporter, id: u64, path: PathBuf, kind: FileKind, ai: Loc
             rep.send(Msg::LoadStatus(id, "Starting Ollama. This can take a moment.".to_owned()));
         };
         let result = if kind.is_image() {
-            vision::describe(&path, kind, &ai, resolve_gps, &on_starting)
+            vision::describe(&path, kind, &ai, resolve_gps, &on_starting).map(Document::plain)
         } else {
-            document::read_text(&path, kind)
+            document::read(&path, kind)
         };
         rep.send(Msg::Loaded(id, logged("Opening the file", result)));
         // Ollama wasn't running when the Settings tab asked for its models.
@@ -314,13 +333,14 @@ fn run_speech(rep: &Reporter, control: &Control, job: &SpeechJob) -> anyhow::Res
 /// With `stitch`, text over [`speech::PART_CHARS`] characters is still saved
 /// as one file; otherwise it is saved as a file for each part.
 pub fn save_mp3(rep: &Reporter, control: Arc<Control>, job: SpeechJob, path: PathBuf, stitch: bool) {
+    let by_chapter = job.by_chapter(stitch);
     rep.spawn_or(
         move |rep| match run_save(rep, &control, &job, &path, stitch) {
             Ok(Some(saved)) => {
                 // Saved in parts, the chosen file isn't written, so one already
                 // there still has whatever it had before.
                 let kept = (saved != [path.clone()] && path.exists()).then_some(path.as_path());
-                rep.send(Msg::Done(saved_message(&saved, kept), true));
+                rep.send(Msg::Done(saved_message(&saved, kept, by_chapter), true));
             }
             Ok(None) => rep.send(Msg::Done("Stopped saving. No file was written.".to_owned(), false)),
             Err(e) => {
@@ -341,12 +361,13 @@ fn run_save(
 ) -> anyhow::Result<Option<Vec<PathBuf>>> {
     let parts = job.parts()?;
     log::debug!("Saving with {} in {} parts", job.provider.label(), parts.len());
-    save_parts(rep, control, &parts, path, stitch, |piece| job.sound_of(piece))
+    let outputs = job.outputs(path, stitch)?;
+    save_parts(rep, control, &parts, &outputs, |piece| job.sound_of(piece))
 }
 
 /// Makes the sound of each piece with `sound_of` and saves it. Returns the
-/// files written, or `None` if stopped. Each part is saved as its own numbered
-/// file, unless there is only one or `stitch` puts them all in one file.
+/// files written, or `None` if stopped. Each part is saved as its own file in
+/// `outputs`, unless there is only one output, which then holds them all.
 ///
 /// Each piece is encoded as soon as it is made, so only compressed sound is
 /// kept, however long the text. The files go to temporary files first, and are
@@ -356,13 +377,12 @@ fn save_parts(
     rep: &Reporter,
     control: &Control,
     parts: &[Vec<String>],
-    path: &Path,
-    stitch: bool,
+    outputs: &[Output],
     mut sound_of: impl FnMut(&str) -> anyhow::Result<audio::Pcm>,
 ) -> anyhow::Result<Option<Vec<PathBuf>>> {
     let total: usize = parts.iter().map(Vec::len).sum();
     anyhow::ensure!(total > 0, "there was nothing to save");
-    let outputs = output_paths(path, parts.len(), stitch);
+    let stitch = outputs.len() == 1;
     let mut staged = Vec::with_capacity(outputs.len());
     let mut encoder: Option<audio::Mp3Encoder> = None;
     let mut done = 0;
@@ -382,10 +402,10 @@ fn save_parts(
         }
         let file_ends = !stitch || i + 1 == parts.len();
         if file_ends && let Some(finished) = encoder.take() {
-            let out = &outputs[staged.len()];
-            let mut bytes = id3::tag(&id3::title_for(out));
+            let Some(out) = outputs.get(staged.len()) else { anyhow::bail!("there was nothing to save") };
+            let mut bytes = out.tag.clone();
             bytes.extend(finished.finish()?);
-            staged.push((audio::stage(&bytes, out)?, out.clone()));
+            staged.push((audio::stage(&bytes, &out.path)?, out.path.clone()));
         }
     }
     anyhow::ensure!(staged.len() == outputs.len(), "there was nothing to save");
@@ -418,12 +438,57 @@ fn save_parts(
     Ok(Some(saved))
 }
 
-fn output_paths(path: &Path, parts: usize, stitch: bool) -> Vec<PathBuf> {
-    if stitch || parts <= 1 {
-        vec![path.to_path_buf()]
+/// A file to save, and the ID3 tag to put at its start.
+struct Output {
+    path: PathBuf,
+    tag: Vec<u8>,
+}
+
+/// The files to save `parts` parts as. With `chapters`, one for each, named
+/// after it; otherwise `path` itself, or a numbered file for each part.
+fn outputs(path: &Path, parts: usize, stitch: bool, chapters: &[Chapter]) -> Vec<Output> {
+    let plain = |path: PathBuf| Output { tag: id3::tag(&id3::title_for(&path)), path };
+    if !chapters.is_empty() && chapters.len() == parts {
+        let book = id3::title_for(path);
+        chapters
+            .iter()
+            .enumerate()
+            .map(|(i, c)| Output {
+                path: chapter_path(path, i + 1, parts, &c.title),
+                tag: id3::chapter_tag(&c.title, &book, i + 1, parts),
+            })
+            .collect()
+    } else if stitch || parts <= 1 {
+        vec![plain(path.to_path_buf())]
     } else {
-        (1..=parts).map(|number| part_path(path, number, parts)).collect()
+        (1..=parts).map(|number| plain(part_path(path, number, parts))).collect()
     }
+}
+
+#[cfg(test)]
+fn output_paths(path: &Path, parts: usize, stitch: bool) -> Vec<PathBuf> {
+    outputs(path, parts, stitch, &[]).into_iter().map(|o| o.path).collect()
+}
+
+/// `book.mp3` becomes `book 03 - Chapter Three.mp3`. The number has enough
+/// digits for every chapter, so the files sort in order. Characters that
+/// can't be in a file name are left out of the title, which is kept short.
+fn chapter_path(path: &Path, number: usize, count: usize, title: &str) -> PathBuf {
+    const MAX_TITLE_CHARS: usize = 80;
+    let stem = path.file_stem().map_or_else(|| "book".into(), |s| s.to_string_lossy().into_owned());
+    let extension = path.extension().map_or_else(|| "mp3".into(), |e| e.to_string_lossy().into_owned());
+    let width = count.to_string().len().max(2);
+    let cleaned: String =
+        title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let mut title: String = cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE_CHARS).collect();
+    // Windows doesn't allow a name to end with a full stop or a space.
+    title.truncate(title.trim_end_matches(['.', ' ']).len());
+    let name = if title.is_empty() {
+        format!("{stem} {number:0width$}.{extension}")
+    } else {
+        format!("{stem} {number:0width$} - {title}.{extension}")
+    };
+    path.with_file_name(name)
 }
 
 /// `speech.mp3` becomes `speech (part 2 of 3).mp3`, keeping the extension as
@@ -436,9 +501,15 @@ fn part_path(path: &Path, number: usize, count: usize) -> PathBuf {
 
 /// What to say once saved. `kept` is the file that was chosen, if it wasn't
 /// written because the text was saved in parts and a file of that name exists.
-fn saved_message(saved: &[PathBuf], kept: Option<&Path>) -> String {
+fn saved_message(saved: &[PathBuf], kept: Option<&Path>, by_chapter: bool) -> String {
     let message = match saved {
         [one] => format!("Saved {}.", display_name(one)),
+        [first, .., last] if by_chapter => format!(
+            "The book was saved in {} files, one for each chapter, {} to {}.",
+            saved.len(),
+            display_name(first),
+            display_name(last)
+        ),
         [first, .., last] => format!(
             "The text was over {} characters, so it was saved in {} parts, {} to {}.",
             speech::PART_CHARS,
@@ -656,9 +727,16 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: vec![list],
+            chapters: Arc::default(),
         };
         assert_eq!(job.pieces().unwrap(), ["Lester city."]);
         assert_eq!(*job.text, "Leicester city.");
+        let chapters = vec![
+            Chapter { title: "One".into(), text: "Leicester.".into() },
+            Chapter { title: "Two".into(), text: "Leicester again.".into() },
+        ];
+        let book = SpeechJob { chapters: Arc::new(chapters), ..job };
+        assert_eq!(book.parts().unwrap(), [["Lester."], ["Lester again."]], "a part for each chapter, with the wordlists");
     }
 
     /// From a document on disk to an MP3 on disk, with the real system voice.
@@ -676,6 +754,7 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: Vec::new(),
+            chapters: Arc::default(),
         };
         let (tx, rx) = std::sync::mpsc::channel();
         let rep = Reporter::new(tx, egui::Context::default());
@@ -697,6 +776,7 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: Vec::new(),
+            chapters: Arc::default(),
         };
         let (tx, _rx) = std::sync::mpsc::channel();
         let rep = Reporter::new(tx, egui::Context::default());
@@ -726,6 +806,7 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: Vec::new(),
+            chapters: Arc::default(),
         };
         let parts = job.parts().unwrap();
         assert_eq!(parts.len(), 3);
@@ -741,15 +822,54 @@ mod tests {
         assert_eq!(part_path(&path, 2, 3), Path::new("dir").join("my speech (part 2 of 3).mp3"));
         let saved = [part_path(&path, 1, 2), part_path(&path, 2, 2)];
         assert_eq!(
-            saved_message(&saved, None),
+            saved_message(&saved, None, false),
             "The text was over 4500 characters, so it was saved in 2 parts, my speech (part 1 of 2).mp3 to my speech (part 2 of 2).mp3."
         );
-        assert!(saved_message(&saved, Some(&path)).ends_with(" The existing my speech.mp3 was left as it was."));
-        assert_eq!(saved_message(std::slice::from_ref(&path), None), "Saved my speech.mp3.");
+        assert!(saved_message(&saved, Some(&path), false).ends_with(" The existing my speech.mp3 was left as it was."));
+        assert_eq!(saved_message(std::slice::from_ref(&path), None, false), "Saved my speech.mp3.");
         assert_eq!(part_path(Path::new("Talk.MP3"), 1, 2), Path::new("Talk (part 1 of 2).MP3"), "as it was typed");
         assert_eq!(output_paths(&path, 1, false), std::slice::from_ref(&path));
         assert_eq!(output_paths(&path, 3, true), std::slice::from_ref(&path));
         assert_eq!(output_paths(&path, 2, false), saved);
+    }
+
+    #[test]
+    fn books_are_saved_a_file_for_each_chapter() {
+        let path = Path::new("dir").join("Old Man.mp3");
+        let chapters: Vec<Chapter> = ["Dedication", "Part One: The Sea?", "  ", "The End..."]
+            .iter()
+            .map(|t| Chapter { title: (*t).into(), text: "Words.".repeat(2000) })
+            .collect();
+        let job = SpeechJob {
+            text: Arc::new("Whole book.".into()),
+            provider: Provider::System,
+            key: String::new(),
+            voice: String::new(),
+            wordlists: Vec::new(),
+            chapters: Arc::new(chapters),
+        };
+        assert!(job.by_chapter(false));
+        let names: Vec<PathBuf> = job.output_paths(&path, false).unwrap();
+        let dir = Path::new("dir");
+        assert_eq!(
+            names,
+            [
+                dir.join("Old Man 01 - Dedication.mp3"),
+                dir.join("Old Man 02 - Part One The Sea.mp3"),
+                dir.join("Old Man 03.mp3"),
+                dir.join("Old Man 04 - The End.mp3"),
+            ],
+            "one per chapter however long, whatever is in the titles"
+        );
+        let outputs = job.outputs(&path, false).unwrap();
+        assert_eq!(outputs[1].tag, id3::chapter_tag("Part One: The Sea?", "Old Man", 2, 4));
+        assert_eq!(job.output_paths(&path, true).unwrap(), std::slice::from_ref(&path), "stitched, it is one file");
+        assert!(!job.by_chapter(true));
+        assert_eq!(
+            saved_message(&names, None, true),
+            "The book was saved in 4 files, one for each chapter, Old Man 01 - Dedication.mp3 to Old Man 04 - The End.mp3."
+        );
+        assert_eq!(chapter_path(&path, 7, 120, "x").file_name().unwrap(), "Old Man 007 - x.mp3");
     }
 
     /// Uses the real system voice. CI installs eSpeak NG for this on Ubuntu.
@@ -764,6 +884,7 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: Vec::new(),
+            chapters: Arc::default(),
         };
         let (tx, _rx) = std::sync::mpsc::channel();
         let rep = Reporter::new(tx, egui::Context::default());
@@ -780,7 +901,8 @@ mod tests {
         let parts: Vec<Vec<String>> = parts.iter().map(|p| p.iter().map(|s| (*s).to_owned()).collect()).collect();
         let (tx, _rx) = std::sync::mpsc::channel();
         let rep = Reporter::new(tx, egui::Context::default());
-        save_parts(&rep, &Control::default(), &parts, path, stitch, |piece| {
+        let outputs = outputs(path, parts.len(), stitch, &[]);
+        save_parts(&rep, &Control::default(), &parts, &outputs, |piece| {
             let seconds: usize = piece.parse().map_err(|_| anyhow::anyhow!("the voice failed"))?;
             Ok(audio::Pcm { samples: (0..22050 * seconds).map(|i| (i as f32 * 0.05).sin() * 0.5).collect(), rate: 22050 })
         })
@@ -874,6 +996,7 @@ mod tests {
             key: String::new(),
             voice: String::new(),
             wordlists: Vec::new(),
+            chapters: Arc::default(),
         };
         let control = Control::default();
         control.request_stop();

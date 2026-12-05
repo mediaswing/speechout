@@ -7,7 +7,7 @@ use egui::{Key, Ui};
 
 use super::widgets::{RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area};
 use super::{App, JobKind, Loadable, Opened, shortcuts};
-use crate::document::{self, FileKind};
+use crate::document::{self, Document, FileKind};
 use crate::speech::{Provider, Voice};
 use crate::vision::LocalAi;
 use crate::worker::{self, Control, SpeechJob, display_name};
@@ -115,7 +115,7 @@ impl App {
         self.source = Source::File;
         self.path_input = path.display().to_string();
         let Some(kind) = FileKind::of(&path) else {
-            self.set_error("This kind of file can't be read. Choose a PDF, TXT, DOCX, CSV, JPEG, JPEG XL, HEIF or HEIC file.");
+            self.set_error("This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.");
             return;
         };
         let name = display_name(&path);
@@ -133,23 +133,27 @@ impl App {
         worker::load_file(&self.rep, self.load_id, path, kind, ai, self.settings.resolve_gps, self.models_id);
     }
 
-    pub(super) fn file_loaded(&mut self, id: u64, result: Result<String, String>) {
+    pub(super) fn file_loaded(&mut self, id: u64, result: Result<Document, String>) {
         if id != self.load_id {
             return;
         }
         let name = self.loading.take().unwrap_or_default();
         let after = self.after_loading.take().filter(|_| self.source == Source::File);
         match result {
-            Ok(text) => {
+            Ok(Document { text, chapters }) => {
                 let words = text.split_whitespace().count();
+                let chapter_count = chapters.len();
                 let mut preview: String = text.chars().take(PREVIEW_CHARS).collect();
                 if preview.len() < text.len() {
                     preview.push_str("\n\nThis box shows only the start of the text. All of it is read aloud and saved.");
                 }
-                self.opened = Some(Opened { text: Arc::new(text), preview, name: name.clone() });
+                self.opened = Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
                 match after {
                     Some(JobKind::Speaking) => self.read_aloud(),
                     Some(JobKind::Saving) => self.save_as_mp3(),
+                    None if chapter_count > 1 => {
+                        self.set_success(format!("{name} is ready to read aloud: {words} words in {chapter_count} chapters."))
+                    }
                     None => self.set_success(format!("{name} is ready to read aloud: {words} words.")),
                 }
             }
@@ -159,7 +163,7 @@ impl App {
 
     /// What's needed to speak, or a message saying what's missing.
     pub(super) fn speech_job(&mut self) -> Result<SpeechJob, String> {
-        let text = match self.source {
+        let (text, chapters) = match self.source {
             Source::File => {
                 if let Some(name) = &self.loading {
                     return Err(format!("{name} is still being opened."));
@@ -167,13 +171,13 @@ impl App {
                 let Some(opened) = &self.opened else {
                     return Err("Choose a file first.".to_owned());
                 };
-                opened.text.clone()
+                (opened.text.clone(), opened.chapters.clone())
             }
             Source::FreeText => {
                 if self.free_text.trim().is_empty() {
                     return Err("Type some text to read first.".to_owned());
                 }
-                Arc::new(self.free_text.clone())
+                (Arc::new(self.free_text.clone()), Arc::default())
             }
         };
         if self.job.is_some() {
@@ -193,7 +197,7 @@ impl App {
             },
         };
         let wordlists = self.wordlists.iter().filter(|w| w.enabled).map(|w| w.list.clone()).collect();
-        Ok(SpeechJob { text, provider, key, voice, wordlists })
+        Ok(SpeechJob { text, provider, key, voice, wordlists, chapters })
     }
 
     /// While a file is being opened, notes that `kind` should be done once it
@@ -252,7 +256,9 @@ impl App {
         let existing: Vec<String> =
             outputs.iter().filter(|p| (added_extension || **p != path) && p.exists()).map(|p| display_name(p)).collect();
         if !existing.is_empty() {
-            let parts = if outputs.len() > 1 {
+            let parts = if job.by_chapter(self.settings.stitch_parts) {
+                format!("The book will be saved in {} files, one for each chapter. ", outputs.len())
+            } else if outputs.len() > 1 {
                 format!("The text is long, so it will be saved in {} parts. ", outputs.len())
             } else {
                 String::new()
@@ -355,7 +361,7 @@ impl App {
     fn file_picker(&mut self, ui: &mut Ui) {
         let picker = path_field(
             ui,
-            "File to read (PDF, TXT, DOCX or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
+            "File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
             "file_path",
             &mut self.path_input,
             "Choose a file",
