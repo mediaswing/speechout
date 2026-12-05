@@ -47,7 +47,9 @@ which is recommended and normally installed with it.
 
 The window has four tabs down the left side, with the selected tab's controls to
 the right. Each control has a line to itself, apart from the four buttons that
-control reading, which share one, and the status bar at the bottom
+control reading, which share one, and a few that sit beside the button that acts
+on them, such as **Wordlist to remove** with **Remove this wordlist**. With very
+large text, that button goes underneath instead. The status bar at the bottom
 says what is happening. Screen readers announce its messages without the focus
 moving.
 

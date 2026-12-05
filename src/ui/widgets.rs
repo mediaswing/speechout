@@ -1,6 +1,7 @@
 //! The controls the tabs are built from. Each takes a whole line and the whole
-//! width of the pane, apart from a row of buttons, which share one. All can be
-//! reached and used from the keyboard, and have names that screen readers can say.
+//! width of the pane, apart from a row of buttons, which share one, and a box
+//! or dropdown with the button that acts on it beside it. All can be reached
+//! and used from the keyboard, and have names that screen readers can say.
 
 use egui::accesskit::Role;
 use egui::{Button, Color32, EventFilter, Key, KeyboardShortcut, Modifiers, Response, Ui};
@@ -179,17 +180,12 @@ pub fn path_field(
 ) -> PathField {
     stable_scope(ui, salt, |ui| {
         let label = ui.label(label);
-        let font = egui::TextStyle::Button.resolve(ui.style());
-        let text_width = ui.fonts_mut(|f| f.layout_no_wrap(button.to_owned(), font, Color32::PLACEHOLDER).size().x);
-        let button_width = text_width + 2.0 * ui.spacing().button_padding.x + 4.0;
-        let gap = ui.spacing().item_spacing.x;
-        let field_width = ui.available_width() - button_width - gap;
+        let field_width = beside_button_width(ui, button);
         let frame = field_frame(ui);
         fn edit<'a>(value: &'a mut String, salt: &str, frame: egui::Frame) -> egui::TextEdit<'a> {
             egui::TextEdit::singleline(value).id_salt(salt).frame(frame).desired_width(f32::INFINITY)
         }
-        // Below this the box would be too narrow to see a path in.
-        let side_by_side = field_width >= 200.0;
+        let side_by_side = field_width >= MIN_BESIDE_BUTTON;
         let (field, choose) = if side_by_side {
             ui.horizontal(|ui| {
                 let field = ui.add_sized([field_width, CONTROL_HEIGHT], edit(value, salt, frame)).labelled_by(label.id);
@@ -203,6 +199,19 @@ pub fn path_field(
         };
         PathField { field, choose }
     })
+}
+
+/// The narrowest a box or dropdown may be with a button beside it. Any
+/// narrower and too little of what is in it would show, so the button goes
+/// underneath instead.
+const MIN_BESIDE_BUTTON: f32 = 200.0;
+
+/// How wide a box or dropdown can be with a button labelled `button` beside it.
+fn beside_button_width(ui: &mut Ui, button: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let text_width = ui.fonts_mut(|f| f.layout_no_wrap(button.to_owned(), font, Color32::PLACEHOLDER).size().x);
+    let button_width = text_width + 2.0 * ui.spacing().button_padding.x + 4.0;
+    ui.available_width() - button_width - ui.spacing().item_spacing.x
 }
 
 /// A progress bar filling the line, with its text centred. Screen readers get
@@ -307,11 +316,65 @@ pub fn full_checkbox(ui: &mut Ui, salt: &str, checked: &mut bool, text: &str) ->
 /// Enter or Alt+Down (Option+Down on a Mac) opens the list, and Alt+Up or Escape
 /// closes it. Returns whether the choice changed.
 pub fn dropdown(ui: &mut Ui, salt: &str, label: &str, options: &[String], selected: &mut usize) -> bool {
-    let label_resp = ui.label(label);
+    let label = ui.label(label);
+    let width = ui.available_width();
+    combo_box(ui, salt, label.id, options, selected, width)
+}
+
+/// What [`dropdown_with_button`] reports.
+pub struct DropdownWithButton {
+    /// The choice changed.
+    pub changed: bool,
+    /// The button beside it was pressed.
+    pub pressed: bool,
+}
+
+/// A labelled [`dropdown`] with the button that acts on its choice beside it
+/// on the same line. When there isn't room for both, as with very large text,
+/// the button goes underneath instead. Tab goes from the dropdown to the button.
+pub fn dropdown_with_button(
+    ui: &mut Ui,
+    salt: &str,
+    label: &str,
+    options: &[String],
+    selected: &mut usize,
+    button_salt: &str,
+    button: &str,
+) -> DropdownWithButton {
+    stable_scope(ui, salt, |ui| {
+        let label = ui.label(label);
+        // Both keep the same ids side by side or one above the other, so the
+        // focus stays where it is when the text gets larger or smaller.
+        let here = ui.scope_id();
+        let mut combo = |ui: &mut Ui, width: f32| {
+            fixed_scope(ui, here.with("dropdown"), |ui| combo_box(ui, salt, label.id, options, selected, width))
+        };
+        let press = |ui: &mut Ui| fixed_scope(ui, here.with(button_salt), |ui| full_button(ui, "button", button, None)).clicked();
+        let width = beside_button_width(ui, button);
+        if width >= MIN_BESIDE_BUTTON {
+            ui.horizontal(|ui| {
+                let changed = combo(ui, width);
+                DropdownWithButton { changed, pressed: press(ui) }
+            })
+            .inner
+        } else {
+            let changed = combo(ui, ui.available_width());
+            DropdownWithButton { changed, pressed: press(ui) }
+        }
+    })
+}
+
+/// Runs `add` in a scope whose ids come from `id` alone, wherever it is.
+fn fixed_scope<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.scope_builder(egui::UiBuilder::new().scope_id(id), add).inner
+}
+
+/// The dropdown itself, `width` wide, named by the label `label`.
+fn combo_box(ui: &mut Ui, salt: &str, label: egui::Id, options: &[String], selected: &mut usize, width: f32) -> bool {
     let mut changed = false;
     let current = options.get(*selected).cloned().unwrap_or_default();
     let combo = egui::ComboBox::from_id_salt(salt)
-        .width(ui.available_width())
+        .width(width)
         .height(400.0)
         .selected_text(current)
         .show_ui(ui, |ui| {
@@ -323,7 +386,7 @@ pub fn dropdown(ui: &mut Ui, salt: &str, label: &str, options: &[String], select
                 }
             }
         });
-    let resp = combo.response.labelled_by(label_resp.id);
+    let resp = combo.response.labelled_by(label);
     let popup_open = combo.inner.is_some();
     // Where egui keeps whether this dropdown's list is open.
     let popup_id = resp.id.with("popup");

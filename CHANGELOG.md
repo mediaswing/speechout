@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- On the Wordlist and Settings tabs, a dropdown and the button that acts on it
+  share a line: **Wordlist to remove** with **Remove this wordlist**, and
+  **Image description model** with **Refresh the list of models**. With very
+  large text the button goes underneath, and the focus stays where it was.
 - Each start of the app begins a new debug log, and only the three most recent
   are kept: `commonspeech.log` for this run, then `commonspeech.log.1` and
   `commonspeech.log.2`. Moving the log to another folder begins a new log there.

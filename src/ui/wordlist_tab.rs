@@ -4,7 +4,7 @@
 
 use egui::Ui;
 
-use super::widgets::{dropdown, full_button, full_checkbox, heading};
+use super::widgets::{dropdown_with_button, full_button, full_checkbox, heading};
 use super::App;
 use crate::wordlist;
 use crate::worker::{display_name, sentence};
@@ -110,8 +110,16 @@ impl App {
         if !self.wordlists.is_empty() {
             ui.add_space(8.0);
             let names: Vec<String> = self.wordlists.iter().map(|w| w.list.name.clone()).collect();
-            dropdown(ui, "remove_wordlist", "Wordlist to remove", &names, &mut self.wordlist_to_remove);
-            if full_button(ui, "remove", "Remove this wordlist", None).clicked() {
+            let remove = dropdown_with_button(
+                ui,
+                "remove_wordlist",
+                "Wordlist to remove",
+                &names,
+                &mut self.wordlist_to_remove,
+                "remove",
+                "Remove this wordlist",
+            );
+            if remove.pressed {
                 self.remove_wordlist();
             }
         }

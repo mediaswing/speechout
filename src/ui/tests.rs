@@ -380,8 +380,8 @@ fn the_reading_buttons_work_and_keep_the_focus_when_pause_changes_to_resume() {
 }
 
 /// One control on each line, taking up the whole width of the pane. The buttons
-/// that control reading share a line, as checked above, and a path box shares
-/// one with its Choose button.
+/// that control reading share a line, as checked above, a path box shares one
+/// with its Choose button, and a dropdown with the button that acts on it.
 #[test]
 fn every_control_fills_its_own_line() {
     let (mut h, _) = window();
@@ -417,7 +417,7 @@ fn every_control_fills_its_own_line() {
         assert!(right - left > 700.0, "{key:?}: {left} to {right}");
         // The pane starts after the tabs and the window is 1000 wide.
         assert!(left < 220.0 && right > 960.0, "{key:?}: {left} to {right}");
-        // Controls on the same line: alone, or a path box with its Choose button.
+        // Controls on the same line: alone, or a path box or dropdown with its button.
         let mut lines: Vec<Vec<(Role, egui::Rect)>> = Vec::new();
         for row in rows {
             match lines.last_mut() {
@@ -430,8 +430,9 @@ fn every_control_fills_its_own_line() {
             assert!((first.left() - left).abs() < 2.0 && (last.right() - right).abs() < 2.0, "{key:?} {line:?}");
             match line.as_slice() {
                 [_] => {}
-                [(Role::TextInput, field), (Role::Button, button)] => {
+                [(Role::TextInput | Role::ComboBox, field), (Role::Button, button)] => {
                     assert!(button.left() >= field.right(), "{key:?}: {line:?} overlap");
+                    assert!((button.height() - field.height()).abs() < 1.0, "{key:?}: {line:?} the same height");
                 }
                 _ => panic!("{key:?}: {line:?} share a line"),
             }
@@ -1132,6 +1133,27 @@ fn importing_a_wordlist_and_bad_ones_are_explained() {
     press(&mut h, Key::Space);
     assert!(status(&h).contains("bad.xml could not be imported"), "{}", status(&h));
     assert_eq!(status_live(&h), Live::Assertive);
+}
+
+#[test]
+fn a_dropdown_shares_its_line_with_its_button_unless_the_text_is_large() {
+    let (mut h, _) = window();
+    command(&mut h, Key::Num3);
+    let rects = |h: &Window| (node_by_label(h, "Wordlist to remove").rect(), node_by_label(h, "Remove this wordlist").rect());
+    let (dropdown, button) = rects(&h);
+    assert!((dropdown.top() - button.top()).abs() < 1.0, "{dropdown:?} {button:?}");
+    assert!(dropdown.width() > button.width(), "the dropdown gets the room the button doesn't need");
+    focus_on(&mut h, "Wordlist to remove");
+    press(&mut h, Key::Tab);
+    assert_eq!(focused(&h).as_deref(), Some("Remove this wordlist"), "Tab goes from the dropdown to its button");
+
+    h.set_size(egui::vec2(560.0, 1900.0));
+    h.ctx.set_zoom_factor(2.0);
+    h.run_steps(3);
+    let (dropdown, button) = rects(&h);
+    assert!(button.top() >= dropdown.bottom() - 1.0, "underneath: {dropdown:?} {button:?}");
+    assert!((button.width() - dropdown.width()).abs() < 2.0, "both fill the line");
+    assert_eq!(focused(&h).as_deref(), Some("Remove this wordlist"), "the focus stays put when the layout changes");
 }
 
 #[test]

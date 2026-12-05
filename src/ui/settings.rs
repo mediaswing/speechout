@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Key, Ui};
 
-use super::widgets::{dropdown, full_button, full_checkbox, heading, password_field, path_field, text_field};
+use super::widgets::{dropdown, dropdown_with_button, full_button, full_checkbox, heading, password_field, path_field, text_field};
 use super::{App, Loadable, appearance, shortcuts};
 use crate::logging;
 use crate::speech::{self, Provider};
@@ -212,11 +212,20 @@ impl App {
             models.push(self.settings.ai_model.clone());
         }
         let mut index = models.iter().position(|m| *m == self.settings.ai_model).unwrap_or(0);
-        if dropdown(ui, "ai_model", "Image description model", &models, &mut index) {
+        let model = dropdown_with_button(
+            ui,
+            "ai_model",
+            "Image description model",
+            &models,
+            &mut index,
+            "refresh_models",
+            "Refresh the list of models",
+        );
+        if model.changed {
             self.settings.ai_model = if index == 0 { String::new() } else { models[index].clone() };
             self.save_settings();
         }
-        if full_button(ui, "refresh_models", "Refresh the list of models", None).clicked() {
+        if model.pressed {
             self.refresh_models();
         }
 
