@@ -255,13 +255,17 @@ fn header(xml: &str) -> anyhow::Result<(String, String)> {
 }
 
 fn parse(xml: &str) -> anyhow::Result<Parsed> {
+    // A file saved on Windows, or a built-in one checked out there, can have
+    // CRLF line endings, but the texts in the code have only line feeds.
+    let xml = xml.replace("\r\n", "\n");
+
     #[derive(PartialEq)]
     enum In {
         Nothing,
         English,
         Translated,
     }
-    let mut reader = quick_xml::Reader::from_str(xml);
+    let mut reader = quick_xml::Reader::from_str(&xml);
     let mut parsed: Option<Parsed> = None;
     let (mut english, mut translated) = (None::<String>, None::<String>);
     let mut inside = In::Nothing;
@@ -382,7 +386,15 @@ mod tests {
     }
 
     #[test]
+    fn crlf_line_endings_are_read_as_line_feeds() {
+        let xml = "<translation language=\"xx\">\r\n<message><english>A\r\n\r\nB</english>\
+                   <translated>C\r\n\r\nD</translated></message></translation>";
+        assert_eq!(parse(xml).unwrap().messages, [("A\n\nB".to_owned(), "C\n\nD".to_owned())]);
+    }
+
+    #[test]
     fn fills_in_values() {
+
 
         assert_eq!(fill("Yn agor {name} ({name}).", &[("name", &"a.pdf")]), "Yn agor a.pdf (a.pdf).");
         assert_eq!(fill("{count} of {total}", &[("count", &3), ("total", &10)]), "3 of 10");
@@ -444,11 +456,11 @@ mod tests {
         }
         files.sort();
         let call = regex::Regex::new(r"(?:^|[^A-Za-z0-9_.:]|i18n::)tf?\(").unwrap();
-
         let mut texts = Vec::new();
         let mut problems = Vec::new();
         for path in files {
-            let mut source = std::fs::read_to_string(&path).unwrap();
+            // Windows checkouts can have CRLF line endings.
+            let mut source = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
             // This module's documentation and tests show calls with example texts.
             if path.ends_with("i18n.rs") {
                 source.truncate(source.find("#[cfg(test)]\nmod tests").unwrap());
@@ -540,7 +552,7 @@ mod tests {
             return;
         }
         assert!(
-            TEMPLATE == expected,
+            TEMPLATE.replace("\r\n", "\n") == expected,
             "assets/translations/template.xml is out of date: run `UPDATE_TRANSLATIONS=1 cargo test i18n` and \
              update the built-in translations"
         );

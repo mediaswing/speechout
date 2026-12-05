@@ -3,3 +3,7 @@ tests/** -text
 
 # Sounds built into the app.
 assets/sounds/*.wav -text
+
+# Translations are built into the app, and their texts must match the code's,
+# which have only line feeds.
+assets/translations/*.xml text eol=lf
