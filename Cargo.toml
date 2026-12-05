@@ -43,6 +43,7 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 serde_json = "1"
 # Checks the speech recognition model is the one expected.
 sha2 = "0.10"
+sys-locale = "0.3"
 tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 url = "2"
@@ -55,14 +56,11 @@ egui_kittest = "0.37"
 # Embeds the icon in the Windows executable.
 winresource = "0.1"
 
-[features]
-# Windows only: decode HEIC photos with libheif and libde265 built into the
-# app, so no Microsoft Store add-ons are needed. Needs libheif installed with
-# vcpkg; the release workflow turns this on.
-bundled-heif = ["dep:libheif-rs"]
-
 [target.'cfg(windows)'.dependencies]
-libheif-rs = { version = "3", optional = true }
+# Decodes HEIC photos with libheif and libde265 built into the app, so no
+# Microsoft Store add-ons are needed. Building on Windows needs libheif
+# installed with vcpkg, as the workflows show.
+libheif-rs = "3"
 windows = { version = "0.62", features = [
     "Foundation",
     "Foundation_Collections",
@@ -70,8 +68,6 @@ windows = { version = "0.62", features = [
     "Media_SpeechSynthesis",
     "Storage_Streams",
     "Win32_Foundation",
-    "Win32_Graphics_Imaging",
-    "Win32_System_Com",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

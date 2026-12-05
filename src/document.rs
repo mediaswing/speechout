@@ -8,6 +8,7 @@ use std::path::Path;
 
 use anyhow::{Context, bail};
 use quick_xml::events::Event;
+use crate::i18n::t;
 
 const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 /// The most a DOCX's main part may unpack to, and so the size of the largest
@@ -88,36 +89,36 @@ pub fn read_text(path: &Path, kind: FileKind) -> anyhow::Result<String> {
 
 /// Reads a document's text, and an EPUB book's chapters.
 pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
-    if std::fs::metadata(path).context("the file could not be opened")?.len() > MAX_FILE_BYTES {
-        bail!("the file is larger than 200 MB");
+    if std::fs::metadata(path).context(t("the file could not be opened"))?.len() > MAX_FILE_BYTES {
+        bail!(t("the file is larger than 200 MB"));
     }
     let document = match kind {
         FileKind::Pdf => Document::plain(read_pdf(path)?),
-        FileKind::Txt => Document::plain(decode_text(&std::fs::read(path).context("the file could not be read")?)),
+        FileKind::Txt => Document::plain(decode_text(&std::fs::read(path).context(t("the file could not be read"))?)),
         FileKind::Docx => Document::plain(read_docx(path)?),
         FileKind::Epub => read_epub(path)?,
         FileKind::Csv => Document::plain(crate::table::speakable(&decode_text(
-            &std::fs::read(path).context("the file could not be read")?,
+            &std::fs::read(path).context(t("the file could not be read"))?,
         ))?),
-        FileKind::Jpeg | FileKind::Heif | FileKind::JpegXl => bail!("this is an image, not a document"),
+        FileKind::Jpeg | FileKind::Heif | FileKind::JpegXl => bail!(t("this is an image, not a document")),
     };
     let text = tidy(&document.text);
     if text.is_empty() {
-        bail!("no text was found in this file. If it is a scanned document, it holds only pictures of text");
+        bail!(t("no text was found in this file. If it is a scanned document, it holds only pictures of text"));
     }
     Ok(Document { text, chapters: document.chapters })
 }
 
 fn read_pdf(path: &Path) -> anyhow::Result<String> {
-    let bytes = std::fs::read(path).context("the file could not be read")?;
+    let bytes = std::fs::read(path).context(t("the file could not be read"))?;
     // The PDF parser can panic on malformed files; contain that to this call.
     match std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes)) {
         Ok(Ok(text)) => Ok(text),
         Ok(Err(e)) => {
             log::warn!("PDF extraction failed: {e}");
-            bail!("the PDF could not be read. It may be damaged or password protected")
+            bail!(t("the PDF could not be read. It may be damaged or password protected"))
         }
-        Err(_) => bail!("the PDF could not be read because it is malformed"),
+        Err(_) => bail!(t("the PDF could not be read because it is malformed")),
     }
 }
 
@@ -134,13 +135,13 @@ fn decode_text(bytes: &[u8]) -> String {
 }
 
 fn read_docx(path: &Path) -> anyhow::Result<String> {
-    let file = std::fs::File::open(path).context("the file could not be opened")?;
-    let mut archive = zip::ZipArchive::new(file).context("this DOCX file is damaged")?;
-    let part = archive.by_name("word/document.xml").context("this DOCX file has no document in it")?;
+    let file = std::fs::File::open(path).context(t("the file could not be opened"))?;
+    let mut archive = zip::ZipArchive::new(file).context(t("this DOCX file is damaged"))?;
+    let part = archive.by_name("word/document.xml").context(t("this DOCX file has no document in it"))?;
     let mut xml = Vec::new();
-    part.take(MAX_DOCX_XML_BYTES + 1).read_to_end(&mut xml).context("this DOCX file is damaged")?;
+    part.take(MAX_DOCX_XML_BYTES + 1).read_to_end(&mut xml).context(t("this DOCX file is damaged"))?;
     if xml.len() as u64 > MAX_DOCX_XML_BYTES {
-        bail!("this DOCX file is too large to read");
+        bail!(t("this DOCX file is too large to read"));
     }
     docx_text(&String::from_utf8_lossy(&xml))
 }
@@ -152,8 +153,8 @@ fn docx_text(xml: &str) -> anyhow::Result<String> {
     let mut out = String::new();
     let mut in_text = false;
     loop {
-        match reader.read_event().context("this DOCX file is damaged")? {
-            Event::DocType(_) => bail!("this DOCX file is damaged"),
+        match reader.read_event().context(t("this DOCX file is damaged"))? {
+            Event::DocType(_) => bail!(t("this DOCX file is damaged")),
             Event::Start(e) if e.local_name().as_ref() == "t" => in_text = true,
             Event::End(e) => match e.local_name().as_ref() {
                 "t" => in_text = false,
@@ -199,13 +200,13 @@ impl Epub {
             Err(zip::result::ZipError::FileNotFound) => return Ok(None),
             Err(e) => {
                 log::warn!("EPUB part {name} could not be opened: {e}");
-                bail!("this EPUB file is damaged")
+                bail!(t("this EPUB file is damaged"))
             }
         };
         let mut bytes = Vec::new();
-        part.take(self.budget + 1).read_to_end(&mut bytes).context("this EPUB file is damaged")?;
+        part.take(self.budget + 1).read_to_end(&mut bytes).context(t("this EPUB file is damaged"))?;
         if bytes.len() as u64 > self.budget {
-            bail!("this EPUB file is too large to read");
+            bail!(t("this EPUB file is too large to read"));
         }
         self.budget -= bytes.len() as u64;
         Ok(Some(decode_text(&bytes)))
@@ -217,17 +218,17 @@ impl Epub {
 /// pop-up notes, are left out. The chapters are where its table of contents
 /// says they start, which may be part way through a file.
 fn read_epub(path: &Path) -> anyhow::Result<Document> {
-    let file = std::fs::File::open(path).context("the file could not be opened")?;
-    let archive = zip::ZipArchive::new(file).context("this EPUB file is damaged")?;
+    let file = std::fs::File::open(path).context(t("the file could not be opened"))?;
+    let archive = zip::ZipArchive::new(file).context(t("this EPUB file is damaged"))?;
     let mut epub = Epub { archive, budget: MAX_EPUB_XML_BYTES };
     if let Some(xml) = epub.part("META-INF/encryption.xml")?
         && has_drm(&xml)?
     {
-        bail!("this EPUB book is protected with DRM, so its text can't be read");
+        bail!(t("this EPUB book is protected with DRM, so its text can't be read"));
     }
-    let container = epub.part("META-INF/container.xml")?.context("this EPUB file has no book in it")?;
-    let opf_path = epub_rootfile(&container)?.context("this EPUB file has no book in it")?;
-    let opf = epub.part(&opf_path)?.context("this EPUB file has no book in it")?;
+    let container = epub.part("META-INF/container.xml")?.context(t("this EPUB file has no book in it"))?;
+    let opf_path = epub_rootfile(&container)?.context(t("this EPUB file has no book in it"))?;
+    let opf = epub.part(&opf_path)?.context(t("this EPUB file has no book in it"))?;
     let package = epub_package(&opf)?;
     let toc = epub_toc(&mut epub, &opf_path, &package)?;
     let mut book = String::new();
@@ -467,7 +468,7 @@ fn has_drm(encryption_xml: &str) -> anyhow::Result<bool> {
     const FONT_OBFUSCATION: &[&str] = &["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"];
     let mut reader = quick_xml::Reader::from_str(encryption_xml);
     loop {
-        match reader.read_event().context("this EPUB file is damaged")? {
+        match reader.read_event().context(t("this EPUB file is damaged"))? {
             Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "EncryptionMethod" => {
                 let algorithm = attribute(&e, "Algorithm").unwrap_or_default();
                 if !FONT_OBFUSCATION.contains(&algorithm.as_str()) {
@@ -493,7 +494,7 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
 fn epub_rootfile(container_xml: &str) -> anyhow::Result<Option<String>> {
     let mut reader = quick_xml::Reader::from_str(container_xml);
     loop {
-        match reader.read_event().context("this EPUB file is damaged")? {
+        match reader.read_event().context(t("this EPUB file is damaged"))? {
             Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "rootfile" => {
                 if let Some(path) = attribute(&e, "full-path") {
                     return Ok(Some(path));
@@ -523,7 +524,7 @@ fn epub_package(opf_xml: &str) -> anyhow::Result<Package> {
     let mut spine = Vec::new();
     let mut ncx_id = None;
     loop {
-        match reader.read_event().context("this EPUB file is damaged")? {
+        match reader.read_event().context(t("this EPUB file is damaged"))? {
             Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
                 "item" => {
                     let Some(href) = attribute(&e, "href") else { continue };

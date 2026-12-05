@@ -9,7 +9,7 @@
 //! * `start_ollama()`: start an installed Ollama, returning whether it tried.
 //!   A server it starts itself is handed to `keep_started_ollama`, so that
 //!   `stop_started_ollama` can stop it when the app exits.
-//! * `whisper_programs()`, `whisper_installer()` and `WHISPER_HELP`: where
+//! * `whisper_programs()`, `whisper_installer()` and `whisper_help()`: where
 //!   whisper.cpp is usually installed, how to install it if the system has a
 //!   way (only ever used once the user agrees), and what to tell them if not.
 //! * `restrict_dir_to_owner(dir)` and `create_private_file(path)`: keep the
@@ -38,8 +38,8 @@ mod imp;
 mod unix;
 
 pub use imp::{
-    WHISPER_HELP, create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices,
-    whisper_installer, whisper_programs,
+    create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices,
+    whisper_help, whisper_installer, whisper_programs,
 };
 
 /// The Ollama servers this app started itself, rather than opening Ollama's

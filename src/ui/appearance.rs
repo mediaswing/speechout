@@ -17,15 +17,16 @@ const NAVY: Color32 = Color32::from_rgb(0, 40, 120);
 impl Appearance {
     pub fn label(self) -> &'static str {
         match self {
-            Appearance::Standard => "Standard",
-            Appearance::HighContrast => "High Contrast",
+            Appearance::Standard => crate::i18n::t("Standard"),
+            Appearance::HighContrast => crate::i18n::t("High Contrast"),
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            Appearance::Standard => "Light colours, medium-weight text",
-            Appearance::HighContrast => "White and yellow on black, bold text",
+            Appearance::Standard => crate::i18n::t("Light colours, medium-weight text"),
+            Appearance::HighContrast => crate::i18n::t("White and yellow on black, bold text"),
+
         }
     }
 }

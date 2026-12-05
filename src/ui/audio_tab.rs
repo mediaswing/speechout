@@ -15,8 +15,9 @@ use egui::{Key, Ui};
 
 use super::widgets::{RowButton, button_row, full_button, heading, path_field, progress_bar, text_area};
 use super::{App, shortcuts};
+use crate::i18n::{t, tf};
 use crate::playlist::{self, Track};
-use crate::transcribe::{Heard, Summary, Transcript, clock, sarcastic, whisper};
+use crate::transcribe::{Heard, Summary, Transcript, clock, sarcastic, speaker_label, whisper};
 use crate::worker::{self, Control, ToTranscribe, TranscribeJob, display_name};
 
 /// What the file dialog offers: audio, and zips of it.
@@ -81,8 +82,8 @@ pub(super) fn is_audio(path: &std::path::Path) -> bool {
 
 impl App {
     pub(super) fn choose_audio(&mut self) {
-        let kinds = "MP3, WAV or WMA audio, or a zip of it";
-        if let Some(path) = self.ask().pick_file("Choose an audio file to play", kinds, PICK_EXTENSIONS) {
+        let kinds = t("MP3, WAV or WMA audio, or a zip of it");
+        if let Some(path) = self.ask().pick_file(t("Choose an audio file to play"), kinds, PICK_EXTENSIONS) {
             self.open_audio(path);
         }
     }
@@ -92,7 +93,7 @@ impl App {
         self.audio.path_input = path.display().to_string();
         if !is_audio(&path) {
             return self
-                .set_error("This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them.");
+                .set_error(t("This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them."));
         }
         // A new file means the old one's playing and transcript are finished with.
         let old = [self.audio.playing.take(), self.audio.transcribing.take(), self.audio.hear_control.take()];
@@ -117,7 +118,7 @@ impl App {
             self.audio.file = Some(path.clone());
             self.audio.tracks = vec![Track::File(path.clone())];
             self.audio.hearing = true;
-            self.set_info(format!("Opened {name}. Listening to it, to tell whether it is speech."));
+            self.set_info(tf("Opened {name}. Listening to it, to tell whether it is speech.", &[("name", &name)]));
             return worker::hear(&self.rep, self.audio.hear_id, path);
         }
         self.audio.file = None;
@@ -125,12 +126,15 @@ impl App {
         self.audio.hearing = false;
         let tracks = match playlist::tracks_in(&path) {
             Ok(tracks) if tracks.is_empty() => {
-                return self.set_error(format!("{name} has no MP3, WAV or WMA files in it, so there's nothing to play."));
+                return self.set_error(tf(
+                    "{name} has no MP3, WAV or WMA files in it, so there's nothing to play.",
+                    &[("name", &name)],
+                ));
             }
             Ok(tracks) => tracks,
             Err(e) => {
                 log::warn!("Opening a playlist failed: {e:#}");
-                return self.set_error(format!("{name}: {}", worker::sentence(&e)));
+                return self.set_error(tf("{name}: {error}", &[("name", &name), ("error", &worker::sentence(&e))]));
             }
         };
         let count = tracks.len();
@@ -140,10 +144,18 @@ impl App {
         self.audio.hearing = true;
         let control = Arc::new(Control::default());
         self.audio.hear_control = Some(control.clone());
-        let what = if count == 1 { "1 track".to_owned() } else { format!("{count} tracks") };
-        self.set_info(format!(
-            "Opened {name}, a playlist of {what}. Listening to them, to tell which are speech. Press Play to start."
-        ));
+        self.set_info(if count == 1 {
+            tf(
+                "Opened {name}, a playlist of 1 track. Listening to it, to tell whether it is speech. Press Play to start.",
+                &[("name", &name)],
+            )
+        } else {
+            tf(
+                "Opened {name}, a playlist of {count} tracks. Listening to them, to tell which are speech. Press Play \
+                 to start.",
+                &[("name", &name), ("count", &count)],
+            )
+        });
         worker::hear_playlist(&self.rep, self.audio.hear_id, control, tracks);
     }
 
@@ -162,27 +174,45 @@ impl App {
         let name = self.audio.name.clone();
         let count = self.audio.tracks.len();
         if found.len() != count {
-            return self.set_error(format!("{name}: something went wrong while listening to its tracks."));
+            return self.set_error(tf("{name}: something went wrong while listening to its tracks.", &[("name", &name)]));
         }
         let wanted = found.iter().filter(|f| f.as_ref().is_ok_and(Summary::wanted)).count();
         let unreadable = found.iter().filter(|f| f.is_err()).count();
         self.audio.summaries = found;
         let unread_note = match unreadable {
             0 => String::new(),
-            1 => " 1 track couldn't be read.".to_owned(),
-            n => format!(" {n} tracks couldn't be read."),
+            1 => format!(" {}", t("1 track couldn't be read.")),
+            n => format!(" {}", tf("{count} tracks couldn't be read.", &[("count", &n)])),
         };
         if unreadable == count {
-            self.set_error(format!("None of the tracks in {name} could be read, so it can't be played."));
+            self.set_error(tf("None of the tracks in {name} could be read, so it can't be played.", &[("name", &name)]));
         } else if wanted > 0 {
-            let which = if wanted == count { format!("All {count} tracks") } else { format!("{wanted} of {count} tracks") };
-            self.set_info(format!("{which} in {name} sound like speech, so they will be transcribed.{unread_note}"));
+            let found = if wanted == count {
+                tf("All {count} tracks in {name} sound like speech, so they will be transcribed.", &[
+                    ("count", &count),
+                    ("name", &name),
+                ])
+            } else if wanted == 1 {
+                tf("1 of {count} tracks in {name} sounds like speech, so it will be transcribed.", &[
+                    ("count", &count),
+                    ("name", &name),
+                ])
+            } else {
+                tf("{wanted} of {count} tracks in {name} sound like speech, so they will be transcribed.", &[
+                    ("wanted", &wanted),
+                    ("count", &count),
+                    ("name", &name),
+                ])
+            };
+            self.set_info(format!("{found}{unread_note}"));
             self.start_transcription();
         } else {
-            self.set_info(format!(
+            let none = tf(
                 "None of the tracks in {name} sound like speech, or all were saved by Common Speech Output, so \
-                 they won't be transcribed. Press Transcribe to try anyway.{unread_note}"
-            ));
+                 they won't be transcribed. Press Transcribe to try anyway.",
+                &[("name", &name)],
+            );
+            self.set_info(format!("{none}{unread_note}"));
         }
     }
 
@@ -194,28 +224,34 @@ impl App {
         let name = self.audio.name.clone();
         let heard = match result {
             Ok(heard) => heard,
-            Err(e) => return self.set_error(format!("{name}: {e}")),
+            Err(e) => return self.set_error(tf("{name}: {error}", &[("name", &name), ("error", &e)])),
         };
         let verdict = heard.verdict;
         let shortened = heard.shortened;
         let heard_made_here = heard.made_here;
         self.audio.heard = Some(heard);
         if heard_made_here {
-            self.set_info(format!(
+            self.set_info(tf(
                 "{name} was saved by Common Speech Output, so it is speech made from text you already have and won't \
-                 be transcribed. Press Transcribe to transcribe it anyway."
+                 be transcribed. Press Transcribe to transcribe it anyway.",
+                &[("name", &name)],
             ));
         } else if verdict.is_speech() {
-            let note = if shortened { " Only its first two hours will be transcribed." } else { "" };
-            self.set_info(format!("{name} sounds like speech, so it will be transcribed.{note}"));
+            let mut message = tf("{name} sounds like speech, so it will be transcribed.", &[("name", &name)]);
+            if shortened {
+                message.push(' ');
+                message.push_str(t("Only its first two hours will be transcribed."));
+            }
+            self.set_info(message);
             self.start_transcription();
         } else if verdict.sound_seconds == 0 {
-            self.set_info(format!("{name} is silent, so there's nothing to transcribe."));
+            self.set_info(tf("{name} is silent, so there's nothing to transcribe.", &[("name", &name)]));
         } else {
             let percent = (verdict.speech_share * 100.0).round();
-            self.set_info(format!(
+            self.set_info(tf(
                 "{name} sounds mostly like music or other sounds, with only about {percent}% speech, so it won't be \
-                 transcribed. Press Transcribe to try anyway."
+                 transcribed. Press Transcribe to try anyway.",
+                &[("name", &name), ("percent", &percent)],
             ));
         }
     }
@@ -223,23 +259,25 @@ impl App {
     /// Asks before installing or downloading anything, then starts transcribing.
     fn start_transcription(&mut self) {
         if self.audio.transcribing.is_some() {
-            return self.set_info("It is already being transcribed.");
+            return self.set_info(t("It is already being transcribed."));
         }
         let audio = match (&self.audio.file, self.audio.hearing) {
-            (None, _) => return self.set_error("Choose an audio file first."),
+            (None, _) => return self.set_error(t("Choose an audio file first.")),
             (Some(_), true) => {
-                return self.set_info(format!("Still listening to {}. Try again in a moment.", self.audio.name));
+                return self
+                    .set_info(tf("Still listening to {name}. Try again in a moment.", &[("name", &self.audio.name)]));
             }
             (Some(_), false) if self.audio.playlist => match self.tracks_to_transcribe() {
                 Some(tracks) => ToTranscribe::Tracks(tracks),
                 None => {
-                    return self.set_error(sarcastic("none of the tracks could be read, so there's nothing to transcribe"));
+                    return self
+                        .set_error(sarcastic(t("none of the tracks could be read, so there's nothing to transcribe")));
                 }
             },
             (Some(_), false) => match self.audio.heard.clone() {
                 Some(heard) => ToTranscribe::One(heard),
                 None => {
-                    return self.set_error(sarcastic("the audio couldn't be read, so there's nothing to transcribe"));
+                    return self.set_error(sarcastic(t("the audio couldn't be read, so there's nothing to transcribe")));
                 }
             },
         };
@@ -247,39 +285,41 @@ impl App {
         let mut install = None;
         if program.is_none() {
             if let Some(chosen) = &self.settings.whisper_program {
-                return self.set_error(sarcastic(&format!(
-                    "the whisper.cpp program chosen on the Settings tab, {}, isn't there any more",
-                    chosen.display()
+                return self.set_error(sarcastic(&tf(
+                    "the whisper.cpp program chosen on the Settings tab, {path}, isn't there any more",
+                    &[("path", &chosen.display())],
                 )));
             }
             let Some(installer) = crate::platform::whisper_installer() else {
-                return self.set_error(sarcastic(crate::platform::WHISPER_HELP));
+                return self.set_error(sarcastic(crate::platform::whisper_help()));
             };
-            let question = format!(
-                "Transcribing needs whisper.cpp, which isn't installed. Install it now by running \"{}\"? This \
+            let question = tf(
+                "Transcribing needs whisper.cpp, which isn't installed. Install it now by running \"{command}\"? This \
                  installs a program on your computer and can take a few minutes.",
-                installer.command
+                &[("command", &installer.command)],
             );
-            if !self.ask().confirm("Install whisper.cpp?", &question) {
-                return self.set_error(sarcastic(
+            if !self.ask().confirm(t("Install whisper.cpp?"), &question) {
+                return self.set_error(sarcastic(t(
                     "you said no to installing whisper.cpp. Fair enough, but I can't transcribe by guessing",
-                ));
+                )));
             }
             install = Some(installer);
         }
         let model = self.audio.model.clone().unwrap_or_else(whisper::model_path);
         let download = !model.is_file();
         if download {
-            let question = format!(
+            let question = tf(
                 "Transcribing needs a speech recognition model, which is downloaded once from Hugging Face: about \
-                 {} MB, saved in {}. Your audio is never sent anywhere. Download it now?",
-                whisper::MODEL_BYTES / 1_000_000,
-                model.parent().map_or_else(String::new, |d| d.display().to_string())
+                 {size} MB, saved in {folder}. Your audio is never sent anywhere. Download it now?",
+                &[
+                    ("size", &(whisper::MODEL_BYTES / 1_000_000)),
+                    ("folder", &model.parent().map_or_else(String::new, |d| d.display().to_string())),
+                ],
             );
-            if !self.ask().confirm("Download the speech recognition model?", &question) {
-                return self.set_error(sarcastic(
+            if !self.ask().confirm(t("Download the speech recognition model?"), &question) {
+                return self.set_error(sarcastic(t(
                     "you said no to downloading the speech recognition model, and without it I'm just guessing",
-                ));
+                )));
             }
         }
         let control = Arc::new(Control::default());
@@ -343,30 +383,41 @@ impl App {
         match result {
             Ok(Some(done)) if self.audio.playlist => {
                 let Transcript { text, words, tracks, failed, stopped } = done;
-                let tracks = if tracks == 1 { "1 track".to_owned() } else { format!("{tracks} tracks") };
                 let note = match failed {
                     0 => String::new(),
-                    1 => " 1 track couldn't be transcribed: the transcript says why.".to_owned(),
-                    n => format!(" {n} tracks couldn't be transcribed: the transcript says why."),
+                    1 => format!(" {}", t("1 track couldn't be transcribed: the transcript says why.")),
+                    n => format!(" {}", tf("{count} tracks couldn't be transcribed: the transcript says why.", &[("count", &n)])),
                 };
                 self.audio.transcript = text;
-                let name = &self.audio.name;
+                let values: &[(&str, &dyn std::fmt::Display)] =
+                    &[("count", &tracks), ("name", &self.audio.name), ("words", &words)];
+                let message = match (stopped, tracks) {
+                    (true, 1) => tf("Stopped after transcribing 1 track of {name}: {words} words.", values),
+                    (true, _) => tf("Stopped after transcribing {count} tracks of {name}: {words} words.", values),
+                    (false, 1) => tf("Transcribed 1 track of {name}: {words} words.", values),
+                    (false, _) => tf("Transcribed {count} tracks of {name}: {words} words.", values),
+                };
                 if stopped {
-                    self.set_info(format!("Stopped after transcribing {tracks} of {name}: {words} words.{note}"));
+                    self.set_info(format!("{message}{note}"));
                 } else {
-                    self.set_success(format!("Transcribed {tracks} of {name}: {words} words.{note}"));
+                    self.set_success(format!("{message}{note}"));
                 }
             }
             Ok(Some(done)) => {
                 let speakers = (1..)
-                    .take_while(|n| done.text.contains(&format!("Speaker {n} (")))
+                    .take_while(|n| done.text.contains(&format!("{} (", speaker_label(*n))))
                     .last()
                     .unwrap_or(1);
-                let people = if speakers == 1 { "1 speaker".to_owned() } else { format!("{speakers} speakers") };
                 self.audio.transcript = done.text;
-                self.set_success(format!("Transcribed {}: {} words, {people}.", self.audio.name, done.words));
+                let values: &[(&str, &dyn std::fmt::Display)] =
+                    &[("name", &self.audio.name), ("words", &done.words), ("speakers", &speakers)];
+                self.set_success(if speakers == 1 {
+                    tf("Transcribed {name}: {words} words, 1 speaker.", values)
+                } else {
+                    tf("Transcribed {name}: {words} words, {speakers} speakers.", values)
+                });
             }
-            Ok(None) => self.set_info("Stopped transcribing."),
+            Ok(None) => self.set_info(t("Stopped transcribing.")),
             Err(e) => self.set_error(e),
         }
     }
@@ -376,10 +427,11 @@ impl App {
             if self.audio.paused {
                 return self.toggle_audio_pause();
             }
-            return self.set_info(format!("{} is already playing.", self.track_label()));
+            return self.set_info(tf("{name} is already playing.", &[("name", &self.track_label())]));
+
         }
         if self.audio.file.is_none() {
-            return self.set_error("Choose an audio file first.");
+            return self.set_error(t("Choose an audio file first."));
         }
         self.play_current();
     }
@@ -387,7 +439,7 @@ impl App {
     /// Starts the current track, stopping whatever was playing.
     fn play_current(&mut self) {
         let Some(track) = self.audio.tracks.get(self.audio.current).cloned() else {
-            return self.set_error("Choose an audio file first.");
+            return self.set_error(t("Choose an audio file first."));
         };
         if let Some(old) = self.audio.playing.take() {
             old.request_stop();
@@ -396,7 +448,7 @@ impl App {
         self.audio.play_id += 1;
         self.audio.playing = Some(control.clone());
         self.audio.paused = false;
-        self.set_info(format!("Playing {}.", self.track_label()));
+        self.set_info(tf("Playing {name}.", &[("name", &self.track_label())]));
         worker::play(&self.rep, self.audio.play_id, control, track);
     }
 
@@ -405,7 +457,8 @@ impl App {
     fn track_label(&self) -> String {
         match self.audio.tracks.get(self.audio.current) {
             Some(track) if self.audio.playlist => {
-                format!("track {} of {}, {}", self.audio.current + 1, self.audio.tracks.len(), track.name())
+                let (number, count) = (self.audio.current + 1, self.audio.tracks.len());
+                tf("track {number} of {count}, {name}", &[("number", &number), ("count", &count), ("name", &track.name())])
             }
             _ => self.audio.name.clone(),
         }
@@ -436,15 +489,20 @@ impl App {
                 self.play_current();
             }
             Err(e) if more => {
-                self.set_error(format!("{}: {e} Press Next, then Play, to skip it.", capitalise(&self.track_label())));
+                self.set_error(tf(
+                    "{name}: {error} Press Next, then Play, to skip it.",
+                    &[("name", &capitalise(&self.track_label())), ("error", &e)],
+                ));
             }
             Ok(true) if self.audio.playlist => {
                 self.audio.current = 0;
-                self.set_info(format!("Finished playing {}.", self.audio.name));
+                self.set_info(tf("Finished playing {name}.", &[("name", &self.audio.name)]));
             }
-            Ok(true) => self.set_info(format!("Finished playing {}.", self.audio.name)),
-            Ok(false) => self.set_info("Stopped playing."),
-            Err(e) => self.set_error(format!("{}: {e}", capitalise(&self.track_label()))),
+            Ok(true) => self.set_info(tf("Finished playing {name}.", &[("name", &self.audio.name)])),
+            Ok(false) => self.set_info(t("Stopped playing.")),
+            Err(e) => {
+                self.set_error(tf("{name}: {error}", &[("name", &capitalise(&self.track_label())), ("error", &e)]))
+            }
         }
     }
 
@@ -452,29 +510,29 @@ impl App {
     /// a track was playing.
     pub(super) fn change_track(&mut self, forward: bool) {
         if !self.audio.playlist {
-            return self.set_error("Next and Previous are for playlists. Open a zip of audio files to use them.");
+            return self.set_error(t("Next and Previous are for playlists. Open a zip of audio files to use them."));
         }
         let current = self.audio.current;
         let wanted = if forward { current + 1 } else { current.wrapping_sub(1) };
         if wanted >= self.audio.tracks.len() {
-            return self.set_info(if forward { "This is the last track." } else { "This is the first track." });
+            return self.set_info(if forward { t("This is the last track.") } else { t("This is the first track.") });
         }
         self.audio.current = wanted;
         if self.audio.playing.is_some() {
             self.play_current();
         } else {
-            self.set_info(format!("{}. Press Play to play it.", capitalise(&self.track_label())));
+            self.set_info(tf("{name}. Press Play to play it.", &[("name", &capitalise(&self.track_label()))]));
         }
     }
 
     pub(super) fn toggle_audio_pause(&mut self) {
         let Some(control) = &self.audio.playing else {
-            return self.set_error("Nothing is playing.");
+            return self.set_error(t("Nothing is playing."));
         };
         let paused = !self.audio.paused;
         control.set_paused(paused);
         self.audio.paused = paused;
-        self.set_info(if paused { "Paused." } else { "Resumed." });
+        self.set_info(if paused { t("Paused.") } else { t("Resumed.") });
     }
 
     /// Stops playing, or if nothing is playing, stops transcribing.
@@ -482,7 +540,7 @@ impl App {
         if let Some(control) = self.audio.playing.take() {
             control.request_stop();
             self.audio.paused = false;
-            self.set_info("Stopped playing.");
+            self.set_info(t("Stopped playing."));
         } else if self.audio.transcribing.is_some() {
             self.stop_transcribing();
         } else if let Some(control) = self.audio.hear_control.take() {
@@ -490,43 +548,43 @@ impl App {
             control.request_stop();
             self.audio.hear_id += 1;
             self.audio.hearing = false;
-            self.set_info("Stopped listening to the tracks. Press Transcribe to transcribe them all anyway.");
+            self.set_info(t("Stopped listening to the tracks. Press Transcribe to transcribe them all anyway."));
         } else {
-            self.set_info("Nothing is playing.");
+            self.set_info(t("Nothing is playing."));
         }
     }
 
     fn stop_transcribing(&mut self) {
         if let Some(control) = &self.audio.transcribing {
             control.request_stop();
-            self.set_info("Stopping the transcription.");
+            self.set_info(t("Stopping the transcription."));
         }
     }
 
     pub(super) fn save_transcript(&mut self) {
         if self.audio.transcript.is_empty() {
-            return self.set_error("There's no transcript to save yet.");
+            return self.set_error(t("There's no transcript to save yet."));
         }
         let stem = self.audio.name.rsplit_once('.').map_or(self.audio.name.as_str(), |(s, _)| s);
-        let suggested = format!("{stem} transcript.txt");
-        let Some(mut path) = self.ask().save_file("Save the transcript", &suggested, "Text", &["txt"]) else {
+        let suggested = tf("{name} transcript.txt", &[("name", &stem)]);
+        let Some(mut path) = self.ask().save_file(t("Save the transcript"), &suggested, t("Text"), &["txt"]) else {
             return;
         };
         if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt")) {
             path.as_mut_os_string().push(".txt");
             // The save dialog asked about the name without this added.
             if path.exists() {
-                let question = format!("{} already exists.\n\nReplace it?", display_name(&path));
-                if !self.ask().confirm("Replace the file?", &question) {
-                    return self.set_info("The transcript wasn't saved, so the existing file is as it was.");
+                let question = tf("{name} already exists.\n\nReplace it?", &[("name", &display_name(&path))]);
+                if !self.ask().confirm(t("Replace the file?"), &question) {
+                    return self.set_info(t("The transcript wasn't saved, so the existing file is as it was."));
                 }
             }
         }
         match std::fs::write(&path, &self.audio.transcript) {
-            Ok(()) => self.set_success(format!("Saved {}.", display_name(&path))),
+            Ok(()) => self.set_success(tf("Saved {name}.", &[("name", &display_name(&path))])),
             Err(e) => {
                 log::warn!("Saving a transcript failed: {e}");
-                self.set_error(format!("{} could not be saved.", display_name(&path)));
+                self.set_error(tf("{name} could not be saved.", &[("name", &display_name(&path))]));
             }
         }
     }
@@ -547,55 +605,57 @@ impl App {
                 ui.ctx().request_repaint_after(Duration::from_millis(250));
                 let at = control.position().unwrap_or_default();
                 let at_text = clock(at.as_millis() as u64);
-                let doing = match (self.audio.paused, self.audio.playlist) {
-                    (true, false) => "Paused at".to_owned(),
-                    (false, false) => "Playing,".to_owned(),
-                    (paused, true) => format!(
-                        "Track {} of {}, {}",
-                        self.audio.current + 1,
-                        self.audio.tracks.len(),
-                        if paused { "paused at" } else { "playing," }
-                    ),
+                let (number, count) = (self.audio.current + 1, self.audio.tracks.len());
+                let length = length.filter(|l| *l > 0.0);
+                let total = length.map(|l| clock((l * 1000.0) as u64)).unwrap_or_default();
+                let values: &[(&str, &dyn std::fmt::Display)] =
+                    &[("number", &number), ("count", &count), ("at", &at_text), ("length", &total)];
+                let text = match (self.audio.paused, self.audio.playlist, length.is_some()) {
+                    (true, false, true) => tf("Paused at {at} of {length}", values),
+                    (true, false, false) => tf("Paused at {at}", values),
+                    (false, false, true) => tf("Playing, {at} of {length}", values),
+                    (false, false, false) => tf("Playing, {at}", values),
+                    (true, true, true) => tf("Track {number} of {count}, paused at {at} of {length}", values),
+                    (true, true, false) => tf("Track {number} of {count}, paused at {at}", values),
+                    (false, true, true) => tf("Track {number} of {count}, playing, {at} of {length}", values),
+                    (false, true, false) => tf("Track {number} of {count}, playing, {at}", values),
                 };
-                match length.filter(|l| *l > 0.0) {
-                    Some(l) => (
-                        Some((at.as_secs_f32() / l).clamp(0.0, 1.0)),
-                        format!("{doing} {at_text} of {}", clock((l * 1000.0) as u64)),
-                    ),
-                    None => (Some(0.0), format!("{doing} {at_text}")),
-                }
+                let fraction = length.map_or(0.0, |l| (at.as_secs_f32() / l).clamp(0.0, 1.0));
+                (Some(fraction), text)
             }
-            None => (Some(0.0), "Not playing".to_owned()),
+            None => (Some(0.0), t("Not playing").to_owned()),
         };
-        progress_bar(ui, "playback", "Playback", fraction, &text);
+        progress_bar(ui, "playback", t("Playback"), fraction, &text);
     }
 
     fn transcription_bar(&self, ui: &mut Ui) {
         let (fraction, text) = if self.audio.transcribing.is_some() {
             let stage = first_sentence(&self.audio.stage);
-            let stage = if stage.is_empty() { "Starting" } else { stage };
-            (Some(self.audio.progress), format!("{stage}, {:.0}%", self.audio.progress * 100.0))
+            let stage = if stage.is_empty() { t("Starting") } else { stage };
+            let percent = format!("{:.0}", self.audio.progress * 100.0);
+            (Some(self.audio.progress), tf("{stage}, {percent}%", &[("stage", &stage), ("percent", &percent)]))
         } else if self.audio.hearing && self.audio.playlist {
             let count = self.audio.tracks.len().max(1);
             let at = self.audio.tracks_heard.min(count - 1);
-            (Some(at as f32 / count as f32), format!("Listening to track {} of {count}", at + 1))
+            let text = tf("Listening to track {number} of {count}", &[("number", &(at + 1)), ("count", &count)]);
+            (Some(at as f32 / count as f32), text)
         } else if self.audio.hearing {
-            (None, format!("Listening to {}", self.audio.name))
+            (None, tf("Listening to {name}", &[("name", &self.audio.name)]))
         } else {
-            (Some(0.0), "Not transcribing".to_owned())
+            (Some(0.0), t("Not transcribing").to_owned())
         };
-        progress_bar(ui, "transcription", "Transcription", fraction, &text);
+        progress_bar(ui, "transcription", t("Transcription"), fraction, &text);
     }
 
     pub(super) fn audio_tab(&mut self, ui: &mut Ui) {
-        heading(ui, "Audio Player", 2);
+        heading(ui, t("Audio Player"), 2);
         let picker = path_field(
             ui,
-            "Audio file to play (MP3, WAV or WMA), or a zip of them to play as a playlist. Type its path and press \
-             Enter, or use the button to choose it.",
+            t("Audio file to play (MP3, WAV or WMA), or a zip of them to play as a playlist. Type its path and press \
+               Enter, or use the button to choose it."),
             "audio_path",
             &mut self.audio.path_input,
-            "Choose an audio file",
+            t("Choose an audio file"),
             Some(&shortcuts::OPEN),
         );
         let field = picker.field;
@@ -603,7 +663,7 @@ impl App {
             field.request_focus();
             let typed = self.audio.path_input.trim().to_owned();
             if typed.is_empty() {
-                self.set_error("Type the path of an audio file first.");
+                self.set_error(t("Type the path of an audio file first."));
             } else {
                 self.open_audio(PathBuf::from(typed));
             }
@@ -611,21 +671,25 @@ impl App {
         if picker.choose {
             self.choose_audio();
         }
-        ui.label(
+        ui.label(t(
             "If it is mostly speech, it is transcribed on this computer with whisper.cpp, and each voice is named \
              Speaker 1, Speaker 2 and so on. In a playlist, each track that is speech is transcribed under its \
              name. Nothing is installed or downloaded without asking you first.",
-        );
+        ));
 
-        let pause_label = if self.audio.paused { "Resume" } else { "Pause" };
-        let transcribe_label = if self.audio.transcribing.is_some() { "Stop Transcribing" } else { "Transcribe" };
-        let previous =
-            RowButton { action: Action::Previous, salt: "previous", text: "Previous", shortcut: Some(&shortcuts::PREVIOUS) };
-        let next = RowButton { action: Action::Next, salt: "next", text: "Next", shortcut: Some(&shortcuts::NEXT) };
+        let pause_label = if self.audio.paused { t("Resume") } else { t("Pause") };
+        let transcribe_label = if self.audio.transcribing.is_some() { t("Stop Transcribing") } else { t("Transcribe") };
+        let previous = RowButton {
+            action: Action::Previous,
+            salt: "previous",
+            text: t("Previous"),
+            shortcut: Some(&shortcuts::PREVIOUS),
+        };
+        let next = RowButton { action: Action::Next, salt: "next", text: t("Next"), shortcut: Some(&shortcuts::NEXT) };
         let mut buttons = vec![
-            RowButton { action: Action::Play, salt: "play", text: "Play", shortcut: Some(&shortcuts::READ) },
+            RowButton { action: Action::Play, salt: "play", text: t("Play"), shortcut: Some(&shortcuts::READ) },
             RowButton { action: Action::Pause, salt: "pause", text: pause_label, shortcut: Some(&shortcuts::PAUSE) },
-            RowButton { action: Action::Stop, salt: "stop", text: "Stop", shortcut: Some(&shortcuts::STOP) },
+            RowButton { action: Action::Stop, salt: "stop", text: t("Stop"), shortcut: Some(&shortcuts::STOP) },
         ];
         // Only a playlist has tracks to move between.
         if self.audio.playlist {
@@ -646,8 +710,8 @@ impl App {
         self.playback_bar(ui);
         self.transcription_bar(ui);
 
-        text_area(ui, "Transcript", &self.audio.transcript);
-        if full_button(ui, "save_transcript", "Save the transcript", Some(&shortcuts::SAVE)).clicked() {
+        text_area(ui, t("Transcript"), &self.audio.transcript);
+        if full_button(ui, "save_transcript", t("Save the transcript"), Some(&shortcuts::SAVE)).clicked() {
             self.save_transcript();
         }
     }
@@ -670,18 +734,19 @@ fn capitalise(text: &str) -> String {
 /// Used by the Settings tab, so it can say what is installed.
 pub(super) fn whisper_status(chosen: Option<&std::path::Path>) -> String {
     let program = match whisper::find_program(chosen) {
-        Some(path) => format!("whisper.cpp is at {}.", path.display()),
-        None if chosen.is_some() => "The whisper.cpp program chosen isn't there.".to_owned(),
-        None => "whisper.cpp wasn't found.".to_owned(),
+        Some(path) => tf("whisper.cpp is at {path}.", &[("path", &path.display())]),
+        None if chosen.is_some() => t("The whisper.cpp program chosen isn't there.").to_owned(),
+        None => t("whisper.cpp wasn't found.").to_owned(),
     };
     let model = if whisper::model_path().is_file() {
-        "The speech recognition model is downloaded.".to_owned()
+        t("The speech recognition model is downloaded.").to_owned()
     } else {
-        format!(
-            "The speech recognition model, about {} MB, will be downloaded the first time it's needed, if you agree.",
-            whisper::MODEL_BYTES / 1_000_000
+        tf(
+            "The speech recognition model, about {size} MB, will be downloaded the first time it's needed, if you agree.",
+            &[("size", &(whisper::MODEL_BYTES / 1_000_000))],
         )
     };
+
     format!("{program} {model}")
 }
 

@@ -501,7 +501,20 @@ fn headings_are_headings() {
     };
     assert_eq!(headings(&h), ["General"]);
     command(&mut h, Key::Num2);
-    assert_eq!(headings(&h), ["Settings", "Speech Services", "Appearance and Sounds", "Saving MP3 Files", "Describing Images", "Transcribing Audio", "Updates"]);
+    assert_eq!(
+        headings(&h),
+        [
+            "Settings",
+            "Speech Services",
+            "Appearance and Sounds",
+            "Language",
+            "Saving MP3 Files",
+            "Describing Images",
+            "Transcribing Audio",
+            "Updates"
+        ]
+    );
+
     command(&mut h, Key::Num3);
     assert_eq!(headings(&h), ["Wordlist", "Installed Wordlists"]);
     command(&mut h, Key::Num4);

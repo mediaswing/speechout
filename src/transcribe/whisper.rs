@@ -12,6 +12,7 @@ use anyhow::{Context, bail};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::i18n::{t, tf};
 use crate::worker::Control;
 
 /// whisper.cpp's base English model: quick, and good with clear speech.
@@ -58,7 +59,7 @@ pub fn install(installer: &Installer, control: &Control) -> anyhow::Result<bool>
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .with_context(|| format!("{} could not be started", installer.command))?;
+        .with_context(|| tf("{command} could not be started", &[("command", &installer.command)]))?;
     loop {
         if control.stopped() {
             let _ = child.kill();
@@ -67,7 +68,10 @@ pub fn install(installer: &Installer, control: &Control) -> anyhow::Result<bool>
         }
         if let Some(status) = child.try_wait()? {
             if !status.success() {
-                bail!("{} failed. Try running it yourself in Terminal to see why", installer.command);
+                bail!(tf(
+                    "{command} failed. Try running it yourself in Terminal to see why",
+                    &[("command", &installer.command)],
+                ));
             }
             return Ok(true);
         }
@@ -82,8 +86,8 @@ pub fn download_model(dest: &Path, control: &Control, progress: &dyn Fn(f32)) ->
     if control.stopped() {
         return Ok(false);
     }
-    let dir = dest.parent().context("the model has nowhere to go")?;
-    std::fs::create_dir_all(dir).with_context(|| format!("could not create {}", dir.display()))?;
+    let dir = dest.parent().context(t("the model has nowhere to go"))?;
+    std::fs::create_dir_all(dir).with_context(|| tf("could not create {path}", &[("path", &dir.display())]))?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         // Hugging Face sends the file from its download network. The checksum
@@ -94,13 +98,13 @@ pub fn download_model(dest: &Path, control: &Control, progress: &dyn Fn(f32)) ->
         .user_agent(concat!("commonspeech/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let mut response = agent.get(MODEL_URL).call().context("the speech recognition model could not be downloaded")?;
+    let mut response = agent.get(MODEL_URL).call().context(t("the speech recognition model could not be downloaded"))?;
     let mut reader = response.body_mut().with_config().limit(MODEL_BYTES + 1).reader();
     let mut file = tempfile::Builder::new()
         .prefix(".commonspeech-")
         .suffix(".part")
         .tempfile_in(dir)
-        .with_context(|| format!("could not write to {}", dir.display()))?;
+        .with_context(|| tf("could not write to {path}", &[("path", &dir.display())]))?;
     let mut hash = Sha256::new();
     let mut received: u64 = 0;
     let mut buffer = vec![0u8; 256 * 1024];
@@ -108,21 +112,21 @@ pub fn download_model(dest: &Path, control: &Control, progress: &dyn Fn(f32)) ->
         if control.stopped() {
             return Ok(false);
         }
-        let n = reader.read(&mut buffer).context("the download of the speech recognition model broke off")?;
+        let n = reader.read(&mut buffer).context(t("the download of the speech recognition model broke off"))?;
         if n == 0 {
             break;
         }
         hash.update(&buffer[..n]);
-        file.write_all(&buffer[..n]).context("could not save the speech recognition model")?;
+        file.write_all(&buffer[..n]).context(t("could not save the speech recognition model"))?;
         received += n as u64;
         progress(received as f32 / MODEL_BYTES as f32);
     }
     let digest: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if received != MODEL_BYTES || digest != MODEL_SHA256 {
-        bail!("the speech recognition model that arrived isn't the one expected, so it was thrown away");
+        bail!(t("the speech recognition model that arrived isn't the one expected, so it was thrown away"));
     }
     file.flush()?;
-    file.persist(dest).map_err(|e| e.error).context("could not save the speech recognition model")?;
+    file.persist(dest).map_err(|e| e.error).context(t("could not save the speech recognition model"))?;
     Ok(true)
 }
 
@@ -142,7 +146,7 @@ pub fn run(
     control: &Control,
     progress: &dyn Fn(f32),
 ) -> anyhow::Result<Option<Vec<Segment>>> {
-    let out_dir = tempfile::tempdir().context("could not create a temporary folder")?;
+    let out_dir = tempfile::tempdir().context(t("could not create a temporary folder"))?;
     let out_base = out_dir.path().join("transcript");
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(1, 8));
     let mut command = Command::new(program);
@@ -164,10 +168,11 @@ pub fn run(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .with_context(|| format!("whisper.cpp could not be started from {}", program.display()))?;
+        .with_context(|| tf("whisper.cpp could not be started from {path}", &[("path", &program.display())]))?;
+
 
     // Progress, and the last few lines in case it fails, come on standard error.
-    let stderr = child.stderr.take().context("could not read from whisper.cpp")?;
+    let stderr = child.stderr.take().context(t("could not read from whisper.cpp"))?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
@@ -202,12 +207,12 @@ pub fn run(
     last_lines.extend(rx.try_iter().filter(|l| progress_of(l).is_none()));
     if !status.success() {
         log::warn!("whisper.cpp failed ({status}): {}", last_lines.join(" | "));
-        bail!("whisper.cpp gave up partway through. The debug log has what it said");
+        bail!(t("whisper.cpp gave up partway through. The debug log has what it said"));
     }
     let json = std::fs::File::open(out_base.with_extension("json"))
-        .context("whisper.cpp finished but left no transcript")?;
+        .context(t("whisper.cpp finished but left no transcript"))?;
     let mut text = String::new();
-    json.take(MAX_JSON_BYTES).read_to_string(&mut text).context("whisper.cpp's transcript could not be read")?;
+    json.take(MAX_JSON_BYTES).read_to_string(&mut text).context(t("whisper.cpp's transcript could not be read"))?;
     Ok(Some(parse(&text)?))
 }
 
@@ -221,8 +226,8 @@ fn progress_of(line: &str) -> Option<f32> {
 /// Reads whisper.cpp's JSON transcript, dropping notes such as `[BLANK_AUDIO]`
 /// or `(music)` that aren't words anyone said.
 pub fn parse(json: &str) -> anyhow::Result<Vec<Segment>> {
-    let value: Value = serde_json::from_str(json).context("whisper.cpp's transcript could not be understood")?;
-    let segments = value["transcription"].as_array().context("whisper.cpp's transcript has no text in it")?;
+    let value: Value = serde_json::from_str(json).context(t("whisper.cpp's transcript could not be understood"))?;
+    let segments = value["transcription"].as_array().context(t("whisper.cpp's transcript has no text in it"))?;
     Ok(segments
         .iter()
         .filter_map(|s| {

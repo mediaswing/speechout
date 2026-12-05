@@ -10,6 +10,7 @@ use base64::Engine;
 use serde_json::{Value, json};
 
 use super::{Provider, Voice, text};
+use crate::i18n::{t, tf};
 
 /// The largest reply accepted for one piece of speech.
 const MAX_AUDIO_BYTES: u64 = 64 * 1024 * 1024;
@@ -58,13 +59,13 @@ const DEEPGRAM_VOICES: &[(&str, &str)] = &[
 /// A failed reply, as a message for the user. What the service said is neither
 /// shown nor logged, because it could echo back part of the key or the text.
 fn explain(provider: Provider, status: u16) -> String {
-    let name = provider.label();
+    let values: &[(&str, &dyn std::fmt::Display)] = &[("service", &provider.label()), ("status", &status)];
     match status {
-        401 | 403 => format!("{name} rejected the API key. Check it on the Settings tab"),
-        402 => format!("the {name} account has run out of credit"),
-        429 => format!("{name} says there have been too many requests, or the account has reached its limit"),
-        500..=599 => format!("{name} is busy or unavailable (HTTP error {status}). Try again later"),
-        _ => format!("{name} refused the request (HTTP error {status})"),
+        401 | 403 => tf("{service} rejected the API key. Check it on the Settings tab", values),
+        402 => tf("the {service} account has run out of credit", values),
+        429 => tf("{service} says there have been too many requests, or the account has reached its limit", values),
+        500..=599 => tf("{service} is busy or unavailable (HTTP error {status}). Try again later", values),
+        _ => tf("{service} refused the request (HTTP error {status})", values),
     }
 }
 
@@ -100,7 +101,10 @@ type Reply = ureq::http::Response<ureq::Body>;
 fn checked(provider: Provider, reply: Result<Reply, ureq::Error>) -> Result<Reply, Failure> {
     let reply = reply.map_err(|e| {
         log::warn!("{} request failed: {e}", provider.label());
-        let error = anyhow::anyhow!("could not reach {}. Check your internet connection", provider.label());
+        let error = anyhow::anyhow!(tf(
+        "could not reach {service}. Check your internet connection",
+        &[("service", &provider.label())],
+    ));
         Failure { error, worth_retrying: false }
     })?;
     let status = reply.status().as_u16();
@@ -135,7 +139,7 @@ pub fn list_voices(provider: Provider, key: &str) -> anyhow::Result<Vec<Voice>> 
         Provider::Deepgram => {
             Ok(DEEPGRAM_VOICES.iter().map(|(id, name)| Voice { id: id.to_string(), name: name.to_string() }).collect())
         }
-        Provider::System => bail!("system voices are not cloud voices"),
+        Provider::System => bail!(t("system voices are not cloud voices")),
     }
 }
 
@@ -146,7 +150,9 @@ fn voice_json(provider: Provider, reply: Result<Reply, ureq::Error>) -> anyhow::
         .with_config()
         .limit(MAX_VOICE_LIST_BYTES)
         .read_json()
-        .with_context(|| format!("{} sent a list of voices that could not be understood", provider.label()))
+        .with_context(|| {
+            tf("{service} sent a list of voices that could not be understood", &[("service", &provider.label())])
+        })
 }
 
 fn elevenlabs_voices(body: &Value) -> Vec<Voice> {
@@ -186,7 +192,7 @@ fn safe_id(id: &str) -> anyhow::Result<&str> {
     if !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         Ok(id)
     } else {
-        bail!("choose a voice first")
+        bail!(t("choose a voice first"))
     }
 }
 
@@ -227,7 +233,7 @@ fn speech_request(provider: Provider, key: &str, voice: &str, text: &str) -> any
             auth: bearer(),
             body: json!({ "input": text, "voice_id": voice, "audio_format": "mp3" }),
         },
-        Provider::System => bail!("system voices are not cloud voices"),
+        Provider::System => bail!(t("system voices are not cloud voices")),
     })
 }
 
@@ -248,16 +254,19 @@ fn send_speech_request(provider: Provider, request: &Request) -> Result<Vec<u8>,
     if provider == Provider::Speechify {
         let json: Value = body
             .read_json()
-            .context("Speechify sent a reply that could not be understood")
+            .context(t("Speechify sent a reply that could not be understood"))
             .map_err(permanent)?;
         return speechify_audio(&json).map_err(permanent);
     }
-    body.read_to_vec().with_context(|| format!("the connection to {} was lost", provider.label())).map_err(permanent)
+    body.read_to_vec()
+        .with_context(|| tf("the connection to {service} was lost", &[("service", &provider.label())]))
+        .map_err(permanent)
+
 }
 
 fn speechify_audio(body: &Value) -> anyhow::Result<Vec<u8>> {
-    let data = body["audio_data"].as_str().context("Speechify returned no audio")?;
-    base64::engine::general_purpose::STANDARD.decode(data).context("Speechify returned audio that could not be decoded")
+    let data = body["audio_data"].as_str().context(t("Speechify returned no audio"))?;
+    base64::engine::general_purpose::STANDARD.decode(data).context(t("Speechify returned audio that could not be decoded"))
 }
 
 #[cfg(test)]

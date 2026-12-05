@@ -6,6 +6,7 @@ use egui::Ui;
 
 use super::widgets::{dropdown_with_button, full_button, full_checkbox, heading};
 use super::App;
+use crate::i18n::{t, tf};
 use crate::wordlist;
 use crate::worker::{display_name, sentence};
 
@@ -20,34 +21,38 @@ impl App {
             }
             Err(e) => {
                 log::error!("Could not read the wordlists: {e:#}");
-                self.set_error("The wordlists could not be read.");
+                self.set_error(t("The wordlists could not be read."));
             }
         }
     }
 
     fn import_wordlist(&mut self) {
-        let Some(path) = self.ask().pick_file("Choose a wordlist to import", "XML wordlists", &["xml"]) else {
+        let Some(path) = self.ask().pick_file(t("Choose a wordlist to import"), t("XML wordlists"), &["xml"]) else {
             return;
         };
         let result = wordlist::read_file(&path).and_then(|xml| self.store.import_wordlist(&xml));
         match result {
             Ok(name) => {
                 self.reload_wordlists();
-                self.set_success(format!("Imported the wordlist {name}. It is turned on."));
+                self.set_success(tf("Imported the wordlist {name}. It is turned on.", &[("name", &name)]));
             }
             Err(e) => {
                 log::warn!("Importing a wordlist failed: {e:#}");
-                self.set_error(format!("{} could not be imported: {}", display_name(&path), sentence(&e)));
+                self.set_error(tf(
+                    "{name} could not be imported: {error}",
+                    &[("name", &display_name(&path)), ("error", &sentence(&e))],
+                ));
             }
         }
     }
 
     fn remove_wordlist(&mut self) {
         let Some(item) = self.wordlists.get(self.wordlist_to_remove) else {
-            return self.set_error("There are no wordlists to remove.");
+            return self.set_error(t("There are no wordlists to remove."));
         };
         let (id, name) = (item.id, item.list.name.clone());
-        if !self.ask().confirm("Remove the wordlist", &format!("Remove the wordlist {name}? This can't be undone.")) {
+        let question = tf("Remove the wordlist {name}? This can't be undone.", &[("name", &name)]);
+        if !self.ask().confirm(t("Remove the wordlist"), &question) {
             return;
         }
         match self.store.remove_wordlist(id) {
@@ -57,22 +62,22 @@ impl App {
                 if self.wordlists.is_empty() {
                     self.focus_wanted = Some("import");
                 }
-                self.set_success(format!("Removed the wordlist {name}."));
+                self.set_success(tf("Removed the wordlist {name}.", &[("name", &name)]));
             }
             Err(e) => {
                 log::error!("Could not remove a wordlist: {e:#}");
-                self.set_error(format!("The wordlist {name} could not be removed."));
+                self.set_error(tf("The wordlist {name} could not be removed.", &[("name", &name)]));
             }
         }
     }
 
     pub(super) fn wordlist_tab(&mut self, ui: &mut Ui) {
-        heading(ui, "Wordlist", 2);
-        ui.label(
+        heading(ui, t("Wordlist"), 2);
+        ui.label(t(
             "Wordlists change how words are spoken, to fix pronunciation or to keep what is read aloud suitable for a \
              classroom. The text you see isn't changed, only what is spoken and saved.",
-        );
-        let import = full_button(ui, "import", "Import a wordlist", None);
+        ));
+        let import = full_button(ui, "import", t("Import a wordlist"), None);
         if self.wants_focus("import") {
             import.request_focus();
         }
@@ -80,9 +85,9 @@ impl App {
             self.import_wordlist();
         }
 
-        heading(ui, "Installed Wordlists", 3);
+        heading(ui, t("Installed Wordlists"), 3);
         if self.wordlists.is_empty() {
-            ui.label("No wordlists are installed.");
+            ui.label(t("No wordlists are installed."));
         }
         let mut toggled = None;
         for item in &mut self.wordlists {
@@ -91,18 +96,23 @@ impl App {
                 text.push_str(": ");
                 text.push_str(&item.list.description);
             }
-            text.push_str(&format!(" ({} entries)", item.list.entries.len()));
+            text.push(' ');
+            text.push_str(&tf("({count} entries)", &[("count", &item.list.entries.len())]));
             if full_checkbox(ui, &format!("wordlist_{}", item.id), &mut item.enabled, &text).changed() {
                 toggled = Some((item.id, item.enabled, item.list.name.clone()));
             }
         }
         if let Some((id, enabled, name)) = toggled {
-            let state = if enabled { "on" } else { "off" };
-            match self.store.set_wordlist_enabled(id, enabled) {
-                Ok(()) => self.set_success(format!("Turned the wordlist {name} {state}.")),
-                Err(e) => {
+            match (self.store.set_wordlist_enabled(id, enabled), enabled) {
+                (Ok(()), true) => self.set_success(tf("Turned the wordlist {name} on.", &[("name", &name)])),
+                (Ok(()), false) => self.set_success(tf("Turned the wordlist {name} off.", &[("name", &name)])),
+                (Err(e), _) => {
                     log::error!("Could not change a wordlist: {e:#}");
-                    self.set_error(format!("The wordlist {name} could not be turned {state}."));
+                    self.set_error(if enabled {
+                        tf("The wordlist {name} could not be turned on.", &[("name", &name)])
+                    } else {
+                        tf("The wordlist {name} could not be turned off.", &[("name", &name)])
+                    });
                 }
             }
         }
@@ -113,11 +123,12 @@ impl App {
             let remove = dropdown_with_button(
                 ui,
                 "remove_wordlist",
-                "Wordlist to remove",
+                t("Wordlist to remove"),
                 &names,
                 &mut self.wordlist_to_remove,
                 "remove",
-                "Remove this wordlist",
+                t("Remove this wordlist"),
+
             );
             if remove.pressed {
                 self.remove_wordlist();

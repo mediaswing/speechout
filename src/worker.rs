@@ -13,6 +13,7 @@ use anyhow::Context;
 
 use crate::audio::{self, Playback};
 use crate::document::{self, Chapter, Document, FileKind};
+use crate::i18n::{t, tf};
 use crate::id3;
 use crate::playlist::Track;
 use crate::speech::{self, Provider, Voice};
@@ -87,7 +88,10 @@ impl Reporter {
     }
 }
 
-const PANIC: &str = "Something went wrong. The debug log has the details.";
+/// What to say when a job panics.
+fn panic_message() -> String {
+    t("Something went wrong. The debug log has the details.").to_owned()
+}
 
 /// An error as a sentence for the status bar and screen readers.
 pub fn sentence(error: &anyhow::Error) -> String {
@@ -95,7 +99,7 @@ pub fn sentence(error: &anyhow::Error) -> String {
     let mut chars = text.chars();
     let mut out: String = match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => "Something went wrong".to_owned(),
+        None => t("Something went wrong").to_owned(),
     };
     if !out.ends_with(['.', '!', '?']) {
         out.push('.');
@@ -243,7 +247,7 @@ pub fn load_voices(rep: &Reporter, provider: Provider, key: String) {
             });
             rep.send(Msg::Voices(provider, voices));
         },
-        move || Msg::Voices(provider, Err(PANIC.to_owned())),
+        move || Msg::Voices(provider, Err(panic_message())),
     );
 }
 
@@ -256,7 +260,7 @@ pub fn list_models(rep: &Reporter, id: u64, kind: AiKind, address: String, reque
             });
             rep.send(Msg::Models(id, models, requested));
         },
-        move || Msg::Models(id, Err(PANIC.to_owned()), requested),
+        move || Msg::Models(id, Err(panic_message()), requested),
     );
 }
 
@@ -271,7 +275,7 @@ pub fn check_for_update(rep: &Reporter, requested: bool) {
             });
             rep.send(Msg::Update(result, requested));
         },
-        move || Msg::Update(Err(PANIC.to_owned()), requested),
+        move || Msg::Update(Err(panic_message()), requested),
     );
 }
 
@@ -284,7 +288,7 @@ pub fn load_file(rep: &Reporter, id: u64, path: PathBuf, kind: FileKind, ai: Loc
         let started = AtomicBool::new(false);
         let on_starting = || {
             started.store(true, Ordering::SeqCst);
-            rep.send(Msg::LoadStatus(id, "Starting Ollama. This can take a moment.".to_owned()));
+            rep.send(Msg::LoadStatus(id, t("Starting Ollama. This can take a moment.").to_owned()));
         };
         let result = if kind.is_image() {
             vision::describe(&path, kind, &ai, resolve_gps, &on_starting).map(Document::plain)
@@ -299,7 +303,7 @@ pub fn load_file(rep: &Reporter, id: u64, path: PathBuf, kind: FileKind, ai: Loc
         }
     };
     // A file that crashes the reader must not end a reading in progress.
-    rep.spawn_or(job, move || Msg::Loaded(id, Err(PANIC.to_owned())));
+    rep.spawn_or(job, move || Msg::Loaded(id, Err(panic_message())));
 }
 
 /// How many pieces of speech may wait to be played. More would waste requests
@@ -309,14 +313,14 @@ const QUEUE_AHEAD: usize = 2;
 pub fn speak(rep: &Reporter, control: Arc<Control>, job: SpeechJob) {
     rep.spawn_or(
         move |rep| match run_speech(rep, &control, &job) {
-            Ok(true) => rep.send(Msg::Done("Finished reading aloud.".to_owned(), false)),
-            Ok(false) => rep.send(Msg::Done("Stopped reading aloud.".to_owned(), false)),
+            Ok(true) => rep.send(Msg::Done(t("Finished reading aloud.").to_owned(), false)),
+            Ok(false) => rep.send(Msg::Done(t("Stopped reading aloud.").to_owned(), false)),
             Err(e) => {
                 log::warn!("Reading aloud failed: {e:#}");
                 rep.send(Msg::Failed(sentence(&e)));
             }
         },
-        || Msg::Failed(PANIC.to_owned()),
+        || Msg::Failed(panic_message()),
     );
 }
 
@@ -358,13 +362,13 @@ pub fn save_mp3(rep: &Reporter, control: Arc<Control>, job: SpeechJob, path: Pat
                 let kept = (saved != [path.clone()] && path.exists()).then_some(path.as_path());
                 rep.send(Msg::Done(saved_message(&saved, kept, by_chapter), true));
             }
-            Ok(None) => rep.send(Msg::Done("Stopped saving. No file was written.".to_owned(), false)),
+            Ok(None) => rep.send(Msg::Done(t("Stopped saving. No file was written.").to_owned(), false)),
             Err(e) => {
                 log::warn!("Saving the MP3 failed: {e:#}");
                 rep.send(Msg::Failed(sentence(&e)));
             }
         },
-        || Msg::Failed(PANIC.to_owned()),
+        || Msg::Failed(panic_message()),
     );
 }
 
@@ -418,7 +422,7 @@ fn save_parts(
         }
         let file_ends = !stitch || i + 1 == parts.len();
         if file_ends && let Some(finished) = encoder.take() {
-            let Some(out) = outputs.get(staged.len()) else { anyhow::bail!("there was nothing to save") };
+            let Some(out) = outputs.get(staged.len()) else { anyhow::bail!(t("there was nothing to save")) };
             let mut bytes = out.tag.clone();
             bytes.extend(finished.finish()?);
             staged.push((audio::stage(&bytes, &out.path)?, out.path.clone()));
@@ -519,33 +523,37 @@ fn chapter_path(path: &Path, number: usize, count: usize, title: &str) -> PathBu
 /// `speech.mp3` becomes `speech (part 2 of 3).mp3`, keeping the extension as
 /// it was typed.
 fn part_path(path: &Path, number: usize, count: usize) -> PathBuf {
-    let stem = path.file_stem().map_or_else(|| "speech".into(), |s| s.to_string_lossy().into_owned());
+    let stem = path.file_stem().map_or_else(|| t("speech").into(), |s| s.to_string_lossy().into_owned());
     let extension = path.extension().map_or_else(|| "mp3".into(), |e| e.to_string_lossy().into_owned());
-    path.with_file_name(format!("{stem} (part {number} of {count}).{extension}"))
+    let part = tf("(part {number} of {count})", &[("number", &number), ("count", &count)]);
+    path.with_file_name(format!("{stem} {part}.{extension}"))
 }
 
 /// What to say once saved. `kept` is the file that was chosen, if it wasn't
 /// written because the text was saved in parts and a file of that name exists.
 fn saved_message(saved: &[PathBuf], kept: Option<&Path>, by_chapter: bool) -> String {
     let message = match saved {
-        [one] => format!("Saved {}.", display_name(one)),
-        [first, .., last] if by_chapter => format!(
-            "The book was saved in {} files, one for each chapter, {} to {}.",
-            saved.len(),
-            display_name(first),
-            display_name(last)
+        [one] => tf("Saved {name}.", &[("name", &display_name(one))]),
+        [first, .., last] if by_chapter => tf(
+            "The book was saved in {count} files, one for each chapter, {first} to {last}.",
+            &[("count", &saved.len()), ("first", &display_name(first)), ("last", &display_name(last))],
         ),
-        [first, .., last] => format!(
-            "The text was over {} characters, so it was saved in {} parts, {} to {}.",
-            speech::PART_CHARS,
-            saved.len(),
-            display_name(first),
-            display_name(last)
+        [first, .., last] => tf(
+            "The text was over {limit} characters, so it was saved in {count} parts, {first} to {last}.",
+            &[
+                ("limit", &speech::PART_CHARS),
+                ("count", &saved.len()),
+                ("first", &display_name(first)),
+                ("last", &display_name(last)),
+            ],
         ),
-        [] => "Nothing was saved.".to_owned(),
+        [] => t("Nothing was saved.").to_owned(),
     };
     match kept {
-        Some(kept) => format!("{message} The existing {} was left as it was.", display_name(kept)),
+        Some(kept) => {
+            let note = tf("The existing {name} was left as it was.", &[("name", &display_name(kept))]);
+            format!("{message} {note}")
+        }
         None => message,
     }
 }
@@ -561,7 +569,7 @@ pub fn hear(rep: &Reporter, id: u64, path: PathBuf) {
             });
             rep.send(Msg::Heard(id, heard));
         },
-        move || Msg::Heard(id, Err(PANIC.to_owned())),
+        move || Msg::Heard(id, Err(panic_message())),
     );
 }
 
@@ -598,7 +606,7 @@ pub fn play(rep: &Reporter, id: u64, control: Arc<Control>, track: Track) {
             });
             rep.send(Msg::Played(id, result));
         },
-        move || Msg::Played(id, Err(PANIC.to_owned())),
+        move || Msg::Played(id, Err(panic_message())),
     );
 }
 
@@ -640,7 +648,10 @@ pub fn transcribe(rep: &Reporter, id: u64, control: Arc<Control>, job: Transcrib
             });
             rep.send(Msg::Transcribed(id, result));
         },
-        move || Msg::Transcribed(id, Err(transcribe::sarcastic("something inside me broke. The debug log has the details"))),
+        move || {
+            let reason = t("something inside me broke. The debug log has the details");
+            Msg::Transcribed(id, Err(transcribe::sarcastic(reason)))
+        },
     );
 }
 
@@ -656,17 +667,18 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
     let program = match job.program {
         Some(program) => program,
         None => {
-            let installer = job.install.context("whisper.cpp isn't installed")?;
-            rep.send(Msg::TranscribeStage(id, "Installing whisper.cpp. This can take a few minutes.".to_owned()));
+            let installer = job.install.context(t("whisper.cpp isn't installed"))?;
+            let stage = t("Installing whisper.cpp. This can take a few minutes.");
+            rep.send(Msg::TranscribeStage(id, stage.to_owned()));
             if !whisper::install(&installer, control)? {
                 return Ok(None);
             }
             whisper::find_program(None)
-                .context("whisper.cpp was installed, yet its whisper-cli program is nowhere to be found")?
+                .context(t("whisper.cpp was installed, yet its whisper-cli program is nowhere to be found"))?
         }
     };
     if job.download {
-        rep.send(Msg::TranscribeStage(id, "Downloading the speech recognition model.".to_owned()));
+        rep.send(Msg::TranscribeStage(id, t("Downloading the speech recognition model.").to_owned()));
         if !whisper::download_model(&job.model, control, &progress)? {
             return Ok(None);
         }
@@ -674,7 +686,8 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
     }
     let tracks = match job.audio {
         ToTranscribe::One(heard) => {
-            rep.send(Msg::TranscribeStage(id, "Transcribing. This takes a while for a long recording.".to_owned()));
+            let stage = t("Transcribing. This takes a while for a long recording.");
+            rep.send(Msg::TranscribeStage(id, stage.to_owned()));
             rep.send(Msg::TranscribeProgress(id, 0.0));
             let text = transcribe::transcribe(&program, &job.model, &heard.samples, control, &progress)?;
             return Ok(text.map(Transcript::of_one));
@@ -689,7 +702,11 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
     let mut first_error = None;
     for (i, track) in tracks.iter().enumerate() {
         let name = track.name();
-        let stage = format!("Transcribing track {} of {count} ({name}). This takes a while for a long recording.", i + 1);
+        let stage = tf(
+            "Transcribing track {number} of {count} ({name}). This takes a while for a long recording.",
+            &[("number", &(i + 1)), ("count", &count), ("name", &name)],
+        );
+
         rep.send(Msg::TranscribeStage(id, stage));
         last.store(u32::MAX, Ordering::Relaxed);
         let overall = |p: f32| progress((i as f32 + p.clamp(0.0, 1.0)) / count as f32);
@@ -703,7 +720,9 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
             Ok(Some((mut text, shortened))) => {
                 out.words += text.split_whitespace().count();
                 if shortened {
-                    text.push_str("\n\n(Only its first two hours were transcribed.)");
+                    text.push_str("\n\n");
+                    text.push_str(t("(Only its first two hours were transcribed.)"));
+
                 }
                 transcribe::add_section(&mut out.text, &name, Ok(&text));
                 out.tracks += 1;
@@ -723,7 +742,7 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
     match first_error {
         _ if out.stopped && out.tracks == 0 => Ok(None),
         Some(e) if out.tracks == 0 => Err(e),
-        None if count == 0 => anyhow::bail!("there were no tracks to transcribe"),
+        None if count == 0 => anyhow::bail!(t("there were no tracks to transcribe")),
         _ => Ok(Some(out)),
     }
 }

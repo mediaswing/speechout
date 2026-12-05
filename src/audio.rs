@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
+use crate::i18n::{t, tf};
 
 /// Decoded mono audio.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,7 +19,7 @@ pub struct Pcm {
 /// Decodes WAV or MP3 bytes into mono samples.
 pub fn decode(bytes: Vec<u8>) -> anyhow::Result<Pcm> {
     use rodio::Source;
-    let decoder = rodio::Decoder::new(Cursor::new(bytes)).context("the speech audio could not be decoded")?;
+    let decoder = rodio::Decoder::new(Cursor::new(bytes)).context(t("the speech audio could not be decoded"))?;
     let channels = usize::from(decoder.channels().get());
     let rate = decoder.sample_rate().get();
     let interleaved: Vec<f32> = decoder.collect();
@@ -41,10 +42,10 @@ const CANT_DECODE: &str = "this isn't audio that can be played, or it is damaged
 /// anything else (MP3, WAV) with rodio. What it holds decides, not its name.
 pub fn open_file(path: &Path) -> anyhow::Result<Box<dyn rodio::Source + Send>> {
     use std::io::{Read, Seek};
-    let mut file = std::fs::File::open(path).context("the file could not be opened")?;
+    let mut file = std::fs::File::open(path).context(t("the file could not be opened"))?;
     let mut start = [0; 16];
     let is_asf = file.read_exact(&mut start).is_ok() && start == ASF_HEADER;
-    file.rewind().context("the file could not be read")?;
+    file.rewind().context(t("the file could not be read"))?;
     if is_asf {
         return Ok(Box::new(WmaSource::open(Box::new(file))?));
     }
@@ -78,7 +79,7 @@ impl WmaSource {
         // Its own errors are in French, so they go to the log, not the user.
         let decoder = open_audio_decoder_from(source, DecoderOptions::default()).map_err(|e| {
             log::warn!("WMA decoder: {e}");
-            anyhow::anyhow!("this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged")
+            anyhow::anyhow!(t("this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged"))
         })?;
         let spec = decoder.spec();
         if matches!(spec.format, SampleFormat::Dsd) {
@@ -187,7 +188,7 @@ fn resample(pcm: &Pcm, rate: u32) -> Vec<f32> {
 }
 
 fn lame_err(e: &dyn std::fmt::Display) -> anyhow::Error {
-    anyhow::anyhow!("MP3 encoder error: {e}")
+    anyhow::anyhow!(tf("MP3 encoder error: {error}", &[("error", &e)]))
 }
 
 /// Encodes speech as a 128 kbit/s mono MP3 a piece at a time, so only the
@@ -203,7 +204,7 @@ pub struct Mp3Encoder {
 impl Mp3Encoder {
     pub fn new(rate: u32) -> anyhow::Result<Self> {
         use mp3lame_encoder::{Bitrate, Builder, Quality};
-        let mut builder = Builder::new().context("could not start the MP3 encoder")?;
+        let mut builder = Builder::new().context(t("could not start the MP3 encoder"))?;
         builder.set_num_channels(1).map_err(|e| lame_err(&e))?;
         builder.set_sample_rate(rate).map_err(|e| lame_err(&e))?;
         builder.set_brate(Bitrate::Kbps128).map_err(|e| lame_err(&e))?;
@@ -257,15 +258,15 @@ pub fn stage(bytes: &[u8], path: &Path) -> anyhow::Result<tempfile::NamedTempFil
         .prefix(".commonspeech-")
         .suffix(".tmp")
         .tempfile_in(dir)
-        .with_context(|| format!("could not write to {}", dir.display()))?;
-    file.write_all(bytes).context("could not write the MP3 file")?;
-    file.flush().context("could not write the MP3 file")?;
+        .with_context(|| tf("could not write to {path}", &[("path", &dir.display())]))?;
+    file.write_all(bytes).context(t("could not write the MP3 file"))?;
+    file.flush().context(t("could not write the MP3 file"))?;
     Ok(file)
 }
 
 /// Moves a file made by [`stage`] into place, replacing any file at `path`.
 pub fn persist(file: tempfile::NamedTempFile, path: &Path) -> anyhow::Result<()> {
-    file.persist(path).map_err(|e| e.error).context("could not save the MP3 file")?;
+    file.persist(path).map_err(|e| e.error).context(t("could not save the MP3 file"))?;
     Ok(())
 }
 
@@ -277,17 +278,18 @@ pub fn move_aside(path: &Path) -> anyhow::Result<Option<tempfile::TempPath>> {
     let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
     // Windows would move a folder aside too, but couldn't delete it afterwards.
     if metadata.is_dir() {
-        anyhow::bail!("{name} is a folder, so it can't be replaced with an MP3 file");
+        anyhow::bail!(tf("{name} is a folder, so it can't be replaced with an MP3 file", &[("name", &name)]));
     }
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let aside = tempfile::Builder::new()
         .prefix(".commonspeech-")
         .suffix(".old")
         .tempfile_in(dir)
-        .with_context(|| format!("could not write to {}", dir.display()))?
+        .with_context(|| tf("could not write to {path}", &[("path", &dir.display())]))?
         .into_temp_path();
     std::fs::rename(path, &aside)
-        .with_context(|| format!("{name} could not be replaced. It may be open in another program"))?;
+        .with_context(|| tf("{name} could not be replaced. It may be open in another program", &[("name", &name)]))?;
+
     Ok(Some(aside))
 }
 
@@ -308,7 +310,7 @@ pub struct Playback {
 impl Playback {
     pub fn open() -> anyhow::Result<Self> {
         let mut device =
-            rodio::DeviceSinkBuilder::open_default_sink().context("no audio output device is available")?;
+            rodio::DeviceSinkBuilder::open_default_sink().context(t("no audio output device is available"))?;
         device.log_on_drop(false);
         let player = Arc::new(rodio::Player::connect_new(device.mixer()));
         Ok(Self { _device: device, player })

@@ -160,8 +160,8 @@ jobs:
             triplet: arm64-windows-static-md
             msvc: arm64
     env:
-      # libheif and libde265 are built into speechout.exe (the bundled-heif
-      # feature), so HEIC photos need no Microsoft Store add-ons.
+      # libheif and libde265 are built into speechout.exe, so HEIC photos need
+      # no Microsoft Store add-ons.
       VCPKGRS_TRIPLET: ${{ matrix.triplet }}
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
     steps:
@@ -211,8 +211,8 @@ jobs:
           & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add --global WixToolset.UI.wixext/6.0.2 WixToolset.Util.wixext/6.0.2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
-      - run: cargo test --locked --features bundled-heif
-      - run: cargo build --release --locked --features bundled-heif
+      - run: cargo test --locked
+      - run: cargo build --release --locked
       # Puts the exe beside the Visual C++ runtime DLLs it imports, so it runs on
       # PCs without the Redistributable. The list comes from the exe's own
       # imports; DLLs that are part of Windows aren't copied. The packager puts

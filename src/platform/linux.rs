@@ -22,7 +22,7 @@ fn find_program(names: &[&str]) -> Option<PathBuf> {
 
 fn espeak() -> anyhow::Result<PathBuf> {
     find_program(&["espeak-ng", "espeak"])
-        .context("eSpeak NG is not installed. Install the espeak-ng package to use system voices")
+        .context(crate::i18n::t("eSpeak NG is not installed. Install the espeak-ng package to use system voices"))
 }
 
 pub fn system_voices() -> anyhow::Result<Vec<Voice>> {
@@ -30,9 +30,9 @@ pub fn system_voices() -> anyhow::Result<Vec<Voice>> {
         .arg("--voices")
         .stdin(Stdio::null())
         .output()
-        .context("could not run eSpeak NG")?;
+        .context(crate::i18n::t("could not run eSpeak NG"))?;
     if !output.status.success() {
-        bail!("eSpeak NG could not list voices");
+        bail!(crate::i18n::t("eSpeak NG could not list voices"));
     }
     Ok(parse_voice_list(&String::from_utf8_lossy(&output.stdout)))
 }
@@ -57,7 +57,7 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         .prefix("commonspeech-")
         .suffix(".wav")
         .tempfile()
-        .context("could not create a temporary audio file")?;
+        .context(crate::i18n::t("could not create a temporary audio file"))?;
     let mut command = Command::new(espeak()?);
     if !voice_id.is_empty() {
         command.arg("-v").arg(voice_id);
@@ -69,29 +69,29 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = command.spawn().context("could not run eSpeak NG")?;
+    let mut child = command.spawn().context(crate::i18n::t("could not run eSpeak NG"))?;
     // Without -m, eSpeak NG reads no SSML, but it still takes [[phonemes]].
     child
         .stdin
         .take()
-        .context("could not send text to eSpeak NG")?
+        .context(crate::i18n::t("could not send text to eSpeak NG"))?
         .write_all(without_embedded_commands(text).as_bytes())?;
     let result = child.wait_with_output()?;
     if !result.status.success() {
         log::warn!("espeak-ng failed: {}", String::from_utf8_lossy(&result.stderr).trim());
-        bail!("eSpeak NG could not speak the text");
+        bail!(crate::i18n::t("eSpeak NG could not speak the text"));
     }
     Ok(std::fs::read(out.path())?)
 }
 
 pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
     let converter = find_program(&["heif-convert", "heif-dec"])
-        .context("HEIC photos need libheif. Install the libheif-examples package")?;
+        .context(crate::i18n::t("HEIC photos need libheif. Install the libheif-examples package"))?;
     let out = tempfile::Builder::new()
         .prefix("commonspeech-")
         .suffix(".jpg")
         .tempfile()
-        .context("could not create a temporary image file")?;
+        .context(crate::i18n::t("could not create a temporary image file"))?;
     let status = Command::new(converter)
         .arg("--")
         .arg(path)
@@ -100,9 +100,9 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .context("could not run the HEIC converter")?;
+        .context(crate::i18n::t("could not run the HEIC converter"))?;
     if !status.success() {
-        bail!("libheif could not convert this HEIC image");
+        bail!(crate::i18n::t("libheif could not convert this HEIC image"));
     }
     Ok(std::fs::read(out.path())?)
 }
@@ -130,8 +130,12 @@ pub fn whisper_installer() -> Option<crate::transcribe::whisper::Installer> {
     None
 }
 
-pub const WHISPER_HELP: &str = "whisper.cpp isn't installed. Build it from github.com/ggml-org/whisper.cpp and \
-     put whisper-cli in /usr/local/bin, or choose the whisper-cli program on the Settings tab";
+pub fn whisper_help() -> &'static str {
+    crate::i18n::t(
+        "whisper.cpp isn't installed. Build it from github.com/ggml-org/whisper.cpp and \
+         put whisper-cli in /usr/local/bin, or choose the whisper-cli program on the Settings tab",
+    )
+}
 
 #[cfg(test)]
 mod tests {

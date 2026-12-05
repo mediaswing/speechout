@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use url::{Host, Url};
 
 use crate::document::FileKind;
+use crate::i18n::{t, tf};
 use crate::store::AiKind;
 use crate::wordlist::clean_display_text;
 
@@ -98,13 +99,14 @@ fn local_agent() -> &'static ureq::Agent {
 }
 
 fn unreachable_message(kind: AiKind, address: &str) -> String {
-    format!(
-        "no local AI system answered at {address}. Check that {} is installed and running, and that this address on \
-         the Settings tab is right",
-        match kind {
-            AiKind::Ollama => "Ollama",
-            AiKind::OpenAiCompatible => "the server",
-        }
+    let server = match kind {
+        AiKind::Ollama => "Ollama",
+        AiKind::OpenAiCompatible => t("the server"),
+    };
+    tf(
+        "no local AI system answered at {address}. Check that {server} is installed and running, and that this address \
+         on the Settings tab is right",
+        &[("address", &address), ("server", &server)],
     )
 }
 
@@ -123,7 +125,7 @@ pub fn list_models(kind: AiKind, address: &str) -> anyhow::Result<Vec<String>> {
         .with_config()
         .limit(MAX_REPLY_BYTES)
         .read_json()
-        .context("the local AI system sent a list of models that could not be understood")?;
+        .context(t("the local AI system sent a list of models that could not be understood"))?;
     let (list, field) = match kind {
         AiKind::Ollama => (&body["models"], "name"),
         AiKind::OpenAiCompatible => (&body["data"], "id"),
@@ -163,7 +165,7 @@ fn models_to_try(first: String, models: &[String]) -> Vec<String> {
 pub fn encode_jpeg(image: &image::DynamicImage) -> anyhow::Result<Vec<u8>> {
     let mut out = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85);
-    image.to_rgb8().write_with_encoder(encoder).context("could not encode the image")?;
+    image.to_rgb8().write_with_encoder(encoder).context(t("could not encode the image"))?;
     Ok(out)
 }
 
@@ -173,12 +175,12 @@ pub fn encode_jpeg(image: &image::DynamicImage) -> anyhow::Result<Vec<u8>> {
 /// are the decoded pixels, which are checked before any room is made for them.
 fn prepare_image(path: &Path, kind: FileKind) -> anyhow::Result<Vec<u8>> {
     use image::ImageDecoder;
-    if std::fs::metadata(path).context("the image could not be opened")?.len() > MAX_IMAGE_BYTES {
-        bail!("the image is larger than 100 MB");
+    if std::fs::metadata(path).context(t("the image could not be opened"))?.len() > MAX_IMAGE_BYTES {
+        bail!(t("the image is larger than 100 MB"));
     }
     let bytes = match kind {
         FileKind::Heif => crate::platform::heic_to_jpeg(path)?,
-        _ => std::fs::read(path).context("the image could not be read")?,
+        _ => std::fs::read(path).context(t("the image could not be read"))?,
     };
     // Lets `image` recognise and decode JPEG XL, with the same limits. JPEG XL
     // is turned the right way up as it is decoded.
@@ -186,14 +188,14 @@ fn prepare_image(path: &Path, kind: FileKind) -> anyhow::Result<Vec<u8>> {
     let mut decoder = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()?
         .into_decoder()
-        .context("this file is not a JPEG or JPEG XL image that can be read")?;
+        .context(t("this file is not a JPEG or JPEG XL image that can be read"))?;
     // `into_decoder` gives the decoder the limits, but unlike `decode` it
     // doesn't check the decoded pixels fit them. Without this, a file of a few
     // hundred bytes claiming to be 65,535 pixels square would have the app ask
     // for 13 GB, and be closed when it couldn't have it.
-    image::Limits::default().reserve(decoder.total_bytes()).context("this image is too large to describe")?;
+    image::Limits::default().reserve(decoder.total_bytes()).context(t("this image is too large to describe"))?;
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut img = image::DynamicImage::from_decoder(decoder).context("the image could not be decoded")?;
+    let mut img = image::DynamicImage::from_decoder(decoder).context(t("the image could not be decoded"))?;
     img.apply_orientation(orientation);
     if img.width() > MAX_EDGE || img.height() > MAX_EDGE {
         img = img.resize(MAX_EDGE, MAX_EDGE, image::imageops::FilterType::Triangle);
@@ -277,10 +279,10 @@ fn pick_models(ai: &LocalAi, address: &str, on_starting: &dyn Fn()) -> anyhow::R
     if !ai.model.is_empty() {
         return Ok(models_to_try(ai.model.clone(), &models));
     }
-    let first = preferred_model(&models).cloned().context(
+    let first = preferred_model(&models).cloned().context(t(
         "the local AI system has no models. Install one that understands images, such as with \
          \"ollama pull moondream\", then choose it on the Settings tab",
-    )?;
+    ))?;
     Ok(models_to_try(first, &models))
 }
 
@@ -301,7 +303,7 @@ fn ask_until_answered(kind: AiKind, address: &str, models: &[String], image: &st
             }
         }
     }
-    Err(first_problem.unwrap_or_else(|| anyhow::anyhow!("the local AI system has no models")))
+    Err(first_problem.unwrap_or_else(|| anyhow::anyhow!(t("the local AI system has no models"))))
 }
 
 /// Lists the models, starting Ollama first if it isn't answering. Only Ollama's
@@ -367,12 +369,16 @@ fn ask(kind: AiKind, address: &str, model: &str, prompt: &str, image: &str) -> a
         .with_config()
         .limit(MAX_REPLY_BYTES)
         .read_json()
-        .context("the local AI system sent a reply that could not be understood")?;
+        .context(t("the local AI system sent a reply that could not be understood"))?;
     // Both kinds explain a failure, such as a model they can't load, in the reply.
     let error = body["error"].as_str().or(body["error"]["message"].as_str());
     if let Some(error) = error {
         let error: String = clean_display_text(error).chars().take(300).collect();
-        return Err(ModelProblem(format!("the model {model} could not describe the image: {error}")).into());
+        return Err(ModelProblem(tf(
+            "the model {model} could not describe the image: {error}",
+            &[("model", &model), ("error", &error)],
+        ))
+        .into());
     }
     let answer = match kind {
         AiKind::Ollama => body["response"].as_str(),
@@ -380,10 +386,12 @@ fn ask(kind: AiKind, address: &str, model: &str, prompt: &str, image: &str) -> a
     };
     let description = plain_text(answer.unwrap_or_default());
     if description.is_empty() {
-        return Err(ModelProblem(format!(
-            "the model {model} gave no description. Choose one that understands images on the Settings tab"
+        return Err(ModelProblem(tf(
+            "the model {model} gave no description. Choose one that understands images on the Settings tab",
+            &[("model", &model)],
         ))
         .into());
+
     }
     Ok(description)
 }
@@ -428,15 +436,15 @@ fn jxl_exif(file: &[u8]) -> anyhow::Result<Option<Vec<u8>>> {
         let (header, size) = match size {
             0 => (8, rest.len() as u64),
             1 if rest.len() >= 16 => (16, u64::from_be_bytes(rest[8..16].try_into()?)),
-            1 => bail!("a JPEG XL box is cut short"),
+            1 => bail!(t("a JPEG XL box is cut short")),
             size => (8, size),
         };
         let Some(content) = usize::try_from(size).ok().and_then(|size| rest.get(header..size)) else {
-            bail!("a JPEG XL box is cut short");
+            bail!(t("a JPEG XL box is cut short"));
         };
         if kind == b"Exif" {
-            let offset = u32::from_be_bytes(content.get(..4).context("the EXIF box is empty")?.try_into()?) as usize;
-            let tiff = content.get(4 + offset..).context("the EXIF box is cut short")?;
+            let offset = u32::from_be_bytes(content.get(..4).context(t("the EXIF box is empty"))?.try_into()?) as usize;
+            let tiff = content.get(4 + offset..).context(t("the EXIF box is cut short"))?;
             return Ok(Some(tiff.to_vec()));
         }
         rest = &rest[header + content.len()..];

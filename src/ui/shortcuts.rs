@@ -5,6 +5,7 @@ use egui::{Key, KeyboardShortcut, Modifiers, Ui};
 
 use super::widgets::{full_button, heading, stable_scope, text_area};
 use super::{App, Tab};
+use crate::i18n::t;
 
 pub(super) const OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
 pub(super) const READ: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::R);
@@ -36,23 +37,26 @@ pub(super) fn describe(ctx: &egui::Context) -> Vec<(String, &'static str)> {
         shortcuts.iter().map(|shortcut| ctx.format_shortcut(shortcut)).collect::<Vec<_>>().join(", ")
     };
     vec![
-        ("Tab, Shift+Tab".to_owned(), "Move between controls"),
-        ("Space, Enter".to_owned(), "Press the control with the focus"),
-        (keys(&Tab::ALL.map(tab)), "Go to General, Settings, Wordlist or Audio Player"),
-        (keys(&[OPEN]), "Choose a file; on the Audio Player tab, an audio file"),
-        (keys(&[READ]), "Read aloud; on the Audio Player tab, play"),
-        (keys(&[PAUSE]), "Pause or resume"),
-        (keys(&[PREVIOUS, NEXT]), "On the Audio Player tab, in a playlist, go to the previous or next track"),
+        ("Tab, Shift+Tab".to_owned(), t("Move between controls")),
+        (t("Space, Enter").to_owned(), t("Press the control with the focus")),
+        (keys(&Tab::ALL.map(tab)), t("Go to General, Settings, Wordlist or Audio Player")),
+        (keys(&[OPEN]), t("Choose a file; on the Audio Player tab, an audio file")),
+        (keys(&[READ]), t("Read aloud; on the Audio Player tab, play")),
+        (keys(&[PAUSE]), t("Pause or resume")),
+        (keys(&[PREVIOUS, NEXT]), t("On the Audio Player tab, in a playlist, go to the previous or next track")),
         (
             keys(&[STOP]),
-            "Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts",
+            t("Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts"),
         ),
-        (keys(&[SAVE]), "Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript"),
-        (keys(&[SHOW_SHORTCUTS]), "Show or hide the keyboard shortcuts"),
-        (keys(&[REPEAT_STATUS]), "Say the status message again"),
-        ("Up, Down, Home, End, or a letter".to_owned(), "Change the choice in a dropdown"),
-        ("Alt+Down (Option+Down on a Mac)".to_owned(), "Open a dropdown's list; Alt+Up closes it"),
-        (keys(&[ZOOM_IN, ZOOM_OUT, ZOOM_RESET]), "Make everything larger or smaller, or reset it"),
+        (
+            keys(&[SAVE]),
+            t("Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript"),
+        ),
+        (keys(&[SHOW_SHORTCUTS]), t("Show or hide the keyboard shortcuts")),
+        (keys(&[REPEAT_STATUS]), t("Say the status message again")),
+        (t("Up, Down, Home, End, or a letter").to_owned(), t("Change the choice in a dropdown")),
+        (t("Alt+Down (Option+Down on a Mac)").to_owned(), t("Open a dropdown's list; Alt+Up closes it")),
+        (keys(&[ZOOM_IN, ZOOM_OUT, ZOOM_RESET]), t("Make everything larger or smaller, or reset it")),
     ]
 }
 
@@ -76,20 +80,21 @@ impl App {
         self.shortcuts_open = false;
         match self.focus_before_shortcuts.take() {
             Some(id) => ctx.memory_mut(|m| m.request_focus(id)),
-            None => self.focus_wanted = Some(self.tab.name()),
+            None => self.focus_wanted = Some(self.tab.id()),
         }
     }
 
     /// Takes the place of the selected tab's controls while it is open. The text
     /// is in a read-only box so a screen reader can go through it line by line.
     pub(super) fn shortcuts_view(&mut self, ui: &mut Ui) {
-        heading(ui, "Keyboard Shortcuts", 2);
+        heading(ui, t("Keyboard Shortcuts"), 2);
         let lines: Vec<String> = describe(ui.ctx()).into_iter().map(|(keys, action)| format!("{keys}: {action}")).collect();
-        let list = stable_scope(ui, "shortcuts", |ui| text_area(ui, "Keyboard shortcuts, one on each line", &lines.join("\n")));
+        let list =
+            stable_scope(ui, "shortcuts", |ui| text_area(ui, t("Keyboard shortcuts, one on each line"), &lines.join("\n")));
         if self.wants_focus("shortcuts") {
             list.request_focus();
         }
-        if full_button(ui, "close_shortcuts", "Close keyboard shortcuts", Some(&SHOW_SHORTCUTS)).clicked() {
+        if full_button(ui, "close_shortcuts", t("Close keyboard shortcuts"), Some(&SHOW_SHORTCUTS)).clicked() {
             self.close_shortcuts(ui.ctx());
         }
     }
@@ -110,11 +115,12 @@ impl App {
     /// Act on shortcuts pressed this frame. Runs before the panels are drawn, so
     /// the focus requests it makes land on this frame's widgets.
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        for t in Tab::ALL {
-            if ctx.input_mut(|i| i.consume_shortcut(&tab(t))) {
-                self.switch_tab(t);
+        for each in Tab::ALL {
+            if ctx.input_mut(|i| i.consume_shortcut(&tab(each))) {
+                self.switch_tab(each);
             }
         }
+
         let on_audio = self.tab == Tab::AudioPlayer;
         if ctx.input_mut(|i| i.consume_shortcut(&OPEN)) {
             self.close_shortcuts(ctx);

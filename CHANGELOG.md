@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A download for Ubuntu on Arm (`speechout-<version>-ubuntu-arm64.deb`), built
+  and tested on Arm, beside the one for x64 PCs.
+- The app's buttons, labels, messages and errors can be in other languages. It
+  follows the computer's language when there is a translation for it, and the
+  new **Language** setting on the Settings tab can choose another.
+- A Welsh (Cymraeg) translation is built in. It is a first draft, still to be
+  checked by a fluent Welsh speaker.
+- Anyone can add a language: **Save a template for a new translation** on the
+  Settings tab saves every English text in an XML file to translate, and a
+  translation saved in the `translations` folder beside the settings appears in
+  the **Language** list. A file for Welsh takes the place of the built-in one.
+
+### Changed
+
+- On Windows, HEIC photos are always decoded by the libheif built into the app.
+  Windows' own codecs, and the Microsoft Store add-ons they needed, are no
+  longer used. Building on Windows now needs libheif from vcpkg, and the
+  `bundled-heif` feature has gone.
+
 ## [5.5.0] - 2026-12-05
 
 ### Added

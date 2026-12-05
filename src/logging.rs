@@ -15,6 +15,7 @@ use std::sync::Mutex;
 
 use anyhow::{Context, bail};
 use log::{Level, LevelFilter, Log, Metadata, Record};
+use crate::i18n::{t, tf};
 
 pub const LOG_FILE: &str = "commonspeech.log";
 /// How many logs a folder keeps, this run's included.
@@ -96,23 +97,26 @@ fn rotate(dir: &Path) {
 /// refused, so writing can't be redirected onto another file.
 fn open_log(dir: &Path, fresh: bool) -> anyhow::Result<(File, PathBuf)> {
     if !dir.is_absolute() {
-        bail!("the log folder must be a full path, such as {}", crate::store::data_dir().join("logs").display());
+        bail!(tf(
+            "the log folder must be a full path, such as {path}",
+            &[("path", &crate::store::data_dir().join("logs").display())],
+        ));
     }
-    std::fs::create_dir_all(dir).with_context(|| format!("could not create the folder {}", dir.display()))?;
+    std::fs::create_dir_all(dir)
+        .with_context(|| tf("could not create the folder {path}", &[("path", &dir.display())]))?;
     let path = dir.join(LOG_FILE);
     if let Ok(meta) = std::fs::symlink_metadata(&path)
         && !meta.file_type().is_file()
     {
-        bail!("{} is not an ordinary file", path.display());
+        bail!(tf("{path} is not an ordinary file", &[("path", &path.display())]));
     }
     if fresh {
         rotate(dir);
     }
-    crate::platform::create_private_file(&path).with_context(|| format!("could not write to {}", path.display()))?;
-    let file = std::fs::OpenOptions::new()
-        .append(true)
-        .open(&path)
-        .with_context(|| format!("could not write to {}", path.display()))?;
+    let cannot_write = || tf("could not write to {path}", &[("path", &path.display())]);
+    crate::platform::create_private_file(&path).with_context(cannot_write)?;
+    let file = std::fs::OpenOptions::new().append(true).open(&path).with_context(cannot_write)?;
+
     Ok((file, path))
 }
 
@@ -139,7 +143,7 @@ pub fn init(dir: &Path) -> anyhow::Result<PathBuf> {
 /// Moves the log to `dir`, where it begins a new log unless this run has
 /// logged there before. If that fails, the log stays where it was.
 pub fn set_dir(dir: &Path) -> anyhow::Result<PathBuf> {
-    let Ok(mut dirs) = LOGGER.dirs.lock() else { bail!("the log is unavailable") };
+    let Ok(mut dirs) = LOGGER.dirs.lock() else { bail!(t("the log is unavailable")) };
     let same = folder_key(dir);
     let fresh = !dirs.contains(&same);
     let (file, path) = open_log(dir, fresh)?;

@@ -1,0 +1,1911 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Welsh translation of Common Speech Output. It is a first draft,
+     machine-written, and needs checking by a fluent Welsh speaker: please
+     send corrections. Each <english> text is the app's own, and must stay
+     exactly as it is; keep every {placeholder} in the translation. -->
+<translation language="cy" name="Cymraeg">
+  <message>
+    <english>the speech audio could not be decoded</english>
+    <translated>nid oedd modd datgodio sain y lleferydd</translated>
+  </message>
+  <message>
+    <english>the file could not be opened</english>
+    <translated>nid oedd modd agor y ffeil</translated>
+  </message>
+  <message>
+    <english>the file could not be read</english>
+    <translated>nid oedd modd darllen y ffeil</translated>
+  </message>
+  <message>
+    <english>this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged</english>
+    <translated>nid oes modd chwarae'r ffeil WMA hon: efallai ei bod yn defnyddio math o WMA nad yw'n cael ei gefnogi, neu ei bod wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>MP3 encoder error: {error}</english>
+    <translated>gwall yr amgodiwr MP3: {error}</translated>
+  </message>
+  <message>
+    <english>could not start the MP3 encoder</english>
+    <translated>nid oedd modd cychwyn yr amgodiwr MP3</translated>
+  </message>
+  <message>
+    <english>could not write to {path}</english>
+    <translated>nid oedd modd ysgrifennu i {path}</translated>
+  </message>
+  <message>
+    <english>could not write the MP3 file</english>
+    <translated>nid oedd modd ysgrifennu'r ffeil MP3</translated>
+  </message>
+  <message>
+    <english>could not save the MP3 file</english>
+    <translated>nid oedd modd cadw'r ffeil MP3</translated>
+  </message>
+  <message>
+    <english>{name} is a folder, so it can't be replaced with an MP3 file</english>
+    <translated>ffolder yw {name}, felly does dim modd rhoi ffeil MP3 yn ei lle</translated>
+  </message>
+  <message>
+    <english>{name} could not be replaced. It may be open in another program</english>
+    <translated>nid oedd modd disodli {name}. Efallai ei bod ar agor mewn rhaglen arall</translated>
+  </message>
+  <message>
+    <english>no audio output device is available</english>
+    <translated>does dim dyfais allbwn sain ar gael</translated>
+  </message>
+  <message>
+    <english>the file is larger than 200 MB</english>
+    <translated>mae'r ffeil yn fwy na 200 MB</translated>
+  </message>
+  <message>
+    <english>this is an image, not a document</english>
+    <translated>delwedd yw hon, nid dogfen</translated>
+  </message>
+  <message>
+    <english>no text was found in this file. If it is a scanned document, it holds only pictures of text</english>
+    <translated>ni chafwyd hyd i destun yn y ffeil hon. Os dogfen wedi'i sganio yw hi, dim ond lluniau o destun sydd ynddi</translated>
+  </message>
+  <message>
+    <english>the PDF could not be read. It may be damaged or password protected</english>
+    <translated>nid oedd modd darllen y PDF. Efallai ei fod wedi'i ddifrodi neu wedi'i ddiogelu gan gyfrinair</translated>
+  </message>
+  <message>
+    <english>the PDF could not be read because it is malformed</english>
+    <translated>nid oedd modd darllen y PDF am ei fod wedi'i ffurfio'n wael</translated>
+  </message>
+  <message>
+    <english>this DOCX file is damaged</english>
+    <translated>mae'r ffeil DOCX hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this DOCX file has no document in it</english>
+    <translated>does dim dogfen yn y ffeil DOCX hon</translated>
+  </message>
+  <message>
+    <english>this DOCX file is too large to read</english>
+    <translated>mae'r ffeil DOCX hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>this EPUB file is damaged</english>
+    <translated>mae'r ffeil EPUB hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this EPUB file is too large to read</english>
+    <translated>mae'r ffeil EPUB hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>this EPUB book is protected with DRM, so its text can't be read</english>
+    <translated>mae'r llyfr EPUB hwn wedi'i ddiogelu gan DRM, felly does dim modd darllen ei destun</translated>
+  </message>
+  <message>
+    <english>this EPUB file has no book in it</english>
+    <translated>does dim llyfr yn y ffeil EPUB hon</translated>
+  </message>
+  <message>
+    <english>the log folder must be a full path, such as {path}</english>
+    <translated>rhaid i ffolder y log fod yn llwybr llawn, fel {path}</translated>
+  </message>
+  <message>
+    <english>could not create the folder {path}</english>
+    <translated>nid oedd modd creu'r ffolder {path}</translated>
+  </message>
+  <message>
+    <english>{path} is not an ordinary file</english>
+    <translated>nid yw {path} yn ffeil arferol</translated>
+  </message>
+  <message>
+    <english>the log is unavailable</english>
+    <translated>dydy'r log ddim ar gael</translated>
+  </message>
+  <message>
+    <english>Your settings could not be opened, so changes won't be saved: {error}.</english>
+    <translated>Nid oedd modd agor eich gosodiadau, felly ni fydd newidiadau'n cael eu cadw: {error}.</translated>
+  </message>
+  <message>
+    <english>The translation chosen on the Settings tab can't be used, so the app is in English: {error}</english>
+    <translated>Does dim modd defnyddio'r cyfieithiad a ddewiswyd ar y tab Gosodiadau, felly mae'r ap yn Saesneg: {error}</translated>
+  </message>
+  <message>
+    <english>The debug log can't go in {path}: {error}. Using the default folder.</english>
+    <translated>Does dim modd rhoi'r log dadfygio yn {path}: {error}. Yn defnyddio'r ffolder rhagosodedig.</translated>
+  </message>
+  <message>
+    <english>eSpeak NG is not installed. Install the espeak-ng package to use system voices</english>
+    <translated>Nid yw eSpeak NG wedi'i osod. Gosodwch y pecyn espeak-ng i ddefnyddio lleisiau'r system</translated>
+  </message>
+  <message>
+    <english>could not run eSpeak NG</english>
+    <translated>nid oedd modd rhedeg eSpeak NG</translated>
+  </message>
+  <message>
+    <english>eSpeak NG could not list voices</english>
+    <translated>nid oedd eSpeak NG yn gallu rhestru lleisiau</translated>
+  </message>
+  <message>
+    <english>could not create a temporary audio file</english>
+    <translated>nid oedd modd creu ffeil sain dros dro</translated>
+  </message>
+  <message>
+    <english>could not send text to eSpeak NG</english>
+    <translated>nid oedd modd anfon testun at eSpeak NG</translated>
+  </message>
+  <message>
+    <english>eSpeak NG could not speak the text</english>
+    <translated>nid oedd eSpeak NG yn gallu llefaru'r testun</translated>
+  </message>
+  <message>
+    <english>HEIC photos need libheif. Install the libheif-examples package</english>
+    <translated>mae angen libheif ar gyfer lluniau HEIC. Gosodwch y pecyn libheif-examples</translated>
+  </message>
+  <message>
+    <english>could not create a temporary image file</english>
+    <translated>nid oedd modd creu ffeil delwedd dros dro</translated>
+  </message>
+  <message>
+    <english>could not run the HEIC converter</english>
+    <translated>nid oedd modd rhedeg y trawsnewidydd HEIC</translated>
+  </message>
+  <message>
+    <english>libheif could not convert this HEIC image</english>
+    <translated>nid oedd libheif yn gallu trosi'r ddelwedd HEIC hon</translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Build it from github.com/ggml-org/whisper.cpp and put whisper-cli in /usr/local/bin, or choose the whisper-cli program on the Settings tab</english>
+    <translated>nid yw whisper.cpp wedi'i osod. Adeiladwch ef o github.com/ggml-org/whisper.cpp a rhowch whisper-cli yn /usr/local/bin, neu dewiswch y rhaglen whisper-cli ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>could not run the macOS speech command</english>
+    <translated>nid oedd modd rhedeg gorchymyn lleferydd macOS</translated>
+  </message>
+  <message>
+    <english>the macOS speech command could not list voices</english>
+    <translated>nid oedd gorchymyn lleferydd macOS yn gallu rhestru lleisiau</translated>
+  </message>
+  <message>
+    <english>could not send text to the speech command</english>
+    <translated>nid oedd modd anfon testun at y gorchymyn lleferydd</translated>
+  </message>
+  <message>
+    <english>the macOS speech command failed</english>
+    <translated>methodd gorchymyn lleferydd macOS</translated>
+  </message>
+  <message>
+    <english>could not run the macOS image converter</english>
+    <translated>nid oedd modd rhedeg trawsnewidydd delweddau macOS</translated>
+  </message>
+  <message>
+    <english>macOS could not convert this HEIC image</english>
+    <translated>nid oedd macOS yn gallu trosi'r ddelwedd HEIC hon</translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Install Homebrew from brew.sh and run "brew install whisper-cpp", or choose the whisper-cli program on the Settings tab</english>
+    <translated>nid yw whisper.cpp wedi'i osod. Gosodwch Homebrew o brew.sh a rhedwch "brew install whisper-cpp", neu dewiswch y rhaglen whisper-cli ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>could not list Windows voices</english>
+    <translated>nid oedd modd rhestru lleisiau Windows</translated>
+  </message>
+  <message>
+    <english>the Windows speech synthesiser failed</english>
+    <translated>methodd syntheseinydd lleferydd Windows</translated>
+  </message>
+  <message>
+    <english>the photo could not be read</english>
+    <translated>nid oedd modd darllen y llun</translated>
+  </message>
+  <message>
+    <english>this image is too large to describe</english>
+    <translated>mae'r ddelwedd hon yn rhy fawr i'w disgrifio</translated>
+  </message>
+  <message>
+    <english>libheif returned no pixels</english>
+    <translated>ni roddodd libheif unrhyw bicseli</translated>
+  </message>
+  <message>
+    <english>libheif returned a short row</english>
+    <translated>rhoddodd libheif res fer</translated>
+  </message>
+  <message>
+    <english>invalid image data</english>
+    <translated>data delwedd annilys</translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Download it for Windows from github.com/ggml-org/whisper.cpp/releases, then choose whisper-cli.exe on the Settings tab</english>
+    <translated>nid yw whisper.cpp wedi'i osod. Llwythwch ef i lawr ar gyfer Windows o github.com/ggml-org/whisper.cpp/releases, yna dewiswch whisper-cli.exe ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>this zip file is damaged, or isn't a zip file</english>
+    <translated>mae'r ffeil zip hon wedi'i difrodi, neu nid ffeil zip yw hi</translated>
+  </message>
+  <message>
+    <english>this zip file holds more than {count} files, which is too many for a playlist</english>
+    <translated>mae mwy na {count} o ffeiliau yn y ffeil zip hon, sy'n ormod i restr chwarae</translated>
+  </message>
+  <message>
+    <english>this zip file is damaged</english>
+    <translated>mae'r ffeil zip hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this zip file holds more than {count} audio files, which is too many for a playlist</english>
+    <translated>mae mwy na {count} o ffeiliau sain yn y ffeil zip hon, sy'n ormod i restr chwarae</translated>
+  </message>
+  <message>
+    <english>the zip file could not be opened</english>
+    <translated>nid oedd modd agor y ffeil zip</translated>
+  </message>
+  <message>
+    <english>the zip file is damaged</english>
+    <translated>mae'r ffeil zip wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>it is protected by a password or packed in a way that isn't supported, so unzip it first</english>
+    <translated>mae wedi'i diogelu gan gyfrinair neu wedi'i phacio mewn ffordd nad yw'n cael ei chefnogi, felly dadsipiwch hi'n gyntaf</translated>
+  </message>
+  <message>
+    <english>it is too large to play from inside a zip file, so unzip it first</english>
+    <translated>mae'n rhy fawr i'w chwarae o'r tu mewn i ffeil zip, felly dadsipiwch hi'n gyntaf</translated>
+  </message>
+  <message>
+    <english>the sound could not be decoded</english>
+    <translated>nid oedd modd datgodio'r sain</translated>
+  </message>
+  <message>
+    <english>{service} rejected the API key. Check it on the Settings tab</english>
+    <translated>Gwrthododd {service} yr allwedd API. Gwiriwch hi ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>the {service} account has run out of credit</english>
+    <translated>mae'r credyd ar gyfrif {service} wedi dod i ben</translated>
+  </message>
+  <message>
+    <english>{service} says there have been too many requests, or the account has reached its limit</english>
+    <translated>mae {service} yn dweud bod gormod o geisiadau wedi bod, neu fod y cyfrif wedi cyrraedd ei derfyn</translated>
+  </message>
+  <message>
+    <english>{service} is busy or unavailable (HTTP error {status}). Try again later</english>
+    <translated>mae {service} yn brysur neu ddim ar gael (gwall HTTP {status}). Rhowch gynnig arall arni yn nes ymlaen</translated>
+  </message>
+  <message>
+    <english>{service} refused the request (HTTP error {status})</english>
+    <translated>gwrthododd {service} y cais (gwall HTTP {status})</translated>
+  </message>
+  <message>
+    <english>could not reach {service}. Check your internet connection</english>
+    <translated>nid oedd modd cyrraedd {service}. Gwiriwch eich cysylltiad â'r rhyngrwyd</translated>
+  </message>
+  <message>
+    <english>system voices are not cloud voices</english>
+    <translated>nid lleisiau cwmwl yw lleisiau'r system</translated>
+  </message>
+  <message>
+    <english>{service} sent a list of voices that could not be understood</english>
+    <translated>anfonodd {service} restr o leisiau nad oedd modd ei deall</translated>
+  </message>
+  <message>
+    <english>choose a voice first</english>
+    <translated>dewiswch lais yn gyntaf</translated>
+  </message>
+  <message>
+    <english>Speechify sent a reply that could not be understood</english>
+    <translated>anfonodd Speechify ateb nad oedd modd ei ddeall</translated>
+  </message>
+  <message>
+    <english>the connection to {service} was lost</english>
+    <translated>collwyd y cysylltiad â {service}</translated>
+  </message>
+  <message>
+    <english>Speechify returned no audio</english>
+    <translated>ni roddodd Speechify unrhyw sain</translated>
+  </message>
+  <message>
+    <english>Speechify returned audio that could not be decoded</english>
+    <translated>rhoddodd Speechify sain nad oedd modd ei datgodio</translated>
+  </message>
+  <message>
+    <english>System Voices</english>
+    <translated>Lleisiau'r System</translated>
+  </message>
+  <message>
+    <english>OpenAI-compatible server (LM Studio, llama.cpp, Jan)</english>
+    <translated>Gweinydd sy'n gydnaws ag OpenAI (LM Studio, llama.cpp, Jan)</translated>
+  </message>
+  <message>
+    <english>could not create {path}</english>
+    <translated>nid oedd modd creu {path}</translated>
+  </message>
+  <message>
+    <english>could not open {path}</english>
+    <translated>nid oedd modd agor {path}</translated>
+  </message>
+  <message>
+    <english>could not read {path}</english>
+    <translated>nid oedd modd darllen {path}</translated>
+  </message>
+  <message>
+    <english>it was made by a newer version of this app</english>
+    <translated>cafodd ei wneud gan fersiwn mwy newydd o'r ap hwn</translated>
+  </message>
+  <message>
+    <english>a wordlist called "{name}" is already installed</english>
+    <translated>mae rhestr eiriau o'r enw "{name}" wedi'i gosod yn barod</translated>
+  </message>
+  <message>
+    <english>no text was found in this file</english>
+    <translated>ni chafwyd hyd i destun yn y ffeil hon</translated>
+  </message>
+  <message>
+    <english>(Not transcribed: {reason}.)</english>
+    <translated>(Heb ei drawsgrifio: {reason}.)</translated>
+  </message>
+  <message>
+    <english>no sound could be read from it</english>
+    <translated>nid oedd modd darllen unrhyw sain ohoni</translated>
+  </message>
+  <message>
+    <english>the audio is too long</english>
+    <translated>mae'r sain yn rhy hir</translated>
+  </message>
+  <message>
+    <english>could not write a temporary audio file</english>
+    <translated>nid oedd modd ysgrifennu ffeil sain dros dro</translated>
+  </message>
+  <message>
+    <english>could not create a temporary folder</english>
+    <translated>nid oedd modd creu ffolder dros dro</translated>
+  </message>
+  <message>
+    <english>whisper.cpp listened to the whole thing and didn't hear a single word</english>
+    <translated>gwrandawodd whisper.cpp ar y cyfan heb glywed yr un gair</translated>
+  </message>
+  <message>
+    <english>Speaker {number}</english>
+    <translated>Siaradwr {number}</translated>
+  </message>
+  <message>
+    <english>Well, that went brilliantly.</english>
+    <translated>Wel, aeth hynny'n wych.</translated>
+  </message>
+  <message>
+    <english>Oh, marvellous.</english>
+    <translated>O, bendigedig.</translated>
+  </message>
+  <message>
+    <english>Splendid. Truly a triumph.</english>
+    <translated>Ardderchog. Buddugoliaeth go iawn.</translated>
+  </message>
+  <message>
+    <english>Ten out of ten for effort, nought for results.</english>
+    <translated>Deg allan o ddeg am ymdrech, dim am ganlyniadau.</translated>
+  </message>
+  <message>
+    <english>And the award for most useless transcript goes to this one.</english>
+    <translated>Ac mae'r wobr am y trawsgrifiad mwyaf diwerth yn mynd i hwn.</translated>
+  </message>
+  <message>
+    <english>I tried. I really did. Well, a bit.</english>
+    <translated>Fe wnes i drio. Wir yr. Wel, ychydig bach.</translated>
+  </message>
+  <message>
+    <english>{opener} No transcript, because {reason}</english>
+    <translated>{opener} Dim trawsgrifiad, oherwydd {reason}</translated>
+  </message>
+  <message>
+    <english>{command} could not be started</english>
+    <translated>nid oedd modd cychwyn {command}</translated>
+  </message>
+  <message>
+    <english>{command} failed. Try running it yourself in Terminal to see why</english>
+    <translated>methodd {command}. Rhowch gynnig ar ei redeg eich hun yn Terminal i weld pam</translated>
+  </message>
+  <message>
+    <english>the model has nowhere to go</english>
+    <translated>does unman i roi'r model</translated>
+  </message>
+  <message>
+    <english>the speech recognition model could not be downloaded</english>
+    <translated>nid oedd modd llwytho'r model adnabod lleferydd i lawr</translated>
+  </message>
+  <message>
+    <english>the download of the speech recognition model broke off</english>
+    <translated>torrodd y broses o lwytho'r model adnabod lleferydd i lawr</translated>
+  </message>
+  <message>
+    <english>could not save the speech recognition model</english>
+    <translated>nid oedd modd cadw'r model adnabod lleferydd</translated>
+  </message>
+  <message>
+    <english>the speech recognition model that arrived isn't the one expected, so it was thrown away</english>
+    <translated>nid y model adnabod lleferydd a gyrhaeddodd oedd yr un disgwyliedig, felly cafodd ei daflu</translated>
+  </message>
+  <message>
+    <english>whisper.cpp could not be started from {path}</english>
+    <translated>nid oedd modd cychwyn whisper.cpp o {path}</translated>
+  </message>
+  <message>
+    <english>could not read from whisper.cpp</english>
+    <translated>nid oedd modd darllen o whisper.cpp</translated>
+  </message>
+  <message>
+    <english>whisper.cpp gave up partway through. The debug log has what it said</english>
+    <translated>rhoddodd whisper.cpp y gorau iddi hanner ffordd. Mae'r log dadfygio yn dangos beth ddywedodd</translated>
+  </message>
+  <message>
+    <english>whisper.cpp finished but left no transcript</english>
+    <translated>gorffennodd whisper.cpp ond heb adael trawsgrifiad</translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript could not be read</english>
+    <translated>nid oedd modd darllen trawsgrifiad whisper.cpp</translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript could not be understood</english>
+    <translated>nid oedd modd deall trawsgrifiad whisper.cpp</translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript has no text in it</english>
+    <translated>does dim testun yn nhrawsgrifiad whisper.cpp</translated>
+  </message>
+  <message>
+    <english>Standard</english>
+    <translated>Safonol</translated>
+  </message>
+  <message>
+    <english>High Contrast</english>
+    <translated>Cyferbyniad Uchel</translated>
+  </message>
+  <message>
+    <english>Light colours, medium-weight text</english>
+    <translated>Lliwiau golau, testun pwysau canolig</translated>
+  </message>
+  <message>
+    <english>White and yellow on black, bold text</english>
+    <translated>Gwyn a melyn ar ddu, testun trwm</translated>
+  </message>
+  <message>
+    <english>MP3, WAV or WMA audio, or a zip of it</english>
+    <translated>Sain MP3, WAV neu WMA, neu ffeil zip ohoni</translated>
+  </message>
+  <message>
+    <english>Choose an audio file to play</english>
+    <translated>Dewiswch ffeil sain i'w chwarae</translated>
+  </message>
+  <message>
+    <english>This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them.</english>
+    <translated>Does dim modd chwarae'r math hwn o ffeil. Dewiswch ffeil MP3, WAV neu WMA, neu ffeil zip ohonyn nhw.</translated>
+  </message>
+  <message>
+    <english>Opened {name}. Listening to it, to tell whether it is speech.</english>
+    <translated>Wedi agor {name}. Yn gwrando arni, i weld ai lleferydd yw hi.</translated>
+  </message>
+  <message>
+    <english>{name} has no MP3, WAV or WMA files in it, so there's nothing to play.</english>
+    <translated>Does dim ffeiliau MP3, WAV na WMA yn {name}, felly does dim i'w chwarae.</translated>
+  </message>
+  <message>
+    <english>{name}: {error}</english>
+    <translated>{name}: {error}</translated>
+  </message>
+  <message>
+    <english>Opened {name}, a playlist of 1 track. Listening to it, to tell whether it is speech. Press Play to start.</english>
+    <translated>Wedi agor {name}, rhestr chwarae o 1 trac. Yn gwrando arno, i weld ai lleferydd yw e. Pwyswch Chwarae i ddechrau.</translated>
+  </message>
+  <message>
+    <english>Opened {name}, a playlist of {count} tracks. Listening to them, to tell which are speech. Press Play to start.</english>
+    <translated>Wedi agor {name}, rhestr chwarae o {count} o draciau. Yn gwrando arnyn nhw, i weld pa rai sy'n lleferydd. Pwyswch Chwarae i ddechrau.</translated>
+  </message>
+  <message>
+    <english>{name}: something went wrong while listening to its tracks.</english>
+    <translated>{name}: aeth rhywbeth o'i le wrth wrando ar ei thraciau.</translated>
+  </message>
+  <message>
+    <english>1 track couldn't be read.</english>
+    <translated>Nid oedd modd darllen 1 trac.</translated>
+  </message>
+  <message>
+    <english>{count} tracks couldn't be read.</english>
+    <translated>Nid oedd modd darllen {count} o draciau.</translated>
+  </message>
+  <message>
+    <english>None of the tracks in {name} could be read, so it can't be played.</english>
+    <translated>Nid oedd modd darllen yr un o'r traciau yn {name}, felly does dim modd ei chwarae.</translated>
+  </message>
+  <message>
+    <english>All {count} tracks in {name} sound like speech, so they will be transcribed.</english>
+    <translated>Mae pob un o'r {count} trac yn {name} yn swnio fel lleferydd, felly byddan nhw'n cael eu trawsgrifio.</translated>
+  </message>
+  <message>
+    <english>1 of {count} tracks in {name} sounds like speech, so it will be transcribed.</english>
+    <translated>Mae 1 o'r {count} trac yn {name} yn swnio fel lleferydd, felly bydd yn cael ei drawsgrifio.</translated>
+  </message>
+  <message>
+    <english>{wanted} of {count} tracks in {name} sound like speech, so they will be transcribed.</english>
+    <translated>Mae {wanted} o'r {count} trac yn {name} yn swnio fel lleferydd, felly byddan nhw'n cael eu trawsgrifio.</translated>
+  </message>
+  <message>
+    <english>None of the tracks in {name} sound like speech, or all were saved by Common Speech Output, so they won't be transcribed. Press Transcribe to try anyway.</english>
+    <translated>Does dim un o'r traciau yn {name} yn swnio fel lleferydd, neu cafodd pob un ei gadw gan Common Speech Output, felly fyddan nhw ddim yn cael eu trawsgrifio. Pwyswch Trawsgrifio i drio beth bynnag.</translated>
+  </message>
+  <message>
+    <english>{name} was saved by Common Speech Output, so it is speech made from text you already have and won't be transcribed. Press Transcribe to transcribe it anyway.</english>
+    <translated>Cafodd {name} ei chadw gan Common Speech Output, felly lleferydd wedi'i wneud o destun sydd gennych chi'n barod yw hi, ac ni fydd yn cael ei thrawsgrifio. Pwyswch Trawsgrifio i'w thrawsgrifio beth bynnag.</translated>
+  </message>
+  <message>
+    <english>{name} sounds like speech, so it will be transcribed.</english>
+    <translated>Mae {name} yn swnio fel lleferydd, felly bydd yn cael ei thrawsgrifio.</translated>
+  </message>
+  <message>
+    <english>Only its first two hours will be transcribed.</english>
+    <translated>Dim ond ei dwy awr gyntaf fydd yn cael eu trawsgrifio.</translated>
+  </message>
+  <message>
+    <english>{name} is silent, so there's nothing to transcribe.</english>
+    <translated>Mae {name} yn dawel, felly does dim i'w drawsgrifio.</translated>
+  </message>
+  <message>
+    <english>{name} sounds mostly like music or other sounds, with only about {percent}% speech, so it won't be transcribed. Press Transcribe to try anyway.</english>
+    <translated>Mae {name} yn swnio'n debycach i gerddoriaeth neu synau eraill, gyda dim ond tua {percent}% o leferydd, felly ni fydd yn cael ei thrawsgrifio. Pwyswch Trawsgrifio i drio beth bynnag.</translated>
+  </message>
+  <message>
+    <english>It is already being transcribed.</english>
+    <translated>Mae'n cael ei drawsgrifio'n barod.</translated>
+  </message>
+  <message>
+    <english>Choose an audio file first.</english>
+    <translated>Dewiswch ffeil sain yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Still listening to {name}. Try again in a moment.</english>
+    <translated>Yn dal i wrando ar {name}. Rhowch gynnig arall arni mewn eiliad.</translated>
+  </message>
+  <message>
+    <english>none of the tracks could be read, so there's nothing to transcribe</english>
+    <translated>nid oedd modd darllen yr un o'r traciau, felly does dim i'w drawsgrifio</translated>
+  </message>
+  <message>
+    <english>the audio couldn't be read, so there's nothing to transcribe</english>
+    <translated>nid oedd modd darllen y sain, felly does dim i'w drawsgrifio</translated>
+  </message>
+  <message>
+    <english>the whisper.cpp program chosen on the Settings tab, {path}, isn't there any more</english>
+    <translated>nid yw'r rhaglen whisper.cpp a ddewiswyd ar y tab Gosodiadau, {path}, yno bellach</translated>
+  </message>
+  <message>
+    <english>Transcribing needs whisper.cpp, which isn't installed. Install it now by running "{command}"? This installs a program on your computer and can take a few minutes.</english>
+    <translated>Mae angen whisper.cpp i drawsgrifio, ac nid yw wedi'i osod. Ei osod nawr drwy redeg "{command}"? Mae hyn yn gosod rhaglen ar eich cyfrifiadur a gall gymryd ychydig funudau.</translated>
+  </message>
+  <message>
+    <english>Install whisper.cpp?</english>
+    <translated>Gosod whisper.cpp?</translated>
+  </message>
+  <message>
+    <english>you said no to installing whisper.cpp. Fair enough, but I can't transcribe by guessing</english>
+    <translated>fe ddywedoch chi na wrth osod whisper.cpp. Digon teg, ond alla i ddim trawsgrifio drwy ddyfalu</translated>
+  </message>
+  <message>
+    <english>Transcribing needs a speech recognition model, which is downloaded once from Hugging Face: about {size} MB, saved in {folder}. Your audio is never sent anywhere. Download it now?</english>
+    <translated>Mae angen model adnabod lleferydd i drawsgrifio, sy'n cael ei lwytho i lawr unwaith o Hugging Face: tua {size} MB, wedi'i gadw yn {folder}. Dydy'ch sain byth yn cael ei hanfon i unman. Ei lwytho i lawr nawr?</translated>
+  </message>
+  <message>
+    <english>Download the speech recognition model?</english>
+    <translated>Llwytho'r model adnabod lleferydd i lawr?</translated>
+  </message>
+  <message>
+    <english>you said no to downloading the speech recognition model, and without it I'm just guessing</english>
+    <translated>fe ddywedoch chi na wrth lwytho'r model adnabod lleferydd i lawr, a hebddo, dim ond dyfalu ydw i</translated>
+  </message>
+  <message>
+    <english>1 track couldn't be transcribed: the transcript says why.</english>
+    <translated>Nid oedd modd trawsgrifio 1 trac: mae'r trawsgrifiad yn dweud pam.</translated>
+  </message>
+  <message>
+    <english>{count} tracks couldn't be transcribed: the transcript says why.</english>
+    <translated>Nid oedd modd trawsgrifio {count} o draciau: mae'r trawsgrifiad yn dweud pam.</translated>
+  </message>
+  <message>
+    <english>Stopped after transcribing 1 track of {name}: {words} words.</english>
+    <translated>Wedi stopio ar ôl trawsgrifio 1 trac o {name}: {words} o eiriau.</translated>
+  </message>
+  <message>
+    <english>Stopped after transcribing {count} tracks of {name}: {words} words.</english>
+    <translated>Wedi stopio ar ôl trawsgrifio {count} o draciau o {name}: {words} o eiriau.</translated>
+  </message>
+  <message>
+    <english>Transcribed 1 track of {name}: {words} words.</english>
+    <translated>Wedi trawsgrifio 1 trac o {name}: {words} o eiriau.</translated>
+  </message>
+  <message>
+    <english>Transcribed {count} tracks of {name}: {words} words.</english>
+    <translated>Wedi trawsgrifio {count} o draciau o {name}: {words} o eiriau.</translated>
+  </message>
+  <message>
+    <english>Transcribed {name}: {words} words, 1 speaker.</english>
+    <translated>Wedi trawsgrifio {name}: {words} o eiriau, 1 siaradwr.</translated>
+  </message>
+  <message>
+    <english>Transcribed {name}: {words} words, {speakers} speakers.</english>
+    <translated>Wedi trawsgrifio {name}: {words} o eiriau, {speakers} o siaradwyr.</translated>
+  </message>
+  <message>
+    <english>Stopped transcribing.</english>
+    <translated>Wedi stopio trawsgrifio.</translated>
+  </message>
+  <message>
+    <english>{name} is already playing.</english>
+    <translated>Mae {name} yn chwarae'n barod.</translated>
+  </message>
+  <message>
+    <english>Playing {name}.</english>
+    <translated>Yn chwarae {name}.</translated>
+  </message>
+  <message>
+    <english>track {number} of {count}, {name}</english>
+    <translated>trac {number} o {count}, {name}</translated>
+  </message>
+  <message>
+    <english>{name}: {error} Press Next, then Play, to skip it.</english>
+    <translated>{name}: {error} Pwyswch Nesaf, yna Chwarae, i'w hepgor.</translated>
+  </message>
+  <message>
+    <english>Finished playing {name}.</english>
+    <translated>Wedi gorffen chwarae {name}.</translated>
+  </message>
+  <message>
+    <english>Stopped playing.</english>
+    <translated>Wedi stopio chwarae.</translated>
+  </message>
+  <message>
+    <english>Next and Previous are for playlists. Open a zip of audio files to use them.</english>
+    <translated>Ar gyfer rhestrau chwarae mae Nesaf a Blaenorol. Agorwch ffeil zip o ffeiliau sain i'w defnyddio.</translated>
+  </message>
+  <message>
+    <english>This is the last track.</english>
+    <translated>Dyma'r trac olaf.</translated>
+  </message>
+  <message>
+    <english>This is the first track.</english>
+    <translated>Dyma'r trac cyntaf.</translated>
+  </message>
+  <message>
+    <english>{name}. Press Play to play it.</english>
+    <translated>{name}. Pwyswch Chwarae i'w chwarae.</translated>
+  </message>
+  <message>
+    <english>Nothing is playing.</english>
+    <translated>Does dim byd yn chwarae.</translated>
+  </message>
+  <message>
+    <english>Paused.</english>
+    <translated>Wedi oedi.</translated>
+  </message>
+  <message>
+    <english>Resumed.</english>
+    <translated>Wedi ailddechrau.</translated>
+  </message>
+  <message>
+    <english>Stopped listening to the tracks. Press Transcribe to transcribe them all anyway.</english>
+    <translated>Wedi stopio gwrando ar y traciau. Pwyswch Trawsgrifio i'w trawsgrifio i gyd beth bynnag.</translated>
+  </message>
+  <message>
+    <english>Stopping the transcription.</english>
+    <translated>Yn stopio'r trawsgrifio.</translated>
+  </message>
+  <message>
+    <english>There's no transcript to save yet.</english>
+    <translated>Does dim trawsgrifiad i'w gadw eto.</translated>
+  </message>
+  <message>
+    <english>{name} transcript.txt</english>
+    <translated>trawsgrifiad {name}.txt</translated>
+  </message>
+  <message>
+    <english>Save the transcript</english>
+    <translated>Cadw'r trawsgrifiad</translated>
+  </message>
+  <message>
+    <english>Text</english>
+    <translated>Testun</translated>
+  </message>
+  <message>
+    <english>{name} already exists.
+
+Replace it?</english>
+    <translated>Mae {name} yn bodoli'n barod.
+
+Rhoi hon yn ei lle?</translated>
+  </message>
+  <message>
+    <english>Replace the file?</english>
+    <translated>Disodli'r ffeil?</translated>
+  </message>
+  <message>
+    <english>The transcript wasn't saved, so the existing file is as it was.</english>
+    <translated>Ni chafodd y trawsgrifiad ei gadw, felly mae'r ffeil sy'n bodoli fel yr oedd.</translated>
+  </message>
+  <message>
+    <english>Saved {name}.</english>
+    <translated>Wedi cadw {name}.</translated>
+  </message>
+  <message>
+    <english>{name} could not be saved.</english>
+    <translated>Nid oedd modd cadw {name}.</translated>
+  </message>
+  <message>
+    <english>Paused at {at} of {length}</english>
+    <translated>Wedi oedi ar {at} o {length}</translated>
+  </message>
+  <message>
+    <english>Paused at {at}</english>
+    <translated>Wedi oedi ar {at}</translated>
+  </message>
+  <message>
+    <english>Playing, {at} of {length}</english>
+    <translated>Yn chwarae, {at} o {length}</translated>
+  </message>
+  <message>
+    <english>Playing, {at}</english>
+    <translated>Yn chwarae, {at}</translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, paused at {at} of {length}</english>
+    <translated>Trac {number} o {count}, wedi oedi ar {at} o {length}</translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, paused at {at}</english>
+    <translated>Trac {number} o {count}, wedi oedi ar {at}</translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, playing, {at} of {length}</english>
+    <translated>Trac {number} o {count}, yn chwarae, {at} o {length}</translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, playing, {at}</english>
+    <translated>Trac {number} o {count}, yn chwarae, {at}</translated>
+  </message>
+  <message>
+    <english>Not playing</english>
+    <translated>Ddim yn chwarae</translated>
+  </message>
+  <message>
+    <english>Playback</english>
+    <translated>Chwarae'n ôl</translated>
+  </message>
+  <message>
+    <english>Starting</english>
+    <translated>Yn dechrau</translated>
+  </message>
+  <message>
+    <english>{stage}, {percent}%</english>
+    <translated>{stage}, {percent}%</translated>
+  </message>
+  <message>
+    <english>Listening to track {number} of {count}</english>
+    <translated>Yn gwrando ar drac {number} o {count}</translated>
+  </message>
+  <message>
+    <english>Listening to {name}</english>
+    <translated>Yn gwrando ar {name}</translated>
+  </message>
+  <message>
+    <english>Not transcribing</english>
+    <translated>Ddim yn trawsgrifio</translated>
+  </message>
+  <message>
+    <english>Transcription</english>
+    <translated>Cynnydd y trawsgrifio</translated>
+  </message>
+  <message>
+    <english>Audio Player</english>
+    <translated>Chwaraewr Sain</translated>
+  </message>
+  <message>
+    <english>Audio file to play (MP3, WAV or WMA), or a zip of them to play as a playlist. Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Ffeil sain i'w chwarae (MP3, WAV neu WMA), neu ffeil zip ohonyn nhw i'w chwarae fel rhestr chwarae. Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+  </message>
+  <message>
+    <english>Choose an audio file</english>
+    <translated>Dewis ffeil sain</translated>
+  </message>
+  <message>
+    <english>Type the path of an audio file first.</english>
+    <translated>Teipiwch lwybr ffeil sain yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>If it is mostly speech, it is transcribed on this computer with whisper.cpp, and each voice is named Speaker 1, Speaker 2 and so on. In a playlist, each track that is speech is transcribed under its name. Nothing is installed or downloaded without asking you first.</english>
+    <translated>Os lleferydd yw'r rhan fwyaf ohoni, caiff ei thrawsgrifio ar y cyfrifiadur hwn gyda whisper.cpp, a chaiff pob llais ei enwi'n Siaradwr 1, Siaradwr 2 ac ati. Mewn rhestr chwarae, caiff pob trac sy'n lleferydd ei drawsgrifio o dan ei enw. Does dim byd yn cael ei osod na'i lwytho i lawr heb ofyn i chi'n gyntaf.</translated>
+  </message>
+  <message>
+    <english>Resume</english>
+    <translated>Ailddechrau</translated>
+  </message>
+  <message>
+    <english>Pause</english>
+    <translated>Oedi</translated>
+  </message>
+  <message>
+    <english>Stop Transcribing</english>
+    <translated>Stopio Trawsgrifio</translated>
+  </message>
+  <message>
+    <english>Transcribe</english>
+    <translated>Trawsgrifio</translated>
+  </message>
+  <message>
+    <english>Previous</english>
+    <translated>Blaenorol</translated>
+  </message>
+  <message>
+    <english>Next</english>
+    <translated>Nesaf</translated>
+  </message>
+  <message>
+    <english>Play</english>
+    <translated>Chwarae</translated>
+  </message>
+  <message>
+    <english>Stop</english>
+    <translated>Stopio</translated>
+  </message>
+  <message>
+    <english>Transcript</english>
+    <translated>Trawsgrifiad</translated>
+  </message>
+  <message>
+    <english>whisper.cpp is at {path}.</english>
+    <translated>Mae whisper.cpp yn {path}.</translated>
+  </message>
+  <message>
+    <english>The whisper.cpp program chosen isn't there.</english>
+    <translated>Dydy'r rhaglen whisper.cpp a ddewiswyd ddim yno.</translated>
+  </message>
+  <message>
+    <english>whisper.cpp wasn't found.</english>
+    <translated>Ni chafwyd hyd i whisper.cpp.</translated>
+  </message>
+  <message>
+    <english>The speech recognition model is downloaded.</english>
+    <translated>Mae'r model adnabod lleferydd wedi'i lwytho i lawr.</translated>
+  </message>
+  <message>
+    <english>The speech recognition model, about {size} MB, will be downloaded the first time it's needed, if you agree.</english>
+    <translated>Bydd y model adnabod lleferydd, tua {size} MB, yn cael ei lwytho i lawr y tro cyntaf y bydd ei angen, os ydych chi'n cytuno.</translated>
+  </message>
+  <message>
+    <english>Read a File</english>
+    <translated>Darllen Ffeil</translated>
+  </message>
+  <message>
+    <english>Free Text</english>
+    <translated>Testun Rhydd</translated>
+  </message>
+  <message>
+    <english>Choose a file to read or an image to describe</english>
+    <translated>Dewiswch ffeil i'w darllen neu ddelwedd i'w disgrifio</translated>
+  </message>
+  <message>
+    <english>Documents and images</english>
+    <translated>Dogfennau a delweddau</translated>
+  </message>
+  <message>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <translated>Does dim modd darllen y math hwn o ffeil. Dewiswch ffeil PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF neu HEIC.</translated>
+  </message>
+  <message>
+    <english>Describing {name}.</english>
+    <translated>Yn disgrifio {name}.</translated>
+  </message>
+  <message>
+    <english>Opening {name}.</english>
+    <translated>Yn agor {name}.</translated>
+  </message>
+  <message>
+    <english>This box shows only the start of the text. All of it is read aloud and saved.</english>
+    <translated>Dim ond dechrau'r testun mae'r blwch hwn yn ei ddangos. Mae'r cyfan yn cael ei ddarllen yn uchel a'i gadw.</translated>
+  </message>
+  <message>
+    <english>{name} is ready to read aloud: {words} words in {chapters} chapters.</english>
+    <translated>Mae {name} yn barod i'w darllen yn uchel: {words} o eiriau mewn {chapters} o benodau.</translated>
+  </message>
+  <message>
+    <english>{name} is ready to read aloud: {words} words.</english>
+    <translated>Mae {name} yn barod i'w darllen yn uchel: {words} o eiriau.</translated>
+  </message>
+  <message>
+    <english>{name} is still being opened.</english>
+    <translated>Mae {name} yn dal i gael ei hagor.</translated>
+  </message>
+  <message>
+    <english>Choose a file first.</english>
+    <translated>Dewiswch ffeil yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Type some text to read first.</english>
+    <translated>Teipiwch ychydig o destun i'w ddarllen yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Something is already being read or saved. Stop it first.</english>
+    <translated>Mae rhywbeth yn cael ei ddarllen neu ei gadw'n barod. Stopiwch hwnnw'n gyntaf.</translated>
+  </message>
+  <message>
+    <english>The {service} voices aren't available yet. Try again in a moment.</english>
+    <translated>Dydy lleisiau {service} ddim ar gael eto. Rhowch gynnig arall arni mewn eiliad.</translated>
+  </message>
+  <message>
+    <english>Save an API key for {service} on the Settings tab first.</english>
+    <translated>Cadwch allwedd API ar gyfer {service} ar y tab Gosodiadau yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>{name} will be read aloud when it is ready. Press Escape to stop.</english>
+    <translated>Bydd {name} yn cael ei darllen yn uchel pan fydd yn barod. Pwyswch Escape i stopio.</translated>
+  </message>
+  <message>
+    <english>{name} will be saved as an MP3 file when it is ready. Press Escape to stop.</english>
+    <translated>Bydd {name} yn cael ei chadw fel ffeil MP3 pan fydd yn barod. Pwyswch Escape i stopio.</translated>
+  </message>
+  <message>
+    <english>Reading aloud.</english>
+    <translated>Yn darllen yn uchel.</translated>
+  </message>
+  <message>
+    <english>speech</english>
+    <translated>lleferydd</translated>
+  </message>
+  <message>
+    <english>Save the speech as an MP3 file</english>
+    <translated>Cadw'r lleferydd fel ffeil MP3</translated>
+  </message>
+  <message>
+    <english>MP3 audio</english>
+    <translated>Sain MP3</translated>
+  </message>
+  <message>
+    <english>The book will be saved in {count} files, one for each chapter.</english>
+    <translated>Bydd y llyfr yn cael ei gadw mewn {count} o ffeiliau, un ar gyfer pob pennod.</translated>
+  </message>
+  <message>
+    <english>The text is long, so it will be saved in {count} parts.</english>
+    <translated>Mae'r testun yn hir, felly bydd yn cael ei gadw mewn {count} o rannau.</translated>
+  </message>
+  <message>
+    <english>This file already exists: {files}.
+
+Replace it?</english>
+    <translated>Mae'r ffeil hon yn bodoli'n barod: {files}.
+
+Rhoi hon yn ei lle?</translated>
+  </message>
+  <message>
+    <english>These files already exist: {files}.
+
+Replace them?</english>
+    <translated>Mae'r ffeiliau hyn yn bodoli'n barod: {files}.
+
+Rhoi'r rhain yn eu lle?</translated>
+  </message>
+  <message>
+    <english>Replace files?</english>
+    <translated>Disodli ffeiliau?</translated>
+  </message>
+  <message>
+    <english>Nothing was saved, so the existing files are as they were.</english>
+    <translated>Ni chafodd dim byd ei gadw, felly mae'r ffeiliau sy'n bodoli fel yr oedden nhw.</translated>
+  </message>
+  <message>
+    <english>Saving {name}.</english>
+    <translated>Yn cadw {name}.</translated>
+  </message>
+  <message>
+    <english>Saving can't be paused, but it can be stopped.</english>
+    <translated>Does dim modd oedi wrth gadw, ond mae modd stopio.</translated>
+  </message>
+  <message>
+    <english>Nothing is being read aloud.</english>
+    <translated>Does dim byd yn cael ei ddarllen yn uchel.</translated>
+  </message>
+  <message>
+    <english>Stopping.</english>
+    <translated>Yn stopio.</translated>
+  </message>
+  <message>
+    <english>Stopped opening {name}.</english>
+    <translated>Wedi stopio agor {name}.</translated>
+  </message>
+  <message>
+    <english>Paused</english>
+    <translated>Wedi oedi</translated>
+  </message>
+  <message>
+    <english>Reading aloud, {percent}%</english>
+    <translated>Yn darllen yn uchel, {percent}%</translated>
+  </message>
+  <message>
+    <english>Saving, {percent}%</english>
+    <translated>Yn cadw, {percent}%</translated>
+  </message>
+  <message>
+    <english>Opening {name}</english>
+    <translated>Yn agor {name}</translated>
+  </message>
+  <message>
+    <english>Nothing is happening</english>
+    <translated>Does dim byd yn digwydd</translated>
+  </message>
+  <message>
+    <english>Progress</english>
+    <translated>Cynnydd</translated>
+  </message>
+  <message>
+    <english>No voices could be found</english>
+    <translated>Ni chafwyd hyd i leisiau</translated>
+  </message>
+  <message>
+    <english>Finding voices</english>
+    <translated>Yn chwilio am leisiau</translated>
+  </message>
+  <message>
+    <english>Voice</english>
+    <translated>Llais</translated>
+  </message>
+  <message>
+    <english>The computer's default voice</english>
+    <translated>Llais rhagosodedig y cyfrifiadur</translated>
+  </message>
+  <message>
+    <english>File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Ffeil i'w darllen (PDF, TXT, DOCX, EPUB neu CSV) neu ddelwedd i'w disgrifio (JPEG, JPEG XL, HEIF neu HEIC). Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+  </message>
+  <message>
+    <english>Choose a file</english>
+    <translated>Dewis ffeil</translated>
+  </message>
+  <message>
+    <english>Type the path of a file first.</english>
+    <translated>Teipiwch lwybr ffeil yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>General</english>
+    <translated>Cyffredinol</translated>
+  </message>
+  <message>
+    <english>What to read</english>
+    <translated>Beth i'w ddarllen</translated>
+  </message>
+  <message>
+    <english>Free Text: type or paste the text to read aloud</english>
+    <translated>Testun Rhydd: teipiwch neu ludo'r testun i'w ddarllen yn uchel</translated>
+  </message>
+  <message>
+    <english>Speech Service</english>
+    <translated>Gwasanaeth Lleferydd</translated>
+  </message>
+  <message>
+    <english>System voices stay on this computer.</english>
+    <translated>Mae lleisiau'r system yn aros ar y cyfrifiadur hwn.</translated>
+  </message>
+  <message>
+    <english>{service} is a cloud service: the text is sent to it over the internet.</english>
+    <translated>Gwasanaeth cwmwl yw {service}: mae'r testun yn cael ei anfon ato dros y rhyngrwyd.</translated>
+  </message>
+  <message>
+    <english>{service} is a cloud service: the text is sent to it over the internet. System voices stay on this computer.</english>
+    <translated>Gwasanaeth cwmwl yw {service}: mae'r testun yn cael ei anfon ato dros y rhyngrwyd. Mae lleisiau'r system yn aros ar y cyfrifiadur hwn.</translated>
+  </message>
+  <message>
+    <english>Read Aloud</english>
+    <translated>Darllen yn Uchel</translated>
+  </message>
+  <message>
+    <english>Save as MP3</english>
+    <translated>Cadw fel MP3</translated>
+  </message>
+  <message>
+    <english>Text that will be read aloud, before wordlists are applied</english>
+    <translated>Testun a fydd yn cael ei ddarllen yn uchel, cyn i'r rhestrau geiriau gael eu defnyddio</translated>
+  </message>
+  <message>
+    <english>Settings</english>
+    <translated>Gosodiadau</translated>
+  </message>
+  <message>
+    <english>Wordlist</english>
+    <translated>Rhestr Eiriau</translated>
+  </message>
+  <message>
+    <english>Your settings could not be read: {error}.</english>
+    <translated>Nid oedd modd darllen eich gosodiadau: {error}.</translated>
+  </message>
+  <message>
+    <english>The wordlists could not be read: {error}.</english>
+    <translated>Nid oedd modd darllen y rhestrau geiriau: {error}.</translated>
+  </message>
+  <message>
+    <english>Ready.</english>
+    <translated>Yn barod.</translated>
+  </message>
+  <message>
+    <english>Your settings could not be saved: {error}.</english>
+    <translated>Nid oedd modd cadw eich gosodiadau: {error}.</translated>
+  </message>
+  <message>
+    <english>Tabs</english>
+    <translated>Tabiau</translated>
+  </message>
+  <message>
+    <english>Type the {service} API key first.</english>
+    <translated>Teipiwch yr allwedd API ar gyfer {service} yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>The {service} API key has spaces or other characters a key can't have.</english>
+    <translated>Mae bylchau neu nodau eraill na all allwedd eu cynnwys yn yr allwedd API ar gyfer {service}.</translated>
+  </message>
+  <message>
+    <english>The {service} API key could not be saved.</english>
+    <translated>Nid oedd modd cadw'r allwedd API ar gyfer {service}.</translated>
+  </message>
+  <message>
+    <english>Saved the API key for {service}, without encryption. Its voices are on the General tab.</english>
+    <translated>Wedi cadw'r allwedd API ar gyfer {service}, heb amgryptio. Mae ei leisiau ar y tab Cyffredinol.</translated>
+  </message>
+  <message>
+    <english>The {service} API key could not be removed.</english>
+    <translated>Nid oedd modd tynnu'r allwedd API ar gyfer {service}.</translated>
+  </message>
+  <message>
+    <english>Removed the API key for {service}.</english>
+    <translated>Wedi tynnu'r allwedd API ar gyfer {service}.</translated>
+  </message>
+  <message>
+    <english>Speech Services</english>
+    <translated>Gwasanaethau Lleferydd</translated>
+  </message>
+  <message>
+    <english>API keys are stored without encryption in {path}. Anyone who can read that file can use them.</english>
+    <translated>Mae allweddi API yn cael eu storio heb amgryptio yn {path}. Gall unrhyw un sy'n gallu darllen y ffeil honno eu defnyddio.</translated>
+  </message>
+  <message>
+    <english>API keys won't be kept after the app closes, because the settings database could not be opened.</english>
+    <translated>Ni fydd allweddi API yn cael eu cadw ar ôl i'r ap gau, oherwydd nid oedd modd agor cronfa ddata'r gosodiadau.</translated>
+  </message>
+  <message>
+    <english>{service} (key saved)</english>
+    <translated>{service} (allwedd wedi'i chadw)</translated>
+  </message>
+  <message>
+    <english>Changing the speech service cleared the API key you had typed, which wasn't saved.</english>
+    <translated>Mae newid y gwasanaeth lleferydd wedi clirio'r allwedd API a deipioch chi, nad oedd wedi'i chadw.</translated>
+  </message>
+  <message>
+    <english>{service} API key (one is saved; type a new one to replace it)</english>
+    <translated>Allwedd API {service} (mae un wedi'i chadw; teipiwch un newydd i gymryd ei lle)</translated>
+  </message>
+  <message>
+    <english>{service} API key</english>
+    <translated>Allwedd API {service}</translated>
+  </message>
+  <message>
+    <english>Sign up for {service}</english>
+    <translated>Cofrestru ar gyfer {service}</translated>
+  </message>
+  <message>
+    <english>Save API key</english>
+    <translated>Cadw'r allwedd API</translated>
+  </message>
+  <message>
+    <english>Remove the {service} API key</english>
+    <translated>Tynnu'r allwedd API ar gyfer {service}</translated>
+  </message>
+  <message>
+    <english>Appearance and Sounds</english>
+    <translated>Golwg a Synau</translated>
+  </message>
+  <message>
+    <english>Colours and text</english>
+    <translated>Lliwiau a thestun</translated>
+  </message>
+  <message>
+    <english>Using the {appearance} appearance.</english>
+    <translated>Yn defnyddio'r golwg {appearance}.</translated>
+  </message>
+  <message>
+    <english>Play sounds when something works, fails or asks a question</english>
+    <translated>Chwarae synau pan fydd rhywbeth yn gweithio, yn methu neu'n gofyn cwestiwn</translated>
+  </message>
+  <message>
+    <english>Sounds are on.</english>
+    <translated>Mae'r synau ymlaen.</translated>
+  </message>
+  <message>
+    <english>Sounds are off.</english>
+    <translated>Mae'r synau i ffwrdd.</translated>
+  </message>
+  <message>
+    <english>Language</english>
+    <translated>Iaith</translated>
+  </message>
+  <message>
+    <english>Same as this computer ({language})</english>
+    <translated>Yr un fath â'r cyfrifiadur hwn ({language})</translated>
+  </message>
+  <message>
+    <english>Language of the app's buttons and messages</english>
+    <translated>Iaith botymau a negeseuon yr ap</translated>
+  </message>
+  <message>
+    <english>The app is now in {language}.</english>
+    <translated>Mae'r ap bellach yn {language}.</translated>
+  </message>
+  <message>
+    <english>That translation can't be used, so the app is in English: {error}</english>
+    <translated>Does dim modd defnyddio'r cyfieithiad hwnnw, felly mae'r ap yn Saesneg: {error}</translated>
+  </message>
+  <message>
+    <english>To add a language, save the template, translate it, and put it in {folder}. Then choose it here.</english>
+    <translated>I ychwanegu iaith, cadwch y templed, cyfieithwch ef, a'i roi yn {folder}. Yna dewiswch hi yma.</translated>
+  </message>
+  <message>
+    <english>Save a template for a new translation</english>
+    <translated>Cadw templed ar gyfer cyfieithiad newydd</translated>
+  </message>
+  <message>
+    <english>Save the translation template</english>
+    <translated>Cadw'r templed cyfieithu</translated>
+  </message>
+  <message>
+    <english>XML files</english>
+    <translated>Ffeiliau XML</translated>
+  </message>
+  <message>
+    <english>Saved the translation template as {path}.</english>
+    <translated>Wedi cadw'r templed cyfieithu fel {path}.</translated>
+  </message>
+  <message>
+    <english>The template could not be saved: {error}.</english>
+    <translated>Nid oedd modd cadw'r templed: {error}.</translated>
+  </message>
+  <message>
+    <english>Found {count} models.</english>
+    <translated>Wedi dod o hyd i {count} o fodelau.</translated>
+  </message>
+  <message>
+    <english>Looking for models.</english>
+    <translated>Yn chwilio am fodelau.</translated>
+  </message>
+  <message>
+    <english>Saving MP3 Files</english>
+    <translated>Cadw Ffeiliau MP3</translated>
+  </message>
+  <message>
+    <english>Text over {count} characters is turned into speech in parts.</english>
+    <translated>Mae testun sy'n hwy na {count} o nodau yn cael ei droi'n lleferydd fesul rhan.</translated>
+  </message>
+  <message>
+    <english>Save each part as its own file, numbered part 1, part 2 and so on</english>
+    <translated>Cadw pob rhan fel ffeil ar wahân, wedi'u rhifo'n rhan 1, rhan 2 ac ati</translated>
+  </message>
+  <message>
+    <english>Stitch the parts together into one file</english>
+    <translated>Pwytho'r rhannau at ei gilydd yn un ffeil</translated>
+  </message>
+  <message>
+    <english>When long text is saved as MP3</english>
+    <translated>Pan fydd testun hir yn cael ei gadw fel MP3</translated>
+  </message>
+  <message>
+    <english>Describing Images</english>
+    <translated>Disgrifio Delweddau</translated>
+  </message>
+  <message>
+    <english>Local AI system</english>
+    <translated>System AI leol</translated>
+  </message>
+  <message>
+    <english>Local AI address, which must be on this computer</english>
+    <translated>Cyfeiriad yr AI leol, y mae'n rhaid iddo fod ar y cyfrifiadur hwn</translated>
+  </message>
+  <message>
+    <english>Choose a model automatically</english>
+    <translated>Dewis model yn awtomatig</translated>
+  </message>
+  <message>
+    <english>Image description model</english>
+    <translated>Model disgrifio delweddau</translated>
+  </message>
+  <message>
+    <english>Refresh the list of models</english>
+    <translated>Adnewyddu'r rhestr o fodelau</translated>
+  </message>
+  <message>
+    <english>No, don't look up where photos were taken</english>
+    <translated>Na, peidio â chwilio ble cafodd lluniau eu tynnu</translated>
+  </message>
+  <message>
+    <english>Yes, send a photo's rounded location to OpenStreetMap to find the place name</english>
+    <translated>Ie, anfon lleoliad bras llun at OpenStreetMap i gael enw'r lle</translated>
+  </message>
+  <message>
+    <english>Say where a geotagged photo was taken, at the end of its description</english>
+    <translated>Dweud ble cafodd llun â geotag ei dynnu, ar ddiwedd ei ddisgrifiad</translated>
+  </message>
+  <message>
+    <english>whisper.cpp will be looked for in the usual places.</english>
+    <translated>Bydd whisper.cpp yn cael ei chwilio amdano yn y mannau arferol.</translated>
+  </message>
+  <message>
+    <english>Using whisper.cpp at {path}.</english>
+    <translated>Yn defnyddio whisper.cpp yn {path}.</translated>
+  </message>
+  <message>
+    <english>There's no program at {path}. Choose whisper-cli instead.</english>
+    <translated>Does dim rhaglen yn {path}. Dewiswch whisper-cli yn lle hynny.</translated>
+  </message>
+  <message>
+    <english>Transcribing Audio</english>
+    <translated>Trawsgrifio Sain</translated>
+  </message>
+  <message>
+    <english>whisper.cpp program (whisper-cli). Leave it empty to look in the usual places. Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Rhaglen whisper.cpp (whisper-cli). Gadewch hwn yn wag i chwilio yn y mannau arferol. Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+  </message>
+  <message>
+    <english>Choose the whisper.cpp program</english>
+    <translated>Dewis y rhaglen whisper.cpp</translated>
+  </message>
+  <message>
+    <english>Programs</english>
+    <translated>Rhaglenni</translated>
+  </message>
+  <message>
+    <english>The debug log is now {path}.</english>
+    <translated>Y log dadfygio bellach yw {path}.</translated>
+  </message>
+  <message>
+    <english>The debug log was not moved: {error}</english>
+    <translated>Ni chafodd y log dadfygio ei symud: {error}</translated>
+  </message>
+  <message>
+    <english>Folder for debug logs. Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Ffolder ar gyfer logiau dadfygio. Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+  </message>
+  <message>
+    <english>Choose the folder for debug logs</english>
+    <translated>Dewis y ffolder ar gyfer logiau dadfygio</translated>
+  </message>
+  <message>
+    <english>Move between controls</english>
+    <translated>Symud rhwng rheolyddion</translated>
+  </message>
+  <message>
+    <english>Space, Enter</english>
+    <translated>Bylchwr, Enter</translated>
+  </message>
+  <message>
+    <english>Press the control with the focus</english>
+    <translated>Pwyso'r rheolydd sydd â'r ffocws</translated>
+  </message>
+  <message>
+    <english>Go to General, Settings, Wordlist or Audio Player</english>
+    <translated>Mynd i Cyffredinol, Gosodiadau, Rhestr Eiriau neu Chwaraewr Sain</translated>
+  </message>
+  <message>
+    <english>Choose a file; on the Audio Player tab, an audio file</english>
+    <translated>Dewis ffeil; ar y tab Chwaraewr Sain, ffeil sain</translated>
+  </message>
+  <message>
+    <english>Read aloud; on the Audio Player tab, play</english>
+    <translated>Darllen yn uchel; ar y tab Chwaraewr Sain, chwarae</translated>
+  </message>
+  <message>
+    <english>Pause or resume</english>
+    <translated>Oedi neu ailddechrau</translated>
+  </message>
+  <message>
+    <english>On the Audio Player tab, in a playlist, go to the previous or next track</english>
+    <translated>Ar y tab Chwaraewr Sain, mewn rhestr chwarae, mynd i'r trac blaenorol neu nesaf</translated>
+  </message>
+  <message>
+    <english>Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts</english>
+    <translated>Stopio darllen, cadw, agor, chwarae neu drawsgrifio; cau cwymplen neu'r llwybrau byr bysellfwrdd</translated>
+  </message>
+  <message>
+    <english>Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript</english>
+    <translated>Cadw fel MP3; ar y tab Gosodiadau, cadw'r allwedd API; ar y tab Chwaraewr Sain, cadw'r trawsgrifiad</translated>
+  </message>
+  <message>
+    <english>Show or hide the keyboard shortcuts</english>
+    <translated>Dangos neu guddio'r llwybrau byr bysellfwrdd</translated>
+  </message>
+  <message>
+    <english>Say the status message again</english>
+    <translated>Dweud y neges statws eto</translated>
+  </message>
+  <message>
+    <english>Up, Down, Home, End, or a letter</english>
+    <translated>Saeth i fyny, Saeth i lawr, Home, End, neu lythyren</translated>
+  </message>
+  <message>
+    <english>Change the choice in a dropdown</english>
+    <translated>Newid y dewis mewn cwymplen</translated>
+  </message>
+  <message>
+    <english>Alt+Down (Option+Down on a Mac)</english>
+    <translated>Alt+Saeth i lawr (Option+Saeth i lawr ar Mac)</translated>
+  </message>
+  <message>
+    <english>Open a dropdown's list; Alt+Up closes it</english>
+    <translated>Agor rhestr cwymplen; mae Alt+Saeth i fyny yn ei chau</translated>
+  </message>
+  <message>
+    <english>Make everything larger or smaller, or reset it</english>
+    <translated>Gwneud popeth yn fwy neu'n llai, neu ei ailosod</translated>
+  </message>
+  <message>
+    <english>Keyboard Shortcuts</english>
+    <translated>Llwybrau Byr Bysellfwrdd</translated>
+  </message>
+  <message>
+    <english>Keyboard shortcuts, one on each line</english>
+    <translated>Llwybrau byr bysellfwrdd, un ar bob llinell</translated>
+  </message>
+  <message>
+    <english>Close keyboard shortcuts</english>
+    <translated>Cau'r llwybrau byr bysellfwrdd</translated>
+  </message>
+  <message>
+    <english>Already checking for updates.</english>
+    <translated>Wrthi'n chwilio am ddiweddariadau'n barod.</translated>
+  </message>
+  <message>
+    <english>Checking for updates.</english>
+    <translated>Yn chwilio am ddiweddariadau.</translated>
+  </message>
+  <message>
+    <english>Update available</english>
+    <translated>Diweddariad ar gael</translated>
+  </message>
+  <message>
+    <english>Version {newer} of {app} is available. You have {current}.
+
+Open the download page in your web browser?</english>
+    <translated>Mae fersiwn {newer} o {app} ar gael. Mae gennych chi {current}.
+
+Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
+  </message>
+  <message>
+    <english>Opening the download page for version {newer} in your web browser.</english>
+    <translated>Yn agor y dudalen lwytho i lawr ar gyfer fersiwn {newer} yn eich porwr gwe.</translated>
+  </message>
+  <message>
+    <english>Version {newer} of {app} is available. You have {current}. The Updates section of the Settings tab has a link to download it.</english>
+    <translated>Mae fersiwn {newer} o {app} ar gael. Mae gennych chi {current}. Mae dolen i'w llwytho i lawr yn adran Diweddariadau y tab Gosodiadau.</translated>
+  </message>
+  <message>
+    <english>You have the latest version, {current}.</english>
+    <translated>Mae gennych chi'r fersiwn ddiweddaraf, {current}.</translated>
+  </message>
+  <message>
+    <english>Could not check for updates. {error}</english>
+    <translated>Nid oedd modd chwilio am ddiweddariadau. {error}</translated>
+  </message>
+  <message>
+    <english>Updates</english>
+    <translated>Diweddariadau</translated>
+  </message>
+  <message>
+    <english>This is version {current}. Version {newer} is available.</english>
+    <translated>Hwn yw fersiwn {current}. Mae fersiwn {newer} ar gael.</translated>
+  </message>
+  <message>
+    <english>This is version {current}.</english>
+    <translated>Hwn yw fersiwn {current}.</translated>
+  </message>
+  <message>
+    <english>Download version {newer} from GitHub</english>
+    <translated>Llwytho fersiwn {newer} i lawr o GitHub</translated>
+  </message>
+  <message>
+    <english>Yes, ask GitHub for the latest version number when the app starts</english>
+    <translated>Ie, gofyn i GitHub am rif y fersiwn ddiweddaraf pan fydd yr ap yn cychwyn</translated>
+  </message>
+  <message>
+    <english>No, only check when I press the button</english>
+    <translated>Na, chwilio dim ond pan fydda i'n pwyso'r botwm</translated>
+  </message>
+  <message>
+    <english>Check for updates when the app starts</english>
+    <translated>Chwilio am ddiweddariadau pan fydd yr ap yn cychwyn</translated>
+  </message>
+  <message>
+    <english>Check for updates now</english>
+    <translated>Chwilio am ddiweddariadau nawr</translated>
+  </message>
+  <message>
+    <english>The wordlists could not be read.</english>
+    <translated>Nid oedd modd darllen y rhestrau geiriau.</translated>
+  </message>
+  <message>
+    <english>Choose a wordlist to import</english>
+    <translated>Dewiswch restr eiriau i'w mewnforio</translated>
+  </message>
+  <message>
+    <english>XML wordlists</english>
+    <translated>Rhestrau geiriau XML</translated>
+  </message>
+  <message>
+    <english>Imported the wordlist {name}. It is turned on.</english>
+    <translated>Wedi mewnforio'r rhestr eiriau {name}. Mae hi ymlaen.</translated>
+  </message>
+  <message>
+    <english>{name} could not be imported: {error}</english>
+    <translated>Nid oedd modd mewnforio {name}: {error}</translated>
+  </message>
+  <message>
+    <english>There are no wordlists to remove.</english>
+    <translated>Does dim rhestrau geiriau i'w tynnu.</translated>
+  </message>
+  <message>
+    <english>Remove the wordlist {name}? This can't be undone.</english>
+    <translated>Tynnu'r rhestr eiriau {name}? Does dim modd dadwneud hyn.</translated>
+  </message>
+  <message>
+    <english>Remove the wordlist</english>
+    <translated>Tynnu'r rhestr eiriau</translated>
+  </message>
+  <message>
+    <english>Removed the wordlist {name}.</english>
+    <translated>Wedi tynnu'r rhestr eiriau {name}.</translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be removed.</english>
+    <translated>Nid oedd modd tynnu'r rhestr eiriau {name}.</translated>
+  </message>
+  <message>
+    <english>Wordlists change how words are spoken, to fix pronunciation or to keep what is read aloud suitable for a classroom. The text you see isn't changed, only what is spoken and saved.</english>
+    <translated>Mae rhestrau geiriau'n newid sut mae geiriau'n cael eu llefaru, i gywiro ynganiad neu i gadw'r hyn sy'n cael ei ddarllen yn uchel yn addas i ystafell ddosbarth. Dydy'r testun rydych chi'n ei weld ddim yn newid, dim ond yr hyn sy'n cael ei lefaru a'i gadw.</translated>
+  </message>
+  <message>
+    <english>Import a wordlist</english>
+    <translated>Mewnforio rhestr eiriau</translated>
+  </message>
+  <message>
+    <english>Installed Wordlists</english>
+    <translated>Rhestrau Geiriau wedi'u Gosod</translated>
+  </message>
+  <message>
+    <english>No wordlists are installed.</english>
+    <translated>Does dim rhestrau geiriau wedi'u gosod.</translated>
+  </message>
+  <message>
+    <english>({count} entries)</english>
+    <translated>({count} o gofnodion)</translated>
+  </message>
+  <message>
+    <english>Turned the wordlist {name} on.</english>
+    <translated>Wedi troi'r rhestr eiriau {name} ymlaen.</translated>
+  </message>
+  <message>
+    <english>Turned the wordlist {name} off.</english>
+    <translated>Wedi troi'r rhestr eiriau {name} i ffwrdd.</translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be turned on.</english>
+    <translated>Nid oedd modd troi'r rhestr eiriau {name} ymlaen.</translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be turned off.</english>
+    <translated>Nid oedd modd troi'r rhestr eiriau {name} i ffwrdd.</translated>
+  </message>
+  <message>
+    <english>Wordlist to remove</english>
+    <translated>Rhestr eiriau i'w thynnu</translated>
+  </message>
+  <message>
+    <english>Remove this wordlist</english>
+    <translated>Tynnu'r rhestr eiriau hon</translated>
+  </message>
+  <message>
+    <english>GitHub could not be reached. Check your internet connection</english>
+    <translated>Nid oedd modd cyrraedd GitHub. Gwiriwch eich cysylltiad â'r rhyngrwyd</translated>
+  </message>
+  <message>
+    <english>no release has been published on GitHub yet</english>
+    <translated>does dim fersiwn wedi'i chyhoeddi ar GitHub eto</translated>
+  </message>
+  <message>
+    <english>GitHub has had too many requests from this network. Try again later</english>
+    <translated>mae GitHub wedi cael gormod o geisiadau o'r rhwydwaith hwn. Rhowch gynnig arall arni yn nes ymlaen</translated>
+  </message>
+  <message>
+    <english>GitHub refused the request (HTTP error {status})</english>
+    <translated>gwrthododd GitHub y cais (gwall HTTP {status})</translated>
+  </message>
+  <message>
+    <english>GitHub sent a reply that could not be understood</english>
+    <translated>anfonodd GitHub ateb nad oedd modd ei ddeall</translated>
+  </message>
+  <message>
+    <english>the latest release on GitHub has a version number this app doesn't understand</english>
+    <translated>mae gan y fersiwn ddiweddaraf ar GitHub rif fersiwn nad yw'r ap hwn yn ei ddeall</translated>
+  </message>
+  <message>
+    <english>the server</english>
+    <translated>y gweinydd</translated>
+  </message>
+  <message>
+    <english>no local AI system answered at {address}. Check that {server} is installed and running, and that this address on the Settings tab is right</english>
+    <translated>nid atebodd unrhyw system AI leol yn {address}. Gwiriwch fod {server} wedi'i osod ac yn rhedeg, a bod y cyfeiriad hwn ar y tab Gosodiadau yn gywir</translated>
+  </message>
+  <message>
+    <english>the local AI system sent a list of models that could not be understood</english>
+    <translated>anfonodd y system AI leol restr o fodelau nad oedd modd ei deall</translated>
+  </message>
+  <message>
+    <english>could not encode the image</english>
+    <translated>nid oedd modd amgodio'r ddelwedd</translated>
+  </message>
+  <message>
+    <english>the image could not be opened</english>
+    <translated>nid oedd modd agor y ddelwedd</translated>
+  </message>
+  <message>
+    <english>the image is larger than 100 MB</english>
+    <translated>mae'r ddelwedd yn fwy na 100 MB</translated>
+  </message>
+  <message>
+    <english>the image could not be read</english>
+    <translated>nid oedd modd darllen y ddelwedd</translated>
+  </message>
+  <message>
+    <english>this file is not a JPEG or JPEG XL image that can be read</english>
+    <translated>nid yw'r ffeil hon yn ddelwedd JPEG neu JPEG XL y mae modd ei darllen</translated>
+  </message>
+  <message>
+    <english>the image could not be decoded</english>
+    <translated>nid oedd modd datgodio'r ddelwedd</translated>
+  </message>
+  <message>
+    <english>the local AI system has no models. Install one that understands images, such as with "ollama pull moondream", then choose it on the Settings tab</english>
+    <translated>does dim modelau gan y system AI leol. Gosodwch un sy'n deall delweddau, er enghraifft gyda "ollama pull moondream", yna dewiswch ef ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>the local AI system has no models</english>
+    <translated>does dim modelau gan y system AI leol</translated>
+  </message>
+  <message>
+    <english>the local AI system sent a reply that could not be understood</english>
+    <translated>anfonodd y system AI leol ateb nad oedd modd ei ddeall</translated>
+  </message>
+  <message>
+    <english>the model {model} could not describe the image: {error}</english>
+    <translated>nid oedd y model {model} yn gallu disgrifio'r ddelwedd: {error}</translated>
+  </message>
+  <message>
+    <english>the model {model} gave no description. Choose one that understands images on the Settings tab</english>
+    <translated>ni roddodd y model {model} ddisgrifiad. Dewiswch un sy'n deall delweddau ar y tab Gosodiadau</translated>
+  </message>
+  <message>
+    <english>a JPEG XL box is cut short</english>
+    <translated>mae blwch JPEG XL wedi'i dorri'n fyr</translated>
+  </message>
+  <message>
+    <english>the EXIF box is empty</english>
+    <translated>mae'r blwch EXIF yn wag</translated>
+  </message>
+  <message>
+    <english>the EXIF box is cut short</english>
+    <translated>mae'r blwch EXIF wedi'i dorri'n fyr</translated>
+  </message>
+  <message>
+    <english>malformed attribute</english>
+    <translated>priodoledd wedi'i ffurfio'n wael</translated>
+  </message>
+  <message>
+    <english>malformed attribute value</english>
+    <translated>gwerth priodoledd wedi'i ffurfio'n wael</translated>
+  </message>
+  <message>
+    <english>"{value}" is not true or false</english>
+    <translated>nid yw "{value}" yn wir nac yn anwir (true neu false)</translated>
+  </message>
+  <message>
+    <english>{what} is longer than {count} characters</english>
+    <translated>mae {what} yn hwy na {count} o nodau</translated>
+  </message>
+  <message>
+    <english>XML error near byte {position}</english>
+    <translated>gwall XML ger beit {position}</translated>
+  </message>
+  <message>
+    <english>wordlists can't contain a DOCTYPE</english>
+    <translated>does dim modd i restrau geiriau gynnwys DOCTYPE</translated>
+  </message>
+  <message>
+    <english>a file can contain only one wordlist element</english>
+    <translated>dim ond un elfen wordlist sy'n gallu bod mewn ffeil</translated>
+  </message>
+  <message>
+    <english>the name</english>
+    <translated>yr enw</translated>
+  </message>
+  <message>
+    <english>the wordlist element needs a name attribute</english>
+    <translated>mae angen priodoledd name ar yr elfen wordlist</translated>
+  </message>
+  <message>
+    <english>the description</english>
+    <translated>y disgrifiad</translated>
+  </message>
+  <message>
+    <english>entry found outside a wordlist element</english>
+    <translated>cofnod y tu allan i elfen wordlist</translated>
+  </message>
+  <message>
+    <english>entry {number} has no match attribute</english>
+    <translated>does dim priodoledd match gan gofnod {number}</translated>
+  </message>
+  <message>
+    <english>a match</english>
+    <translated>cyfatebiaeth</translated>
+  </message>
+  <message>
+    <english>entry {number} has an empty match attribute</english>
+    <translated>mae priodoledd match cofnod {number} yn wag</translated>
+  </message>
+  <message>
+    <english>a replacement</english>
+    <translated>amnewidiad</translated>
+  </message>
+  <message>
+    <english>a wordlist can have at most {count} entries</english>
+    <translated>gall rhestr eiriau gynnwys {count} o gofnodion ar y mwyaf</translated>
+  </message>
+  <message>
+    <english>this file has no wordlist element, so it is not a wordlist</english>
+    <translated>does dim elfen wordlist yn y ffeil hon, felly nid rhestr eiriau yw hi</translated>
+  </message>
+  <message>
+    <english>the file is larger than 5 MB</english>
+    <translated>mae'r ffeil yn fwy na 5 MB</translated>
+  </message>
+  <message>
+    <english>wordlists must be saved as UTF-8</english>
+    <translated>rhaid cadw rhestrau geiriau fel UTF-8</translated>
+  </message>
+  <message>
+    <english>the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab</english>
+    <translated>mae'r rhestrau geiriau sydd ymlaen yn rhy fawr i'w defnyddio gyda'i gilydd. Trowch rai i ffwrdd ar y tab Rhestr Eiriau</translated>
+  </message>
+  <message>
+    <english>Something went wrong. The debug log has the details.</english>
+    <translated>Aeth rhywbeth o'i le. Mae'r manylion yn y log dadfygio.</translated>
+  </message>
+  <message>
+    <english>Something went wrong</english>
+    <translated>Aeth rhywbeth o'i le</translated>
+  </message>
+  <message>
+    <english>Starting Ollama. This can take a moment.</english>
+    <translated>Yn cychwyn Ollama. Gall hyn gymryd eiliad.</translated>
+  </message>
+  <message>
+    <english>Finished reading aloud.</english>
+    <translated>Wedi gorffen darllen yn uchel.</translated>
+  </message>
+  <message>
+    <english>Stopped reading aloud.</english>
+    <translated>Wedi stopio darllen yn uchel.</translated>
+  </message>
+  <message>
+    <english>Stopped saving. No file was written.</english>
+    <translated>Wedi stopio cadw. Ni chafodd unrhyw ffeil ei hysgrifennu.</translated>
+  </message>
+  <message>
+    <english>there was nothing to save</english>
+    <translated>doedd dim byd i'w gadw</translated>
+  </message>
+  <message>
+    <english>(part {number} of {count})</english>
+    <translated>(rhan {number} o {count})</translated>
+  </message>
+  <message>
+    <english>The book was saved in {count} files, one for each chapter, {first} to {last}.</english>
+    <translated>Cafodd y llyfr ei gadw mewn {count} o ffeiliau, un ar gyfer pob pennod, {first} i {last}.</translated>
+  </message>
+  <message>
+    <english>The text was over {limit} characters, so it was saved in {count} parts, {first} to {last}.</english>
+    <translated>Roedd y testun yn hwy na {limit} o nodau, felly cafodd ei gadw mewn {count} o rannau, {first} i {last}.</translated>
+  </message>
+  <message>
+    <english>Nothing was saved.</english>
+    <translated>Ni chafodd dim byd ei gadw.</translated>
+  </message>
+  <message>
+    <english>The existing {name} was left as it was.</english>
+    <translated>Cafodd y ffeil {name} oedd yno'n barod ei gadael fel yr oedd.</translated>
+  </message>
+  <message>
+    <english>something inside me broke. The debug log has the details</english>
+    <translated>torrodd rhywbeth y tu mewn i mi. Mae'r manylion yn y log dadfygio</translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed</english>
+    <translated>nid yw whisper.cpp wedi'i osod</translated>
+  </message>
+  <message>
+    <english>Installing whisper.cpp. This can take a few minutes.</english>
+    <translated>Yn gosod whisper.cpp. Gall hyn gymryd ychydig funudau.</translated>
+  </message>
+  <message>
+    <english>whisper.cpp was installed, yet its whisper-cli program is nowhere to be found</english>
+    <translated>cafodd whisper.cpp ei osod, ond does dim golwg o'i raglen whisper-cli</translated>
+  </message>
+  <message>
+    <english>Downloading the speech recognition model.</english>
+    <translated>Yn llwytho'r model adnabod lleferydd i lawr.</translated>
+  </message>
+  <message>
+    <english>Transcribing. This takes a while for a long recording.</english>
+    <translated>Yn trawsgrifio. Mae hyn yn cymryd tipyn o amser ar gyfer recordiad hir.</translated>
+  </message>
+  <message>
+    <english>Transcribing track {number} of {count} ({name}). This takes a while for a long recording.</english>
+    <translated>Yn trawsgrifio trac {number} o {count} ({name}). Mae hyn yn cymryd tipyn o amser ar gyfer recordiad hir.</translated>
+  </message>
+  <message>
+    <english>(Only its first two hours were transcribed.)</english>
+    <translated>(Dim ond ei dwy awr gyntaf a gafodd eu trawsgrifio.)</translated>
+  </message>
+  <message>
+    <english>there were no tracks to transcribe</english>
+    <translated>doedd dim traciau i'w trawsgrifio</translated>
+  </message>
+  <message>
+    <english>The translation for this computer's language can't be used, so the app is in English: {error}</english>
+    <translated>Does dim modd defnyddio'r cyfieithiad ar gyfer iaith y cyfrifiadur hwn, felly mae'r ap yn Saesneg: {error}</translated>
+  </message>
+  <message>
+    <english>a &lt;message&gt; is outside &lt;translation&gt;</english>
+    <translated>mae &lt;message&gt; y tu allan i &lt;translation&gt;</translated>
+  </message>
+  <message>
+    <english>it has a DOCTYPE, which translations can't have</english>
+    <translated>mae DOCTYPE ynddo, a does dim modd i gyfieithiadau gynnwys un</translated>
+  </message>
+  <message>
+    <english>it has no &lt;translation&gt; element</english>
+    <translated>does dim elfen &lt;translation&gt; ynddo</translated>
+  </message>
+  <message>
+    <english>it isn't valid XML</english>
+    <translated>nid yw'n XML dilys</translated>
+  </message>
+  <message>
+    <english>it uses &amp;{entity};, which XML doesn't know</english>
+    <translated>mae'n defnyddio &amp;{entity};, nad yw XML yn ei adnabod</translated>
+  </message>
+  <message>
+    <english>its &lt;translation&gt; needs a language code, such as language="cy"</english>
+    <translated>mae angen cod iaith ar ei &lt;translation&gt;, fel language="cy"</translated>
+  </message>
+  <message>
+    <english>there is no {language} translation</english>
+    <translated>does dim cyfieithiad {language}</translated>
+  </message>
+</translation>

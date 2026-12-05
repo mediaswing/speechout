@@ -20,6 +20,7 @@ use quick_xml::events::{BytesStart, Event};
 use regex::{Regex, RegexBuilder};
 use std::collections::HashMap;
 use std::path::Path;
+use crate::i18n::{t, tf};
 
 const MAX_WORDLIST_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_ENTRIES: usize = 50_000;
@@ -59,9 +60,9 @@ pub fn clean_display_text(text: &str) -> String {
 
 fn attr(e: &BytesStart, name: &str) -> anyhow::Result<Option<String>> {
     for a in e.attributes() {
-        let a = a.context("malformed attribute")?;
+        let a = a.context(t("malformed attribute"))?;
         if a.key.local_name().as_ref() == name {
-            let value = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).context("malformed attribute value")?;
+            let value = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).context(t("malformed attribute value"))?;
             return Ok(Some(value.into_owned()));
         }
     }
@@ -73,14 +74,17 @@ fn flag(e: &BytesStart, name: &str, default: bool) -> anyhow::Result<bool> {
         None => default,
         Some("true" | "yes" | "1") => true,
         Some("false" | "no" | "0") => false,
-        Some(other) => bail!("\"{other}\" is not true or false"),
+        Some(other) => bail!(tf("\"{value}\" is not true or false", &[("value", &other)])),
     })
 }
 
 fn clean(value: String, what: &str) -> anyhow::Result<String> {
     let value = clean_display_text(&value);
     if value.chars().count() > MAX_FIELD_CHARS {
-        bail!("{what} is longer than {MAX_FIELD_CHARS} characters");
+        bail!(tf(
+            "{what} is longer than {count} characters",
+            &[("what", &what), ("count", &MAX_FIELD_CHARS)],
+        ));
     }
     Ok(value.trim().to_owned())
 }
@@ -92,32 +96,35 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
     loop {
         let event = reader
             .read_event()
-            .with_context(|| format!("XML error near byte {}", reader.buffer_position()))?;
+            .with_context(|| tf("XML error near byte {position}", &[("position", &reader.buffer_position())]))?;
         match &event {
-            Event::DocType(_) => bail!("wordlists can't contain a DOCTYPE"),
+            Event::DocType(_) => bail!(t("wordlists can't contain a DOCTYPE")),
             Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
                 "wordlist" => {
                     if list.is_some() {
-                        bail!("a file can contain only one wordlist element");
+                        bail!(t("a file can contain only one wordlist element"));
                     }
-                    let name = clean(attr(e, "name")?.unwrap_or_default(), "the name")?;
+                    let name = clean(attr(e, "name")?.unwrap_or_default(), t("the name"))?;
                     if name.is_empty() {
-                        bail!("the wordlist element needs a name attribute");
+                        bail!(t("the wordlist element needs a name attribute"));
                     }
-                    let description = clean(attr(e, "description")?.unwrap_or_default(), "the description")?;
+                    let description =
+                        clean(attr(e, "description")?.unwrap_or_default(), t("the description"))?;
                     list = Some(Wordlist { name, description, entries: Vec::new() });
                 }
                 "entry" => {
-                    let list = list.as_mut().context("entry found outside a wordlist element")?;
+                    let list = list.as_mut().context(t("entry found outside a wordlist element"))?;
                     let number = list.entries.len() + 1;
                     let pattern = clean(
-                        attr(e, "match")?.with_context(|| format!("entry {number} has no match attribute"))?,
-                        "a match",
+                        attr(e, "match")?.with_context(|| {
+                            tf("entry {number} has no match attribute", &[("number", &number)])
+                        })?,
+                        t("a match"),
                     )?;
                     if pattern.is_empty() {
-                        bail!("entry {number} has an empty match attribute");
+                        bail!(tf("entry {number} has an empty match attribute", &[("number", &number)]));
                     }
-                    let replacement = clean(attr(e, "replace")?.unwrap_or_default(), "a replacement")?;
+                    let replacement = clean(attr(e, "replace")?.unwrap_or_default(), t("a replacement"))?;
                     list.entries.push(Entry {
                         pattern,
                         replacement,
@@ -125,7 +132,8 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
                         whole_word: flag(e, "whole-word", true)?,
                     });
                     if list.entries.len() > MAX_ENTRIES {
-                        bail!("a wordlist can have at most {MAX_ENTRIES} entries");
+                        bail!(tf("a wordlist can have at most {count} entries", &[("count", &MAX_ENTRIES)]));
+
                     }
                 }
                 _ => {}
@@ -134,18 +142,18 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
             _ => {}
         }
     }
-    list.context("this file has no wordlist element, so it is not a wordlist")
+    list.context(t("this file has no wordlist element, so it is not a wordlist"))
 }
 
 /// Reads a wordlist file's text, ready for `Store::import_wordlist`.
 pub fn read_file(path: &Path) -> anyhow::Result<String> {
     let size = std::fs::metadata(path)?.len();
     if size > MAX_WORDLIST_BYTES {
-        bail!("the file is larger than 5 MB");
+        bail!(t("the file is larger than 5 MB"));
     }
     let bytes = std::fs::read(path)?;
     let text = std::str::from_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes))
-        .context("wordlists must be saved as UTF-8")?;
+        .context(t("wordlists must be saved as UTF-8"))?;
     Ok(text.to_owned())
 }
 
@@ -196,7 +204,7 @@ impl Substitutions {
         let regex = RegexBuilder::new(&alternatives.join("|"))
             .size_limit(size_limit)
             .build()
-            .context("the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab")?;
+            .context(t("the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab"))?;
         Ok(Self { regex: Some(regex), exact, folded })
     }
 

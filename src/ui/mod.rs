@@ -32,6 +32,7 @@ use std::sync::mpsc::{Receiver, channel};
 use egui::accesskit::{Live, Role};
 use egui::{RichText, Ui};
 
+use crate::i18n::{t, tf};
 use crate::sounds::Sound;
 use crate::speech::{Provider, Voice};
 use crate::store::{Installed, Settings, Store};
@@ -48,7 +49,8 @@ pub(crate) enum Tab {
 impl Tab {
     const ALL: [Tab; 4] = [Tab::General, Tab::Settings, Tab::Wordlist, Tab::AudioPlayer];
 
-    fn name(self) -> &'static str {
+    /// Names the tab's button for the focus, whatever the language.
+    fn id(self) -> &'static str {
         match self {
             Tab::General => "General",
             Tab::Settings => "Settings",
@@ -57,14 +59,25 @@ impl Tab {
         }
     }
 
-    /// With an icon, as on the window. Screen readers get `name` instead.
-    fn label(self) -> &'static str {
+    /// The name, in the language in use.
+    fn name(self) -> &'static str {
         match self {
-            Tab::General => "🏠  General",
-            Tab::Settings => "⚙  Settings",
-            Tab::Wordlist => "🏷  Wordlist",
-            Tab::AudioPlayer => "🎵  Audio Player",
+            Tab::General => t("General"),
+            Tab::Settings => t("Settings"),
+            Tab::Wordlist => t("Wordlist"),
+            Tab::AudioPlayer => t("Audio Player"),
         }
+    }
+
+    /// With an icon, as on the window. Screen readers get `name` instead.
+    fn label(self) -> String {
+        let icon = match self {
+            Tab::General => "🏠",
+            Tab::Settings => "⚙",
+            Tab::Wordlist => "🏷",
+            Tab::AudioPlayer => "🎵",
+        };
+        format!("{icon}  {}", self.name())
     }
 }
 
@@ -181,6 +194,9 @@ pub struct App {
     /// Which request for the models is the latest. Answers to others are ignored.
     models_id: u64,
     log_dir_input: String,
+    /// The languages on offer, and the name of the computer's, read when the
+    /// Settings tab is opened rather than on every frame.
+    languages: Option<(Vec<crate::i18n::Language>, String)>,
 
     whisper_input: String,
     /// A newer version that GitHub has, once a check has found one.
@@ -203,7 +219,7 @@ impl App {
         let rep = Reporter::new(tx, ctx.clone());
         let mut problems = vec![problem];
         let settings = store.settings().unwrap_or_else(|e| {
-            problems.push(format!("Your settings could not be read: {e:#}."));
+            problems.push(tf("Your settings could not be read: {error}.", &[("error", &format!("{e:#}"))]));
             Settings::default()
         });
         appearance::apply(ctx, settings.appearance);
@@ -218,7 +234,7 @@ impl App {
             log::warn!("Could not install the example wordlists: {e:#}");
         }
         let wordlists = store.wordlists().unwrap_or_else(|e| {
-            problems.push(format!("The wordlists could not be read: {e:#}."));
+            problems.push(tf("The wordlists could not be read: {error}.", &[("error", &format!("{e:#}"))]));
             Vec::new()
         });
         let saved_keys = Provider::CLOUD.iter().map(|p| (*p, store.api_key(*p).is_ok_and(|k| k.is_some()))).collect();
@@ -235,14 +251,15 @@ impl App {
             audio: audio_tab::AudioState::default(),
             ai_address_input: settings.ai_address.clone(),
             log_dir_input,
+            languages: None,
             settings,
             store,
             rep,
             rx,
             dialogs,
             tab: Tab::General,
-            status: Status { text: "Ready.".to_owned(), error: false },
-            focus_wanted: Some(Tab::General.name()),
+            status: Status { text: t("Ready.").to_owned(), error: false },
+            focus_wanted: Some(Tab::General.id()),
             escape_pressed: false,
             shortcuts_open: false,
             focus_before_shortcuts: None,
@@ -326,7 +343,7 @@ impl App {
     fn save_settings(&mut self) {
         if let Err(e) = self.store.save_settings(&self.settings) {
             log::error!("Could not save the settings: {e:#}");
-            self.set_error(format!("Your settings could not be saved: {e:#}."));
+            self.set_error(tf("Your settings could not be saved: {error}.", &[("error", &format!("{e:#}"))]));
         }
     }
 
@@ -385,23 +402,27 @@ impl App {
             log::debug!("Switched to tab {tab:?}");
             self.tab = tab;
         }
+        // Translations added since are found on opening the tab.
+        if tab == Tab::Settings {
+            self.languages = None;
+        }
         self.shortcuts_open = false;
         self.focus_before_shortcuts = None;
-        self.focus_wanted = Some(tab.name());
+        self.focus_wanted = Some(tab.id());
     }
 
     fn tab_bar(&mut self, ui: &mut Ui) {
         // So screen readers can say "tab 1 of 4".
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
             node.set_role(Role::TabList);
-            node.set_label("Tabs");
+            node.set_label(t("Tabs"));
         });
         ui.add_space(8.0);
         for tab in Tab::ALL {
             let selected = self.tab == tab;
             let button = egui::Button::selectable(selected, RichText::new(tab.label()).size(15.0))
                 .min_size(egui::vec2(ui.available_width(), 34.0));
-            let resp = widgets::stable_scope(ui, tab.name(), |ui| ui.add(button));
+            let resp = widgets::stable_scope(ui, tab.id(), |ui| ui.add(button));
             let shortcut = ui.ctx().format_shortcut(&shortcuts::tab(tab));
             ui.ctx().accesskit_node_builder(resp.id, |node| {
                 node.set_role(Role::Tab);
@@ -409,7 +430,8 @@ impl App {
                 node.set_selected(selected);
                 node.set_keyboard_shortcut(shortcut.clone());
             });
-            if self.wants_focus(tab.name()) {
+            if self.wants_focus(tab.id()) {
+
                 resp.request_focus();
             }
             if resp.on_hover_text(shortcut).clicked() {

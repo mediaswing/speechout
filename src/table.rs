@@ -25,7 +25,7 @@ const MONTHS: [&str; 12] =
 pub fn speakable(text: &str) -> anyhow::Result<String> {
     let mut rows = parse(text);
     if rows.is_empty() {
-        bail!("no text was found in this file");
+        bail!(crate::i18n::t("no text was found in this file"));
     }
     let header = has_header(&rows).then(|| rows.remove(0));
     let width = rows.iter().chain(&header).map(Vec::len).max().unwrap_or(0);

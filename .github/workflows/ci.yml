@@ -26,6 +26,11 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
+    env:
+      # As in release.yml: libheif and libde265 are built into speechout.exe,
+      # which decodes HEIC photos with them.
+      VCPKGRS_TRIPLET: x64-windows-static-md
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +44,24 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           prefix-key: v1-rust-ci
+      # "ci" in the key keeps this cache apart from the release workflow's.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vcpkg-cache
+          key: vcpkg-libheif-ci-${{ env.VCPKGRS_TRIPLET }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: vcpkg-libheif-ci-${{ env.VCPKGRS_TRIPLET }}-
+      # The runner image includes vcpkg. As in release.yml.
+      - name: Install libheif with vcpkg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # libheif 1.23.6 made its HEIC decoder, libde265, a default feature,
+          # which [core] leaves out; older ports always build it.
+          $port = Get-Content "$env:VCPKG_INSTALLATION_ROOT\ports\libheif\vcpkg.json" -Raw | ConvertFrom-Json
+          $features = if ($port.features.PSObject.Properties.Name -contains 'libde265') { 'core,libde265' } else { 'core' }
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install "libheif[$features]:$env:VCPKGRS_TRIPLET" --disable-metrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
       - name: Install the WiX Toolset
         shell: pwsh
         run: |
@@ -52,6 +75,7 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       # Among the tests, builds_msi packages the test build as an .msi.
       - run: cargo test --locked
+
 
   ubuntu:
     name: Ubuntu (${{ matrix.arch }})

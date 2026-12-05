@@ -1,0 +1,1904 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A template for translating Common Speech Output. Set the language code
+     (such as de or pt-BR) and the language's own name below, put each
+     translation in its <translated> element, keep every {placeholder} as it
+     is, and save the file in the translations folder beside the app's
+     settings. Messages left empty stay in English. -->
+<translation language="xx" name="Language name">
+  <message>
+    <english>the speech audio could not be decoded</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the file could not be opened</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the file could not be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>MP3 encoder error: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not start the MP3 encoder</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not write to {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not write the MP3 file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not save the MP3 file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is a folder, so it can't be replaced with an MP3 file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} could not be replaced. It may be open in another program</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no audio output device is available</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the file is larger than 200 MB</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this is an image, not a document</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no text was found in this file. If it is a scanned document, it holds only pictures of text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the PDF could not be read. It may be damaged or password protected</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the PDF could not be read because it is malformed</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this DOCX file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this DOCX file has no document in it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this DOCX file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this EPUB file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this EPUB file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this EPUB book is protected with DRM, so its text can't be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this EPUB file has no book in it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>there is no {language} translation</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not read {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it isn't valid XML</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it has a DOCTYPE, which translations can't have</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>its &lt;translation&gt; needs a language code, such as language="cy"</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a &lt;message&gt; is outside &lt;translation&gt;</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it uses &amp;{entity};, which XML doesn't know</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it has no &lt;translation&gt; element</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the log folder must be a full path, such as {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not create the folder {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{path} is not an ordinary file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the log is unavailable</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Your settings could not be opened, so changes won't be saved: {error}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The translation chosen on the Settings tab can't be used, so the app is in English: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The translation for this computer's language can't be used, so the app is in English: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The debug log can't go in {path}: {error}. Using the default folder.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>eSpeak NG is not installed. Install the espeak-ng package to use system voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not run eSpeak NG</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>eSpeak NG could not list voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not create a temporary audio file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not send text to eSpeak NG</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>eSpeak NG could not speak the text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>HEIC photos need libheif. Install the libheif-examples package</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not create a temporary image file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not run the HEIC converter</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>libheif could not convert this HEIC image</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Build it from github.com/ggml-org/whisper.cpp and put whisper-cli in /usr/local/bin, or choose the whisper-cli program on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not run the macOS speech command</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the macOS speech command could not list voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not send text to the speech command</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the macOS speech command failed</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not run the macOS image converter</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>macOS could not convert this HEIC image</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Install Homebrew from brew.sh and run "brew install whisper-cpp", or choose the whisper-cli program on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not list Windows voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the Windows speech synthesiser failed</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the photo could not be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this image is too large to describe</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>libheif returned no pixels</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>libheif returned a short row</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>invalid image data</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed. Download it for Windows from github.com/ggml-org/whisper.cpp/releases, then choose whisper-cli.exe on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this zip file is damaged, or isn't a zip file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this zip file holds more than {count} files, which is too many for a playlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this zip file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this zip file holds more than {count} audio files, which is too many for a playlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the zip file could not be opened</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the zip file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it is protected by a password or packed in a way that isn't supported, so unzip it first</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it is too large to play from inside a zip file, so unzip it first</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the sound could not be decoded</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} rejected the API key. Check it on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the {service} account has run out of credit</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} says there have been too many requests, or the account has reached its limit</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} is busy or unavailable (HTTP error {status}). Try again later</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} refused the request (HTTP error {status})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not reach {service}. Check your internet connection</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>system voices are not cloud voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} sent a list of voices that could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>choose a voice first</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speechify sent a reply that could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the connection to {service} was lost</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speechify returned no audio</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speechify returned audio that could not be decoded</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>System Voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>OpenAI-compatible server (LM Studio, llama.cpp, Jan)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not create {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not open {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>it was made by a newer version of this app</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a wordlist called "{name}" is already installed</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no text was found in this file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>(Not transcribed: {reason}.)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no sound could be read from it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the audio is too long</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not write a temporary audio file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not create a temporary folder</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp listened to the whole thing and didn't hear a single word</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speaker {number}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Well, that went brilliantly.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Oh, marvellous.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Splendid. Truly a triumph.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Ten out of ten for effort, nought for results.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>And the award for most useless transcript goes to this one.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>I tried. I really did. Well, a bit.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{opener} No transcript, because {reason}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{command} could not be started</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{command} failed. Try running it yourself in Terminal to see why</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the model has nowhere to go</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the speech recognition model could not be downloaded</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the download of the speech recognition model broke off</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not save the speech recognition model</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the speech recognition model that arrived isn't the one expected, so it was thrown away</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp could not be started from {path}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not read from whisper.cpp</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp gave up partway through. The debug log has what it said</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp finished but left no transcript</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript could not be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp's transcript has no text in it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Standard</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>High Contrast</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Light colours, medium-weight text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>White and yellow on black, bold text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>MP3, WAV or WMA audio, or a zip of it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose an audio file to play</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opened {name}. Listening to it, to tell whether it is speech.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} has no MP3, WAV or WMA files in it, so there's nothing to play.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name}: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opened {name}, a playlist of 1 track. Listening to it, to tell whether it is speech. Press Play to start.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opened {name}, a playlist of {count} tracks. Listening to them, to tell which are speech. Press Play to start.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name}: something went wrong while listening to its tracks.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>1 track couldn't be read.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{count} tracks couldn't be read.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>None of the tracks in {name} could be read, so it can't be played.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>All {count} tracks in {name} sound like speech, so they will be transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>1 of {count} tracks in {name} sounds like speech, so it will be transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{wanted} of {count} tracks in {name} sound like speech, so they will be transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>None of the tracks in {name} sound like speech, or all were saved by Common Speech Output, so they won't be transcribed. Press Transcribe to try anyway.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} was saved by Common Speech Output, so it is speech made from text you already have and won't be transcribed. Press Transcribe to transcribe it anyway.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} sounds like speech, so it will be transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Only its first two hours will be transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is silent, so there's nothing to transcribe.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} sounds mostly like music or other sounds, with only about {percent}% speech, so it won't be transcribed. Press Transcribe to try anyway.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>It is already being transcribed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose an audio file first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Still listening to {name}. Try again in a moment.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>none of the tracks could be read, so there's nothing to transcribe</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the audio couldn't be read, so there's nothing to transcribe</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the whisper.cpp program chosen on the Settings tab, {path}, isn't there any more</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribing needs whisper.cpp, which isn't installed. Install it now by running "{command}"? This installs a program on your computer and can take a few minutes.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Install whisper.cpp?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>you said no to installing whisper.cpp. Fair enough, but I can't transcribe by guessing</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribing needs a speech recognition model, which is downloaded once from Hugging Face: about {size} MB, saved in {folder}. Your audio is never sent anywhere. Download it now?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Download the speech recognition model?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>you said no to downloading the speech recognition model, and without it I'm just guessing</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>1 track couldn't be transcribed: the transcript says why.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{count} tracks couldn't be transcribed: the transcript says why.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped after transcribing 1 track of {name}: {words} words.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped after transcribing {count} tracks of {name}: {words} words.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribed 1 track of {name}: {words} words.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribed {count} tracks of {name}: {words} words.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribed {name}: {words} words, 1 speaker.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribed {name}: {words} words, {speakers} speakers.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped transcribing.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is already playing.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Playing {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>track {number} of {count}, {name}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name}: {error} Press Next, then Play, to skip it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Finished playing {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped playing.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Next and Previous are for playlists. Open a zip of audio files to use them.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This is the last track.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This is the first track.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name}. Press Play to play it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing is playing.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Paused.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Resumed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped listening to the tracks. Press Transcribe to transcribe them all anyway.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopping the transcription.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>There's no transcript to save yet.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} transcript.txt</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save the transcript</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} already exists.
+
+Replace it?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Replace the file?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The transcript wasn't saved, so the existing file is as it was.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saved {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} could not be saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Paused at {at} of {length}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Paused at {at}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Playing, {at} of {length}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Playing, {at}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, paused at {at} of {length}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, paused at {at}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, playing, {at} of {length}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Track {number} of {count}, playing, {at}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Not playing</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Playback</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Starting</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{stage}, {percent}%</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Listening to track {number} of {count}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Listening to {name}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Not transcribing</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcription</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Audio Player</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Audio file to play (MP3, WAV or WMA), or a zip of them to play as a playlist. Type its path and press Enter, or use the button to choose it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose an audio file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Type the path of an audio file first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>If it is mostly speech, it is transcribed on this computer with whisper.cpp, and each voice is named Speaker 1, Speaker 2 and so on. In a playlist, each track that is speech is transcribed under its name. Nothing is installed or downloaded without asking you first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Resume</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Pause</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stop Transcribing</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribe</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Previous</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Next</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Play</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stop</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcript</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp is at {path}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The whisper.cpp program chosen isn't there.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp wasn't found.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The speech recognition model is downloaded.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The speech recognition model, about {size} MB, will be downloaded the first time it's needed, if you agree.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Read a File</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Free Text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a file to read or an image to describe</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Documents and images</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Describing {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opening {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This box shows only the start of the text. All of it is read aloud and saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is ready to read aloud: {words} words in {chapters} chapters.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is ready to read aloud: {words} words.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} is still being opened.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a file first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Type some text to read first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Something is already being read or saved. Stop it first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The {service} voices aren't available yet. Try again in a moment.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save an API key for {service} on the Settings tab first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} will be read aloud when it is ready. Press Escape to stop.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} will be saved as an MP3 file when it is ready. Press Escape to stop.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Reading aloud.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>speech</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save the speech as an MP3 file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>MP3 audio</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The book will be saved in {count} files, one for each chapter.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The text is long, so it will be saved in {count} parts.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This file already exists: {files}.
+
+Replace it?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>These files already exist: {files}.
+
+Replace them?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Replace files?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing was saved, so the existing files are as they were.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saving {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saving can't be paused, but it can be stopped.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing is being read aloud.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopping.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped opening {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Paused</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Reading aloud, {percent}%</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saving, {percent}%</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opening {name}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing is happening</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Progress</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>No voices could be found</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Finding voices</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Voice</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The computer's default voice</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Type the path of a file first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>General</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>What to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Free Text: type or paste the text to read aloud</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speech Service</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>System voices stay on this computer.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} is a cloud service: the text is sent to it over the internet.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} is a cloud service: the text is sent to it over the internet. System voices stay on this computer.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Read Aloud</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save as MP3</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Text that will be read aloud, before wordlists are applied</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Settings</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Wordlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Your settings could not be read: {error}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The wordlists could not be read: {error}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Ready.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Your settings could not be saved: {error}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Tabs</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Type the {service} API key first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The {service} API key has spaces or other characters a key can't have.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The {service} API key could not be saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saved the API key for {service}, without encryption. Its voices are on the General tab.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The {service} API key could not be removed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Removed the API key for {service}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Speech Services</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>API keys are stored without encryption in {path}. Anyone who can read that file can use them.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>API keys won't be kept after the app closes, because the settings database could not be opened.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} (key saved)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Changing the speech service cleared the API key you had typed, which wasn't saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} API key (one is saved; type a new one to replace it)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{service} API key</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Sign up for {service}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save API key</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Remove the {service} API key</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Appearance and Sounds</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Colours and text</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Using the {appearance} appearance.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Play sounds when something works, fails or asks a question</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Sounds are on.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Sounds are off.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Language</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Same as this computer ({language})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Language of the app's buttons and messages</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The app is now in {language}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>That translation can't be used, so the app is in English: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>To add a language, save the template, translate it, and put it in {folder}. Then choose it here.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save a template for a new translation</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save the translation template</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>XML files</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saved the translation template as {path}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The template could not be saved: {error}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Found {count} models.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Looking for models.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saving MP3 Files</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Text over {count} characters is turned into speech in parts.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save each part as its own file, numbered part 1, part 2 and so on</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stitch the parts together into one file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>When long text is saved as MP3</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Describing Images</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Local AI system</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Local AI address, which must be on this computer</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a model automatically</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Image description model</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Refresh the list of models</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>No, don't look up where photos were taken</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Yes, send a photo's rounded location to OpenStreetMap to find the place name</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Say where a geotagged photo was taken, at the end of its description</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp will be looked for in the usual places.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Using whisper.cpp at {path}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>There's no program at {path}. Choose whisper-cli instead.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribing Audio</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp program (whisper-cli). Leave it empty to look in the usual places. Type its path and press Enter, or use the button to choose it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose the whisper.cpp program</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Programs</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The debug log is now {path}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The debug log was not moved: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Folder for debug logs. Type its path and press Enter, or use the button to choose it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose the folder for debug logs</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Move between controls</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Space, Enter</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Press the control with the focus</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Go to General, Settings, Wordlist or Audio Player</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a file; on the Audio Player tab, an audio file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Read aloud; on the Audio Player tab, play</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Pause or resume</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>On the Audio Player tab, in a playlist, go to the previous or next track</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Show or hide the keyboard shortcuts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Say the status message again</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Up, Down, Home, End, or a letter</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Change the choice in a dropdown</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Alt+Down (Option+Down on a Mac)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Open a dropdown's list; Alt+Up closes it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Make everything larger or smaller, or reset it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Keyboard Shortcuts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Keyboard shortcuts, one on each line</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Close keyboard shortcuts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Already checking for updates.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Checking for updates.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Update available</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Version {newer} of {app} is available. You have {current}.
+
+Open the download page in your web browser?</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opening the download page for version {newer} in your web browser.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Version {newer} of {app} is available. You have {current}. The Updates section of the Settings tab has a link to download it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>You have the latest version, {current}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Could not check for updates. {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Updates</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This is version {current}. Version {newer} is available.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>This is version {current}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Download version {newer} from GitHub</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Yes, ask GitHub for the latest version number when the app starts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>No, only check when I press the button</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Check for updates when the app starts</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Check for updates now</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The wordlists could not be read.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Choose a wordlist to import</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>XML wordlists</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Imported the wordlist {name}. It is turned on.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} could not be imported: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>There are no wordlists to remove.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Remove the wordlist {name}? This can't be undone.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Remove the wordlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Removed the wordlist {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be removed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Wordlists change how words are spoken, to fix pronunciation or to keep what is read aloud suitable for a classroom. The text you see isn't changed, only what is spoken and saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Import a wordlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Installed Wordlists</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>No wordlists are installed.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>({count} entries)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Turned the wordlist {name} on.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Turned the wordlist {name} off.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be turned on.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The wordlist {name} could not be turned off.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Wordlist to remove</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Remove this wordlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>GitHub could not be reached. Check your internet connection</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no release has been published on GitHub yet</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>GitHub has had too many requests from this network. Try again later</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>GitHub refused the request (HTTP error {status})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>GitHub sent a reply that could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the latest release on GitHub has a version number this app doesn't understand</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the server</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no local AI system answered at {address}. Check that {server} is installed and running, and that this address on the Settings tab is right</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the local AI system sent a list of models that could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>could not encode the image</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the image could not be opened</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the image is larger than 100 MB</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the image could not be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this file is not a JPEG or JPEG XL image that can be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the image could not be decoded</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the local AI system has no models. Install one that understands images, such as with "ollama pull moondream", then choose it on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the local AI system has no models</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the local AI system sent a reply that could not be understood</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the model {model} could not describe the image: {error}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the model {model} gave no description. Choose one that understands images on the Settings tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a JPEG XL box is cut short</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the EXIF box is empty</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the EXIF box is cut short</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>malformed attribute</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>malformed attribute value</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>"{value}" is not true or false</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{what} is longer than {count} characters</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>XML error near byte {position}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>wordlists can't contain a DOCTYPE</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a file can contain only one wordlist element</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the name</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the wordlist element needs a name attribute</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the description</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>entry found outside a wordlist element</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>entry {number} has no match attribute</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a match</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>entry {number} has an empty match attribute</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a replacement</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>a wordlist can have at most {count} entries</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this file has no wordlist element, so it is not a wordlist</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the file is larger than 5 MB</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>wordlists must be saved as UTF-8</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Something went wrong. The debug log has the details.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Something went wrong</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Starting Ollama. This can take a moment.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Finished reading aloud.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped reading aloud.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Stopped saving. No file was written.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>there was nothing to save</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>(part {number} of {count})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The book was saved in {count} files, one for each chapter, {first} to {last}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The text was over {limit} characters, so it was saved in {count} parts, {first} to {last}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing was saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The existing {name} was left as it was.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>something inside me broke. The debug log has the details</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp isn't installed</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Installing whisper.cpp. This can take a few minutes.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>whisper.cpp was installed, yet its whisper-cli program is nowhere to be found</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Downloading the speech recognition model.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribing. This takes a while for a long recording.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Transcribing track {number} of {count} ({name}). This takes a while for a long recording.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>(Only its first two hours were transcribed.)</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>there were no tracks to transcribe</english>
+    <translated></translated>
+  </message>
+</translation>

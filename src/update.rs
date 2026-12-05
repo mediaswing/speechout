@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use serde_json::Value;
+use crate::i18n::{t, tf};
 
 /// Where people download new versions. The link the app shows is always this
 /// one, never an address from the reply.
@@ -77,20 +78,21 @@ pub fn latest() -> anyhow::Result<Version> {
         .get(LATEST_API)
         .header("Accept", "application/vnd.github+json")
         .call()
-        .context("GitHub could not be reached. Check your internet connection")?;
+        .context(t("GitHub could not be reached. Check your internet connection"))?;
     let status = reply.status().as_u16();
     match status {
         200..=299 => {}
-        404 => bail!("no release has been published on GitHub yet"),
-        403 | 429 => bail!("GitHub has had too many requests from this network. Try again later"),
-        _ => bail!("GitHub refused the request (HTTP error {status})"),
+        404 => bail!(t("no release has been published on GitHub yet")),
+        403 | 429 => bail!(t("GitHub has had too many requests from this network. Try again later")),
+        _ => bail!(tf("GitHub refused the request (HTTP error {status})", &[("status", &status)])),
+
     }
     let body: Value = reply
         .body_mut()
         .with_config()
         .limit(MAX_REPLY_BYTES)
         .read_json()
-        .context("GitHub sent a reply that could not be understood")?;
+        .context(t("GitHub sent a reply that could not be understood"))?;
     version_of(&body)
 }
 
@@ -98,7 +100,7 @@ fn version_of(release: &Value) -> anyhow::Result<Version> {
     release["tag_name"]
         .as_str()
         .and_then(Version::parse)
-        .context("the latest release on GitHub has a version number this app doesn't understand")
+        .context(t("the latest release on GitHub has a version number this app doesn't understand"))
 }
 
 /// The latest version, if it is newer than this one.

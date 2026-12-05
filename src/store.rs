@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::i18n::{t, tf};
 use crate::speech::Provider;
 use crate::wordlist::{self, Wordlist};
 
@@ -31,7 +32,8 @@ impl AiKind {
     pub fn label(self) -> &'static str {
         match self {
             AiKind::Ollama => "Ollama",
-            AiKind::OpenAiCompatible => "OpenAI-compatible server (LM Studio, llama.cpp, Jan)",
+            AiKind::OpenAiCompatible => t("OpenAI-compatible server (LM Studio, llama.cpp, Jan)"),
+
         }
     }
 
@@ -93,6 +95,9 @@ pub struct Settings {
     pub stitch_parts: bool,
     /// Play a sound when something works, fails, or opens a dialog box.
     pub play_sounds: bool,
+    /// The language code chosen on the Settings tab, such as `cy`. Empty
+    /// follows the computer's language.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -110,6 +115,7 @@ impl Default for Settings {
             check_updates: true,
             stitch_parts: false,
             play_sounds: true,
+            language: String::new(),
         }
     }
 }
@@ -141,14 +147,14 @@ pub fn default_db_path() -> PathBuf {
 impl Store {
     /// Opens the database at `path`, creating it and its folder if needed.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).with_context(|| format!("could not create {}", dir.display()))?;
+            if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).with_context(|| tf("could not create {path}", &[("path", &dir.display())]))?;
             crate::platform::restrict_dir_to_owner(dir);
         }
-        crate::platform::create_private_file(path).with_context(|| format!("could not create {}", path.display()))?;
-        let conn = Connection::open(path).with_context(|| format!("could not open {}", path.display()))?;
+        crate::platform::create_private_file(path).with_context(|| tf("could not create {path}", &[("path", &path.display())]))?;
+        let conn = Connection::open(path).with_context(|| tf("could not open {path}", &[("path", &path.display())]))?;
         let mut store = Self { conn, path: Some(path.to_owned()) };
-        store.prepare().with_context(|| format!("could not read {}", path.display()))?;
+        store.prepare().with_context(|| tf("could not read {path}", &[("path", &path.display())]))?;
         Ok(store)
     }
 
@@ -172,7 +178,7 @@ impl Store {
         self.conn.execute_batch("PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF;")?;
         let version: i32 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version > SCHEMA_VERSION {
-            bail!("it was made by a newer version of this app");
+            bail!(t("it was made by a newer version of this app"));
         }
         if version < 1 {
             self.conn.execute_batch(
@@ -233,6 +239,7 @@ impl Store {
         s.check_updates = self.get("check_updates")?.as_deref() != Some("0");
         s.stitch_parts = self.get("stitch_parts")?.as_deref() == Some("1");
         s.play_sounds = self.get("play_sounds")?.as_deref() != Some("0");
+        s.language = self.get("language")?.unwrap_or_default();
         Ok(s)
     }
 
@@ -258,7 +265,9 @@ impl Store {
         self.set("check_updates", if s.check_updates { "1" } else { "0" })?;
         self.set("stitch_parts", if s.stitch_parts { "1" } else { "0" })?;
         self.set("play_sounds", if s.play_sounds { "1" } else { "0" })?;
+        self.set("language", &s.language)?;
         tx.commit()?;
+
         Ok(())
     }
 
@@ -325,7 +334,8 @@ impl Store {
             params![list.name, xml],
         )?;
         if changed == 0 {
-            bail!("a wordlist called \"{}\" is already installed", list.name);
+            bail!(tf("a wordlist called \"{name}\" is already installed", &[("name", &list.name)]));
+
         }
         Ok(list.name)
     }
@@ -363,6 +373,7 @@ mod tests {
             check_updates: false,
             stitch_parts: true,
             play_sounds: false,
+            language: "cy".into(),
             ..Settings::default()
         };
         wanted.voices.insert(Provider::Deepgram.key().into(), "aura-2-thalia-en".into());

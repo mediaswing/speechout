@@ -28,7 +28,8 @@ impl Provider {
 
     pub fn label(self) -> &'static str {
         match self {
-            Provider::System => "System Voices",
+            Provider::System => crate::i18n::t("System Voices"),
+
             Provider::ElevenLabs => "ElevenLabs",
             Provider::OpenAi => "OpenAI TTS",
             Provider::Deepgram => "Deepgram Aura",

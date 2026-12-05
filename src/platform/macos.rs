@@ -23,9 +23,9 @@ pub fn system_voices() -> anyhow::Result<Vec<Voice>> {
         .arg("--voice=?")
         .stdin(Stdio::null())
         .output()
-        .context("could not run the macOS speech command")?;
+        .context(crate::i18n::t("could not run the macOS speech command"))?;
     if !output.status.success() {
-        bail!("the macOS speech command could not list voices");
+        bail!(crate::i18n::t("the macOS speech command could not list voices"));
     }
     Ok(parse_voice_list(&String::from_utf8_lossy(&output.stdout)))
 }
@@ -50,7 +50,7 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         .prefix("commonspeech-")
         .suffix(".wav")
         .tempfile()
-        .context("could not create a temporary audio file")?;
+        .context(crate::i18n::t("could not create a temporary audio file"))?;
     let mut command = Command::new(SAY);
     if !voice_id.is_empty() {
         // `--voice=NAME` keeps a name that begins with "-" from being read as an option.
@@ -65,16 +65,16 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = command.spawn().context("could not run the macOS speech command")?;
+    let mut child = command.spawn().context(crate::i18n::t("could not run the macOS speech command"))?;
     child
         .stdin
         .take()
-        .context("could not send text to the speech command")?
+        .context(crate::i18n::t("could not send text to the speech command"))?
         .write_all(without_embedded_commands(text).as_bytes())?;
     let result = child.wait_with_output()?;
     if !result.status.success() {
         log::warn!("say failed: {}", String::from_utf8_lossy(&result.stderr).trim());
-        bail!("the macOS speech command failed");
+        bail!(crate::i18n::t("the macOS speech command failed"));
     }
     Ok(std::fs::read(out.path())?)
 }
@@ -84,7 +84,7 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
         .prefix("commonspeech-")
         .suffix(".jpg")
         .tempfile()
-        .context("could not create a temporary image file")?;
+        .context(crate::i18n::t("could not create a temporary image file"))?;
     let status = Command::new(SIPS)
         .args(["-s", "format", "jpeg"])
         .arg(path)
@@ -94,9 +94,9 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .context("could not run the macOS image converter")?;
+        .context(crate::i18n::t("could not run the macOS image converter"))?;
     if !status.success() {
-        bail!("macOS could not convert this HEIC image");
+        bail!(crate::i18n::t("macOS could not convert this HEIC image"));
     }
     Ok(std::fs::read(out.path())?)
 }
@@ -138,8 +138,12 @@ pub fn whisper_installer() -> Option<crate::transcribe::whisper::Installer> {
     })
 }
 
-pub const WHISPER_HELP: &str = "whisper.cpp isn't installed. Install Homebrew from brew.sh and run \
-     \"brew install whisper-cpp\", or choose the whisper-cli program on the Settings tab";
+pub fn whisper_help() -> &'static str {
+    crate::i18n::t(
+        "whisper.cpp isn't installed. Install Homebrew from brew.sh and run \
+         \"brew install whisper-cpp\", or choose the whisper-cli program on the Settings tab",
+    )
+}
 
 #[cfg(test)]
 mod tests {

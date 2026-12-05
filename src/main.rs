@@ -3,6 +3,7 @@
 
 mod audio;
 mod document;
+mod i18n;
 mod id3;
 mod logging;
 mod package;
@@ -102,8 +103,14 @@ fn run_gui() -> ExitCode {
     // The settings say where the log goes, so they come first. If either can't
     // be opened, the app still runs and the status bar says what went wrong.
     let mut problems = Vec::new();
+    // The computer's language, until the settings say otherwise, so that a
+    // problem opening them is reported in it.
+    let system_language = i18n::set_language("");
     let store = store::Store::open(&store::default_db_path()).or_else(|e| {
-        problems.push(format!("Your settings could not be opened, so changes won't be saved: {e:#}."));
+        problems.push(i18n::tf(
+            "Your settings could not be opened, so changes won't be saved: {error}.",
+            &[("error", &format!("{e:#}"))],
+        ));
         store::Store::in_memory()
     });
     let store = match store {
@@ -114,14 +121,33 @@ fn run_gui() -> ExitCode {
         }
     };
     let settings = store.settings().unwrap_or_default();
+    if !settings.language.is_empty() {
+        if let Err(e) = i18n::set_language(&settings.language) {
+            problems.push(i18n::tf(
+                "The translation chosen on the Settings tab can't be used, so the app is in English: {error}",
+                &[("error", &worker::sentence(&e))],
+            ));
+        }
+    } else if let Err(e) = system_language {
+        problems.push(i18n::tf(
+            "The translation for this computer's language can't be used, so the app is in English: {error}",
+            &[("error", &worker::sentence(&e))],
+        ));
+    }
+
     let default_logs = store::data_dir().join("logs");
     let log_dir = settings.log_dir.clone().unwrap_or_else(|| default_logs.clone());
     if let Err(e) = logging::init(&log_dir) {
-        problems.push(format!("The debug log can't go in {}: {e:#}. Using the default folder.", log_dir.display()));
+        problems.push(i18n::tf(
+            "The debug log can't go in {path}: {error}. Using the default folder.",
+            &[("path", &log_dir.display()), ("error", &format!("{e:#}"))],
+        ));
         if let Err(e) = logging::init(&default_logs) {
             eprintln!("Could not start the debug log: {e:#}");
         }
     }
+    log::info!("Language: {}", i18n::current());
+
     for problem in &problems {
         log::warn!("{problem}");
     }

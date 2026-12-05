@@ -17,6 +17,7 @@ use anyhow::{Context, bail};
 
 pub use detect::Verdict;
 
+use crate::i18n::{t, tf};
 use crate::worker::Control;
 
 /// whisper.cpp hears audio at 16 kHz, so the analysis does too.
@@ -86,9 +87,6 @@ impl Transcript {
     }
 }
 
-/// Starts the note in a playlist's transcript under a track that couldn't be
-/// transcribed.
-const NOT_TRANSCRIBED: &str = "(Not transcribed: ";
 
 /// Adds one track's transcript, or why there isn't one, under its name.
 pub fn add_section(transcript: &mut String, name: &str, text: Result<&str, &str>) {
@@ -100,9 +98,8 @@ pub fn add_section(transcript: &mut String, name: &str, text: Result<&str, &str>
     match text {
         Ok(text) => transcript.push_str(text),
         Err(reason) => {
-            transcript.push_str(NOT_TRANSCRIBED);
-            transcript.push_str(reason.trim_end_matches('.'));
-            transcript.push_str(".)");
+            let reason = reason.trim_end_matches('.');
+            transcript.push_str(&tf("(Not transcribed: {reason}.)", &[("reason", &reason)]));
         }
     }
 }
@@ -111,7 +108,7 @@ pub fn add_section(transcript: &mut String, name: &str, text: Result<&str, &str>
 pub fn listen(track: &crate::playlist::Track) -> anyhow::Result<Heard> {
     let (samples, shortened) = decode_16k_mono(track.open()?);
     if samples.is_empty() {
-        bail!("no sound could be read from it");
+        bail!("{}", t("no sound could be read from it"));
     }
     let verdict = detect::judge(&samples);
     Ok(Heard { samples, verdict, shortened, made_here: track.made_here() })
@@ -204,8 +201,8 @@ impl MovingAverage {
 
 /// Writes 16 kHz mono 16-bit WAV, which every build of whisper.cpp can read.
 fn write_wav(samples: &[f32], path: &Path) -> anyhow::Result<()> {
-    let data_bytes = u32::try_from(samples.len() * 2).context("the audio is too long")?;
-    let mut w = BufWriter::new(std::fs::File::create(path).context("could not create a temporary audio file")?);
+    let data_bytes = u32::try_from(samples.len() * 2).context(t("the audio is too long"))?;
+    let mut w = BufWriter::new(std::fs::File::create(path).context(t("could not create a temporary audio file"))?);
     w.write_all(b"RIFF")?;
     w.write_all(&(36 + data_bytes).to_le_bytes())?;
     w.write_all(b"WAVEfmt ")?;
@@ -221,7 +218,7 @@ fn write_wav(samples: &[f32], path: &Path) -> anyhow::Result<()> {
     for s in samples {
         w.write_all(&((s.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16).to_le_bytes())?;
     }
-    w.flush().context("could not write a temporary audio file")?;
+    w.flush().context(t("could not write a temporary audio file"))?;
     Ok(())
 }
 
@@ -233,14 +230,14 @@ pub fn transcribe(
     control: &Control,
     progress: &dyn Fn(f32),
 ) -> anyhow::Result<Option<String>> {
-    let dir = tempfile::tempdir().context("could not create a temporary folder")?;
+    let dir = tempfile::tempdir().context(t("could not create a temporary folder"))?;
     let wav = dir.path().join("audio.wav");
     write_wav(samples, &wav)?;
     let Some(segments) = whisper::run(program, model, &wav, control, progress)? else {
         return Ok(None);
     };
     if segments.is_empty() {
-        bail!("whisper.cpp listened to the whole thing and didn't hear a single word");
+        bail!(t("whisper.cpp listened to the whole thing and didn't hear a single word"));
     }
     let at = |ms: u64| (ms as usize).saturating_mul(RATE as usize / 1000);
     let stretches: Vec<_> = segments.iter().map(|s| at(s.from_ms)..at(s.to_ms)).collect();
@@ -285,12 +282,17 @@ fn layout(segments: &[whisper::Segment], speakers: &[usize]) -> String {
             if current.is_some() {
                 out.push_str("\n\n");
             }
-            out.push_str(&format!("Speaker {} ({}): ", speaker + 1, clock(segment.from_ms)));
+            out.push_str(&format!("{} ({}): ", speaker_label(speaker + 1), clock(segment.from_ms)));
             current = Some(speaker);
         }
         out.push_str(&segment.text);
     }
     out
+}
+
+/// How the transcript names a voice: "Speaker 1", "Speaker 2" and so on.
+pub fn speaker_label(number: usize) -> String {
+    tf("Speaker {number}", &[("number", &number)])
 }
 
 /// A time such as 4:05, or 1:02:03 an hour or more in.
@@ -301,25 +303,30 @@ pub fn clock(ms: u64) -> String {
 
 /// Transcription failures are reported with some feeling, as asked for, but
 /// always followed by what actually went wrong and what to do about it.
-const OPENERS: [&str; 6] = [
-    "Well, that went brilliantly.",
-    "Oh, marvellous.",
-    "Splendid. Truly a triumph.",
-    "Ten out of ten for effort, nought for results.",
-    "And the award for most useless transcript goes to this one.",
-    "I tried. I really did. Well, a bit.",
-];
+fn openers() -> [&'static str; 6] {
+    [
+        t("Well, that went brilliantly."),
+        t("Oh, marvellous."),
+        t("Splendid. Truly a triumph."),
+        t("Ten out of ten for effort, nought for results."),
+        t("And the award for most useless transcript goes to this one."),
+        t("I tried. I really did. Well, a bit."),
+    ]
+}
 
 /// A sarcastic sentence saying why there is no transcript. `reason` should be
 /// a clause starting in lower case, as errors here are.
 pub fn sarcastic(reason: &str) -> String {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let opener = OPENERS[NEXT.fetch_add(1, Ordering::Relaxed) % OPENERS.len()];
+    let openers = openers();
+    let opener = openers[NEXT.fetch_add(1, Ordering::Relaxed) % openers.len()];
     let mut reason = reason.trim().to_owned();
     if !reason.ends_with(['.', '!', '?']) {
         reason.push('.');
     }
-    format!("{opener} No transcript, because {reason}")
+    tf("{opener} No transcript, because {reason}", &[("opener", &opener), ("reason", &reason)])
+
+
 }
 
 #[cfg(test)]
@@ -420,6 +427,8 @@ mod tests {
         let second = sarcastic("the model is missing.");
         assert_ne!(first.split(" No transcript").next(), second.split(" No transcript").next(), "it varies");
         assert!(second.ends_with("because the model is missing."));
+        assert!(sarcastic("why?").ends_with("because why?"), "no full stop after a question mark");
+
     }
 
     /// Transcribes a real recording with a real whisper.cpp and model:

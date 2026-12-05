@@ -21,6 +21,8 @@ terminal, and the name of the file that is installed.
 - **Plays MP3 files and transcribes speech in them**, on your own computer with
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp), naming each voice
   Speaker 1, Speaker 2 and so on.
+- **Speaks your language**: the app's buttons and messages are in English or
+  Welsh, and you can add other languages with a translation file of your own.
 
 ## Installing
 
@@ -103,6 +105,9 @@ gives no answer, the app tries your other models that understand images.
   key. Services that already have a key say so in the list. A **Sign up for**
   link under the box opens that service's sign-up page in your web browser.
 - **Appearance**: Standard, or High Contrast with white and yellow on black.
+- **Language** of the app's buttons and messages. Unless you choose one, it is
+  your computer's language if the app has a translation for it, and English if
+  not. See [Translations](#translations).
 - **Local AI system**, its **address**, and the **image description model**.
 - **Say where a geotagged photo was taken**.
 - **Folder for debug logs**.
@@ -200,6 +205,40 @@ F1 and F2 may need you to hold Fn as well.
 | Alt+Down (Option+Down on a Mac) | Open a dropdown's list; Alt+Up closes it |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Make everything larger or smaller, or reset it |
 
+## Translations
+
+The app's own words (its buttons, labels, messages and errors) can be in any
+language. The text of your documents, what the voices say, and the sentences the
+app makes from CSV tables stay as they are.
+
+Welsh (Cymraeg) is built in. It is a first draft that hasn't yet been checked by
+a fluent Welsh speaker, so corrections are welcome.
+
+To add a language:
+
+1. On the Settings tab, under **Language**, press **Save a template for a new
+   translation**. The template is also in the source, at
+   [`assets/translations/template.xml`](assets/translations/template.xml).
+2. Set the language code (such as `de` or `pt-BR`) and the language's own name
+   at the top, then put each translation in its `<translated>` element. Keep
+   every `{placeholder}` as it is; they can move within the sentence.
+3. Save the file, with any name ending `.xml`, in the `translations` folder
+   beside the settings database (see [Where your data goes](#where-your-data-goes)),
+   and choose the language on the Settings tab.
+
+```xml
+<translation language="de" name="Deutsch">
+  <message>
+    <english>Opening {name}.</english>
+    <translated>{name} wird geöffnet.</translated>
+  </message>
+</translation>
+```
+
+Anything left untranslated, or whose placeholders don't match the English, stays
+in English. A file for a language the app already has, such as `cy`, takes the
+place of the built-in translation, which is how to try out corrections.
+
 ## Where your data goes
 
 Everything the app remembers, including API keys, is in one SQLite database:
@@ -250,9 +289,21 @@ E2E_AUDIO=talk.mp3 cargo test real_transcription -- --ignored --nocapture   # ne
 E2E_CSV=table.csv cargo test real_csv -- --ignored --nocapture              # prints how a CSV file is read
 ```
 
-On Windows, HEIC photos use Windows' own codecs unless you build with
-`--features bundled-heif`, which needs libheif from vcpkg, as
-[the release workflow](.github/workflows/release.yml) shows.
+Text the app shows is written in English inside `t("…")`, or
+`tf("Opening {name}.", &[("name", &name)])` when it has values to fill in, so it
+can be translated. Tests check that the template and the built-in translations
+list exactly the texts in the code. After adding or changing any, run
+`UPDATE_TRANSLATIONS=1 cargo test i18n` to rewrite the template, then update
+`assets/translations/cy.xml`: the test lists what is missing.
+
+On Windows, libheif is built into the app to decode HEIC photos, so building
+needs it installed with [vcpkg](https://vcpkg.io/), with `VCPKG_ROOT` and
+`VCPKGRS_TRIPLET` set, as [the CI workflow](.github/workflows/ci.yml) shows:
+
+```
+vcpkg install "libheif[core,libde265]:x64-windows-static-md"
+```
+
 
 ### Layout
 
@@ -269,6 +320,8 @@ On Windows, HEIC photos use Windows' own codecs unless you build with
 | `src/transcribe/` | Telling speech from music, whisper.cpp, and telling speakers apart |
 | `src/wordlist.rs`, `wordlists/` | Wordlists and the examples |
 | `src/store.rs` | The SQLite database |
+| `src/i18n.rs`, `assets/translations/` | Translations, the built-in Welsh and the template |
+
 
 ### Making a release
 

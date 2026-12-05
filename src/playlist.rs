@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+use crate::i18n::{t, tf};
 
 /// The kinds of audio the player takes, alone or in a zip.
 pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "wav", "wma"];
@@ -80,15 +81,18 @@ fn is_zip_name(name: &str) -> bool {
 /// The audio files in a zip, in the order of their names, with numbers in
 /// them compared as numbers, so "Track 2" comes before "Track 10".
 pub fn tracks_in(zip: &Path) -> anyhow::Result<Vec<Track>> {
-    let file = std::fs::File::open(zip).context("the file could not be opened")?;
-    let mut archive = zip::ZipArchive::new(file).context("this zip file is damaged, or isn't a zip file")?;
+    let file = std::fs::File::open(zip).context(t("the file could not be opened"))?;
+    let mut archive = zip::ZipArchive::new(file).context(t("this zip file is damaged, or isn't a zip file"))?;
     if archive.len() > MAX_ENTRIES {
-        anyhow::bail!("this zip file holds more than {MAX_ENTRIES} files, which is too many for a playlist");
+        anyhow::bail!(tf(
+            "this zip file holds more than {count} files, which is too many for a playlist",
+            &[("count", &MAX_ENTRIES)],
+        ));
     }
     let mut tracks = Vec::new();
     for index in 0..archive.len() {
         // The raw entry, so its name can be read without a password.
-        let entry = archive.by_index_raw(index).context("this zip file is damaged")?;
+        let entry = archive.by_index_raw(index).context(t("this zip file is damaged"))?;
         let Ok(name) = entry.name() else { continue };
         let name = crate::wordlist::clean_display_text(&name);
         // macOS adds a "__MACOSX" folder and "._" files of its own, which
@@ -99,7 +103,11 @@ pub fn tracks_in(zip: &Path) -> anyhow::Result<Vec<Track>> {
             tracks.push(Track::Zipped { zip: zip.to_path_buf(), index, name });
         }
         if tracks.len() > MAX_TRACKS {
-            anyhow::bail!("this zip file holds more than {MAX_TRACKS} audio files, which is too many for a playlist");
+            anyhow::bail!(tf(
+                "this zip file holds more than {count} audio files, which is too many for a playlist",
+                &[("count", &MAX_TRACKS)],
+            ));
+
         }
     }
     tracks.sort_by(|a, b| natural_order(&a.name(), &b.name()));
@@ -108,22 +116,22 @@ pub fn tracks_in(zip: &Path) -> anyhow::Result<Vec<Track>> {
 
 /// Reads one entry of a zip into memory, refusing anything too large.
 fn read_entry(zip: &Path, index: usize) -> anyhow::Result<Vec<u8>> {
-    let file = std::fs::File::open(zip).context("the zip file could not be opened")?;
-    let mut archive = zip::ZipArchive::new(file).context("the zip file is damaged")?;
+    let file = std::fs::File::open(zip).context(t("the zip file could not be opened"))?;
+    let mut archive = zip::ZipArchive::new(file).context(t("the zip file is damaged"))?;
     let entry = archive.by_index(index).map_err(|e| match e {
         zip::result::ZipError::UnsupportedArchive(_) => {
-            anyhow::anyhow!("it is protected by a password or packed in a way that isn't supported, so unzip it first")
+            anyhow::anyhow!(t("it is protected by a password or packed in a way that isn't supported, so unzip it first"))
         }
-        e => anyhow::Error::new(e).context("the zip file is damaged"),
+        e => anyhow::Error::new(e).context(t("the zip file is damaged")),
     })?;
-    let too_large = || anyhow::anyhow!("it is too large to play from inside a zip file, so unzip it first");
+    let too_large = || anyhow::anyhow!(t("it is too large to play from inside a zip file, so unzip it first"));
     if entry.size() > MAX_TRACK_BYTES {
         return Err(too_large());
     }
     // The claim decides no more than a little of the memory set aside.
     let mut bytes = Vec::with_capacity(entry.size().min(16 << 20) as usize);
     // The size in the zip is only a claim, so the reading is limited too.
-    entry.take(MAX_TRACK_BYTES + 1).read_to_end(&mut bytes).context("the zip file is damaged")?;
+    entry.take(MAX_TRACK_BYTES + 1).read_to_end(&mut bytes).context(t("the zip file is damaged"))?;
     if bytes.len() as u64 > MAX_TRACK_BYTES {
         return Err(too_large());
     }

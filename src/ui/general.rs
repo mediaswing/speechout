@@ -8,6 +8,7 @@ use egui::{Key, Ui};
 use super::widgets::{RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area};
 use super::{App, JobKind, Loadable, Opened, shortcuts};
 use crate::document::{self, Document, FileKind};
+use crate::i18n::{t, tf};
 use crate::speech::{Provider, Voice};
 use crate::vision::LocalAi;
 use crate::worker::{self, Control, SpeechJob, display_name};
@@ -30,8 +31,8 @@ impl Source {
 
     fn label(self) -> &'static str {
         match self {
-            Source::File => "Read a File",
-            Source::FreeText => "Free Text",
+            Source::File => t("Read a File"),
+            Source::FreeText => t("Free Text"),
         }
     }
 }
@@ -98,8 +99,8 @@ impl App {
 
     pub(super) fn choose_file(&mut self) {
         let chosen = self.ask().pick_file(
-            "Choose a file to read or an image to describe",
-            "Documents and images",
+            t("Choose a file to read or an image to describe"),
+            t("Documents and images"),
             document::EXTENSIONS,
         );
         if let Some(path) = chosen {
@@ -115,15 +116,18 @@ impl App {
         self.source = Source::File;
         self.path_input = path.display().to_string();
         let Some(kind) = FileKind::of(&path) else {
-            self.set_error("This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.");
+            self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
         };
         let name = display_name(&path);
         self.load_id += 1;
         self.opened = None;
         self.after_loading = None;
-        let verb = if kind.is_image() { "Describing" } else { "Opening" };
-        self.set_info(format!("{verb} {name}."));
+        self.set_info(if kind.is_image() {
+            tf("Describing {name}.", &[("name", &name)])
+        } else {
+            tf("Opening {name}.", &[("name", &name)])
+        });
         self.loading = Some(name);
         let ai = LocalAi {
             kind: self.settings.ai_kind,
@@ -145,16 +149,21 @@ impl App {
                 let chapter_count = chapters.len();
                 let mut preview: String = text.chars().take(PREVIEW_CHARS).collect();
                 if preview.len() < text.len() {
-                    preview.push_str("\n\nThis box shows only the start of the text. All of it is read aloud and saved.");
+                    preview.push_str("\n\n");
+                    preview.push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
                 }
                 self.opened = Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
                 match after {
                     Some(JobKind::Speaking) => self.read_aloud(),
                     Some(JobKind::Saving) => self.save_as_mp3(),
-                    None if chapter_count > 1 => {
-                        self.set_success(format!("{name} is ready to read aloud: {words} words in {chapter_count} chapters."))
-                    }
-                    None => self.set_success(format!("{name} is ready to read aloud: {words} words.")),
+                    None if chapter_count > 1 => self.set_success(tf(
+                        "{name} is ready to read aloud: {words} words in {chapters} chapters.",
+                        &[("name", &name), ("words", &words), ("chapters", &chapter_count)],
+                    )),
+                    None => self.set_success(tf(
+                        "{name} is ready to read aloud: {words} words.",
+                        &[("name", &name), ("words", &words)],
+                    )),
                 }
             }
             Err(e) => self.set_error(format!("{name}: {e}")),
@@ -166,34 +175,42 @@ impl App {
         let (text, chapters) = match self.source {
             Source::File => {
                 if let Some(name) = &self.loading {
-                    return Err(format!("{name} is still being opened."));
+                    return Err(tf("{name} is still being opened.", &[("name", name)]));
                 }
                 let Some(opened) = &self.opened else {
-                    return Err("Choose a file first.".to_owned());
+                    return Err(t("Choose a file first.").to_owned());
                 };
                 (opened.text.clone(), opened.chapters.clone())
             }
             Source::FreeText => {
                 if self.free_text.trim().is_empty() {
-                    return Err("Type some text to read first.".to_owned());
+                    return Err(t("Type some text to read first.").to_owned());
                 }
                 (Arc::new(self.free_text.clone()), Arc::default())
             }
         };
         if self.job.is_some() {
-            return Err("Something is already being read or saved. Stop it first.".to_owned());
+            return Err(t("Something is already being read or saved. Stop it first.").to_owned());
         }
         let provider = self.settings.provider;
         let Some(voice) = self.current_voice() else {
             // If finding them failed earlier, this tries again.
             self.ensure_voices(provider);
-            return Err(format!("The {} voices aren't available yet. Try again in a moment.", provider.label()));
+            return Err(tf(
+                "The {service} voices aren't available yet. Try again in a moment.",
+                &[("service", &provider.label())],
+            ));
         };
         let key = match provider {
             Provider::System => String::new(),
             _ => match self.store.api_key(provider) {
                 Ok(Some(key)) => key,
-                _ => return Err(format!("Save an API key for {} on the Settings tab first.", provider.label())),
+                _ => {
+                    return Err(tf(
+                        "Save an API key for {service} on the Settings tab first.",
+                        &[("service", &provider.label())],
+                    ));
+                }
             },
         };
         let wordlists = self.wordlists.iter().filter(|w| w.enabled).map(|w| w.list.clone()).collect();
@@ -207,15 +224,17 @@ impl App {
         // It couldn't go ahead once the file is ready, and Escape would stop
         // what is running, so say so now rather than promise.
         if self.job.is_some() {
-            self.set_error("Something is already being read or saved. Stop it first.");
+            self.set_error(t("Something is already being read or saved. Stop it first."));
             return true;
         }
-        let what = match kind {
-            JobKind::Speaking => "read aloud",
-            JobKind::Saving => "saved as an MP3 file",
-        };
-        self.after_loading = Some(kind);
-        self.set_info(format!("{name} will be {what} when it is ready. Press Escape to stop."));
+        self.after_loading
+ = Some(kind);
+        self.set_info(match kind {
+            JobKind::Speaking => tf("{name} will be read aloud when it is ready. Press Escape to stop.", &[("name", &name)]),
+            JobKind::Saving => {
+                tf("{name} will be saved as an MP3 file when it is ready. Press Escape to stop.", &[("name", &name)])
+            }
+        });
         true
     }
 
@@ -230,7 +249,7 @@ impl App {
         let control = Arc::new(Control::default());
         self.job = Some((JobKind::Speaking, control.clone()));
         self.progress = 0.0;
-        self.set_info("Reading aloud.");
+        self.set_info(t("Reading aloud."));
         worker::speak(&self.rep, control, job);
     }
 
@@ -243,9 +262,10 @@ impl App {
             Err(e) => return self.set_error(e),
         };
         let opened = self.opened.as_ref().filter(|_| self.source == Source::File);
-        let stem = opened.map_or("speech", |o| o.name.rsplit_once('.').map_or(o.name.as_str(), |(s, _)| s));
+        let stem = opened.map_or(t("speech"), |o| o.name.rsplit_once('.').map_or(o.name.as_str(), |(s, _)| s));
         let suggested = format!("{stem}.mp3");
-        let Some(mut path) = self.ask().save_file("Save the speech as an MP3 file", &suggested, "MP3 audio", &["mp3"]) else {
+        let Some(mut path) = self.ask().save_file(t("Save the speech as an MP3 file"), &suggested, t("MP3 audio"), &["mp3"])
+        else {
             return;
         };
         // The save dialog asked about the name as typed, not with this added.
@@ -262,28 +282,28 @@ impl App {
         let existing: Vec<String> =
             outputs.iter().filter(|p| (added_extension || **p != path) && p.exists()).map(|p| display_name(p)).collect();
         if !existing.is_empty() {
+            let count = outputs.len();
             let parts = if job.by_chapter(self.settings.stitch_parts) {
-                format!("The book will be saved in {} files, one for each chapter. ", outputs.len())
-            } else if outputs.len() > 1 {
-                format!("The text is long, so it will be saved in {} parts. ", outputs.len())
+                tf("The book will be saved in {count} files, one for each chapter.", &[("count", &count)]) + " "
+            } else if count > 1 {
+                tf("The text is long, so it will be saved in {count} parts.", &[("count", &count)]) + " "
             } else {
                 String::new()
             };
-            let question = format!(
-                "{parts}{} already exist{}: {}.\n\nReplace {}?",
-                if existing.len() == 1 { "This file" } else { "These files" },
-                if existing.len() == 1 { "s" } else { "" },
-                existing.join(", "),
-                if existing.len() == 1 { "it" } else { "them" },
-            );
-            if !self.ask().confirm("Replace files?", &question) {
-                return self.set_info("Nothing was saved, so the existing files are as they were.");
+            let files = existing.join(", ");
+            let exists = if existing.len() == 1 {
+                tf("This file already exists: {files}.\n\nReplace it?", &[("files", &files)])
+            } else {
+                tf("These files already exist: {files}.\n\nReplace them?", &[("files", &files)])
+            };
+            if !self.ask().confirm(t("Replace files?"), &format!("{parts}{exists}")) {
+                return self.set_info(t("Nothing was saved, so the existing files are as they were."));
             }
         }
         let control = Arc::new(Control::default());
         self.job = Some((JobKind::Saving, control.clone()));
         self.progress = 0.0;
-        self.set_info(format!("Saving {}.", display_name(&path)));
+        self.set_info(tf("Saving {name}.", &[("name", &display_name(&path))]));
         worker::save_mp3(&self.rep, control, job, path, self.settings.stitch_parts);
     }
 
@@ -293,10 +313,10 @@ impl App {
                 let paused = !self.paused;
                 control.set_paused(paused);
                 self.paused = paused;
-                self.set_info(if paused { "Paused." } else { "Resumed." });
+                self.set_info(if paused { t("Paused.") } else { t("Resumed.") });
             }
-            Some((JobKind::Saving, _)) => self.set_error("Saving can't be paused, but it can be stopped."),
-            None => self.set_error("Nothing is being read aloud."),
+            Some((JobKind::Saving, _)) => self.set_error(t("Saving can't be paused, but it can be stopped.")),
+            None => self.set_error(t("Nothing is being read aloud.")),
         }
     }
 
@@ -304,28 +324,31 @@ impl App {
         if let Some((_, control)) = &self.job {
             control.request_stop();
             self.paused = false;
-            self.set_info("Stopping.");
+            self.set_info(t("Stopping."));
         } else if let Some(name) = self.loading.take() {
             // The work can't be interrupted, but its answer will be ignored.
             self.load_id += 1;
             self.after_loading = None;
-            self.set_info(format!("Stopped opening {name}."));
+            self.set_info(tf("Stopped opening {name}.", &[("name", &name)]));
         } else {
-            self.set_info("Nothing is being read aloud.");
+            self.set_info(t("Nothing is being read aloud."));
         }
     }
 
     /// A full-width progress bar. Screen readers get it as a progress indicator
     /// named "Progress", with a description of what is happening as its value.
     fn progress_bar(&self, ui: &mut Ui) {
+        let percent = format!("{:.0}", self.progress * 100.0);
         let (fraction, text) = match (&self.job, &self.loading) {
-            (Some((JobKind::Speaking, _)), _) if self.paused => (Some(self.progress), "Paused".to_owned()),
-            (Some((JobKind::Speaking, _)), _) => (Some(self.progress), format!("Reading aloud, {:.0}%", self.progress * 100.0)),
-            (Some((JobKind::Saving, _)), _) => (Some(self.progress), format!("Saving, {:.0}%", self.progress * 100.0)),
-            (None, Some(name)) => (None, format!("Opening {name}")),
-            (None, None) => (Some(0.0), "Nothing is happening".to_owned()),
+            (Some((JobKind::Speaking, _)), _) if self.paused => (Some(self.progress), t("Paused").to_owned()),
+            (Some((JobKind::Speaking, _)), _) => {
+                (Some(self.progress), tf("Reading aloud, {percent}%", &[("percent", &percent)]))
+            }
+            (Some((JobKind::Saving, _)), _) => (Some(self.progress), tf("Saving, {percent}%", &[("percent", &percent)])),
+            (None, Some(name)) => (None, tf("Opening {name}", &[("name", name)])),
+            (None, None) => (Some(0.0), t("Nothing is happening").to_owned()),
         };
-        progress_bar(ui, "progress", "Progress", fraction, &text);
+        progress_bar(ui, "progress", t("Progress"), fraction, &text);
     }
 
     fn voice_dropdown(&mut self, ui: &mut Ui) {
@@ -340,23 +363,23 @@ impl App {
         };
         let Some(voices) = voices else {
             let placeholder = match self.voices.get(&provider) {
-                Some(Loadable::Failed) => "No voices could be found",
-                _ => "Finding voices",
+                Some(Loadable::Failed) => t("No voices could be found"),
+                _ => t("Finding voices"),
             };
             let mut none = 0;
-            dropdown(ui, "voice", "Voice", &[placeholder.to_owned()], &mut none);
+            dropdown(ui, "voice", t("Voice"), &[placeholder.to_owned()], &mut none);
             return;
         };
         let system = provider == Provider::System;
         let mut names: Vec<String> = Vec::with_capacity(voices.len() + 1);
         if system {
-            names.push("The computer's default voice".to_owned());
+            names.push(t("The computer's default voice").to_owned());
         }
         names.extend(voices.iter().map(|v| v.name.clone()));
         let offset = usize::from(system);
         let current = self.current_voice().unwrap_or_default();
         let mut index = voices.iter().position(|v| v.id == current).map_or(0, |i| i + offset);
-        if dropdown(ui, "voice", "Voice", &names, &mut index) {
+        if dropdown(ui, "voice", t("Voice"), &names, &mut index) {
             let id = if system && index == 0 { String::new() } else { voices[index - offset].id.clone() };
             self.settings.voices.insert(provider.key().to_owned(), id);
             self.save_settings();
@@ -367,10 +390,10 @@ impl App {
     fn file_picker(&mut self, ui: &mut Ui) {
         let picker = path_field(
             ui,
-            "File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
+            t("File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it."),
             "file_path",
             &mut self.path_input,
-            "Choose a file",
+            t("Choose a file"),
             Some(&shortcuts::OPEN),
         );
         let field = picker.field;
@@ -378,7 +401,7 @@ impl App {
             field.request_focus();
             let typed = self.path_input.trim().to_owned();
             if typed.is_empty() {
-                self.set_error("Type the path of a file first.");
+                self.set_error(t("Type the path of a file first."));
             } else {
                 self.open_file(PathBuf::from(typed));
             }
@@ -389,51 +412,54 @@ impl App {
     }
 
     pub(super) fn general(&mut self, ui: &mut Ui) {
-        heading(ui, "General", 2);
+        heading(ui, t("General"), 2);
 
         let mut index = Source::ALL.iter().position(|s| *s == self.source).unwrap_or(0);
         let names: Vec<String> = Source::ALL.iter().map(|s| s.label().to_owned()).collect();
-        if dropdown(ui, "source", "What to read", &names, &mut index) {
+        if dropdown(ui, "source", t("What to read"), &names, &mut index) {
             self.source = Source::ALL[index];
         }
         match self.source {
             Source::File => self.file_picker(ui),
             Source::FreeText => {
-                editable_text_area(ui, "Free Text: type or paste the text to read aloud", "free_text", &mut self.free_text);
+                editable_text_area(ui, t("Free Text: type or paste the text to read aloud"), "free_text", &mut self.free_text);
             }
         }
 
         let providers = self.available_providers();
         let names: Vec<String> = providers.iter().map(|p| p.label().to_owned()).collect();
         let mut index = providers.iter().position(|p| *p == self.settings.provider).unwrap_or(0);
-        if dropdown(ui, "provider", "Speech Service", &names, &mut index) {
+        if dropdown(ui, "provider", t("Speech Service"), &names, &mut index) {
             let provider = providers[index];
             self.settings.provider = provider;
             self.ensure_voices(provider);
             self.save_settings();
             // Said here too, because the Tab key doesn't stop at the note below.
             if provider == Provider::System {
-                self.set_info("System voices stay on this computer.");
+                self.set_info(t("System voices stay on this computer."));
             } else {
-                self.set_info(format!("{} is a cloud service: the text is sent to it over the internet.", provider.label()));
+                self.set_info(tf(
+                    "{service} is a cloud service: the text is sent to it over the internet.",
+                    &[("service", &provider.label())],
+                ));
             }
         }
         if self.settings.provider != Provider::System {
-            ui.label(format!(
-                "{} is a cloud service: the text is sent to it over the internet. System voices stay on this computer.",
-                self.settings.provider.label()
+            ui.label(tf(
+                "{service} is a cloud service: the text is sent to it over the internet. System voices stay on this computer.",
+                &[("service", &self.settings.provider.label())],
             ));
         }
         self.voice_dropdown(ui);
 
-        let pause_label = if self.paused { "Resume" } else { "Pause" };
+        let pause_label = if self.paused { t("Resume") } else { t("Pause") };
         let pressed = button_row(
             ui,
             &[
-                RowButton { action: Action::Read, salt: "read", text: "Read Aloud", shortcut: Some(&shortcuts::READ) },
+                RowButton { action: Action::Read, salt: "read", text: t("Read Aloud"), shortcut: Some(&shortcuts::READ) },
                 RowButton { action: Action::Pause, salt: "pause", text: pause_label, shortcut: Some(&shortcuts::PAUSE) },
-                RowButton { action: Action::Stop, salt: "stop", text: "Stop", shortcut: Some(&shortcuts::STOP) },
-                RowButton { action: Action::Save, salt: "save", text: "Save as MP3", shortcut: Some(&shortcuts::SAVE) },
+                RowButton { action: Action::Stop, salt: "stop", text: t("Stop"), shortcut: Some(&shortcuts::STOP) },
+                RowButton { action: Action::Save, salt: "save", text: t("Save as MP3"), shortcut: Some(&shortcuts::SAVE) },
             ],
         );
         match pressed {
@@ -448,7 +474,8 @@ impl App {
         // Typed text is already on show in its own box above.
         if self.source == Source::File {
             let shown = self.opened.as_ref().map_or("", |o| o.preview.as_str());
-            text_area(ui, "Text that will be read aloud, before wordlists are applied", shown);
+            text_area(ui, t("Text that will be read aloud, before wordlists are applied"), shown);
+
         }
     }
 }
