@@ -9,6 +9,7 @@ mod logging;
 mod package;
 mod platform;
 mod playlist;
+mod saving;
 mod sounds;
 mod speech;
 mod store;

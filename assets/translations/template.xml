@@ -302,6 +302,38 @@
     <translated></translated>
   </message>
   <message>
+    <english>speech</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>(part {number} of {count})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>there was nothing to save</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Saved {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The book was saved in {count} files, one for each chapter, {first} to {last}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The text was over {limit} characters, so it was saved in {count} parts, {first} to {last}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Nothing was saved.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The existing {name} was left as it was.</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>the sound could not be decoded</english>
     <translated></translated>
   </message>
@@ -772,10 +804,6 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
-    <english>Saved {name}.</english>
-    <translated></translated>
-  </message>
-  <message>
     <english>{name} could not be saved.</english>
     <translated></translated>
   </message>
@@ -993,10 +1021,6 @@ Replace it?</english>
   </message>
   <message>
     <english>Reading aloud.</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>speech</english>
     <translated></translated>
   </message>
   <message>
@@ -1839,30 +1863,6 @@ Open the download page in your web browser?</english>
   </message>
   <message>
     <english>Stopped saving. No file was written.</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>there was nothing to save</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>(part {number} of {count})</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>The book was saved in {count} files, one for each chapter, {first} to {last}.</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>The text was over {limit} characters, so it was saved in {count} parts, {first} to {last}.</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>Nothing was saved.</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>The existing {name} was left as it was.</english>
     <translated></translated>
   </message>
   <message>
