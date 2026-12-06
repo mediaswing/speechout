@@ -13,6 +13,7 @@ mod sounds;
 mod speech;
 mod store;
 mod table;
+mod text;
 mod transcribe;
 mod ui;
 mod update;

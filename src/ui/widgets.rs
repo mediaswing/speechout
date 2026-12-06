@@ -171,9 +171,21 @@ pub fn password_field(ui: &mut Ui, label: &str, salt: &str, value: &mut String) 
     single_line_field(ui, label, salt, value, true)
 }
 
+/// Whether Enter was pressed in `field`, a single-line box, on this frame.
+/// egui takes the focus away from a box when Enter is pressed in it, so this
+/// gives it back, and the keyboard stays where it was.
+pub fn entered(ui: &Ui, field: &Response) -> bool {
+    let entered = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+    if entered {
+        field.request_focus();
+    }
+    entered
+}
+
 /// What [`path_field`] reports.
 pub struct PathField {
-    pub field: Response,
+    /// Enter was pressed in the box, as [`entered`] tells.
+    pub entered: bool,
     /// The button beside it was pressed.
     pub choose: bool,
 }
@@ -209,7 +221,7 @@ pub fn path_field(
                 ui.add_sized([ui.available_width(), CONTROL_HEIGHT], edit(value, salt, frame)).labelled_by(label.id);
             (field, full_button(ui, "choose", button, shortcut).clicked())
         };
-        PathField { field, choose }
+        PathField { entered: entered(ui, &field), choose }
     })
 }
 

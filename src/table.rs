@@ -17,6 +17,8 @@
 
 use anyhow::bail;
 
+use crate::text::capitalise;
+
 /// Months, for saying dates.
 const MONTHS: [&str; 12] = [
     "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
@@ -480,11 +482,6 @@ fn row_sentence(
         None => format!("Row {}", number + 1),
     };
     if parts.is_empty() { format!("{lead}.") } else { format!("{lead}: {}.", list(&parts)) }
-}
-
-fn capitalise(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
 #[cfg(test)]

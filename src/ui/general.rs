@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use egui::{Key, Ui};
+use egui::Ui;
 
 use super::widgets::{
     RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area,
@@ -12,8 +12,9 @@ use super::{App, JobKind, Loadable, Opened, shortcuts};
 use crate::document::{self, Document, FileKind};
 use crate::i18n::{t, tf};
 use crate::speech::{Provider, Voice};
+use crate::text::{display_name, without_extension};
 use crate::vision::LocalAi;
-use crate::worker::{self, Control, SpeechJob, display_name};
+use crate::worker::{self, Control, SpeechJob};
 
 /// How much of the text the text box shows. egui lays out the whole of a text
 /// box every time it changes, and screen readers are given all of it.
@@ -267,7 +268,7 @@ impl App {
             Err(e) => return self.set_error(e),
         };
         let opened = self.opened.as_ref().filter(|_| self.source == Source::File);
-        let stem = opened.map_or(t("speech"), |o| o.name.rsplit_once('.').map_or(o.name.as_str(), |(s, _)| s));
+        let stem = opened.map_or(t("speech"), |o| without_extension(&o.name));
         let suggested = format!("{stem}.mp3");
         let Some(mut path) =
             self.ask().save_file(t("Save the speech as an MP3 file"), &suggested, t("MP3 audio"), &["mp3"])
@@ -409,9 +410,7 @@ impl App {
             t("Choose a file"),
             Some(&shortcuts::OPEN),
         );
-        let field = picker.field;
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            field.request_focus();
+        if picker.entered {
             let typed = self.path_input.trim().to_owned();
             if typed.is_empty() {
                 self.set_error(t("Type the path of a file first."));

@@ -40,7 +40,7 @@ impl Track {
     /// Its name to show: the file's, or its path inside the zip.
     pub fn name(&self) -> String {
         match self {
-            Track::File(path) => crate::worker::display_name(path),
+            Track::File(path) => crate::text::display_name(path),
             Track::Zipped { name, .. } => name.clone(),
         }
     }

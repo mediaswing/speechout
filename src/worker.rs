@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::Context;
+use log::Level;
 
 use crate::audio::{self, Playback};
 use crate::document::{self, Chapter, Document, FileKind};
@@ -18,6 +19,7 @@ use crate::id3;
 use crate::playlist::Track;
 use crate::speech::{self, Provider, Voice};
 use crate::store::AiKind;
+use crate::text::{capitalise, display_name};
 use crate::transcribe::{self, Heard, Summary, Transcript, whisper};
 use crate::update::{self, Version};
 use crate::vision::{self, LocalAi};
@@ -96,20 +98,19 @@ fn panic_message() -> String {
 /// An error as a sentence for the status bar and screen readers.
 pub fn sentence(error: &anyhow::Error) -> String {
     let text = format!("{error:#}");
-    let mut chars = text.chars();
-    let mut out: String = match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => t("Something went wrong").to_owned(),
-    };
+    let mut out = if text.is_empty() { t("Something went wrong").to_owned() } else { capitalise(&text) };
     if !out.ends_with(['.', '!', '?']) {
         out.push('.');
     }
     out
 }
 
-fn logged<T>(what: &str, result: anyhow::Result<T>) -> Result<T, String> {
+/// A failure written to the log as "`what` failed", then made a sentence for
+/// the window. `Info` is for what often fails for no fault of the app's, such
+/// as having no local AI system or being offline.
+fn logged<T>(level: log::Level, what: &str, result: anyhow::Result<T>) -> Result<T, String> {
     result.map_err(|e| {
-        log::warn!("{what} failed: {e:#}");
+        log::log!(level, "{what} failed: {e:#}");
         sentence(&e)
     })
 }
@@ -241,10 +242,8 @@ impl SpeechJob {
 pub fn load_voices(rep: &Reporter, provider: Provider, key: String) {
     rep.spawn_or(
         move |rep| {
-            let voices = speech::list_voices(provider, &key).map_err(|e| {
-                log::warn!("Listing {} voices failed: {e:#}", provider.label());
-                sentence(&e)
-            });
+            let what = format!("Listing {} voices", provider.label());
+            let voices = logged(Level::Warn, &what, speech::list_voices(provider, &key));
             rep.send(Msg::Voices(provider, voices));
         },
         move || Msg::Voices(provider, Err(panic_message())),
@@ -254,10 +253,7 @@ pub fn load_voices(rep: &Reporter, provider: Provider, key: String) {
 pub fn list_models(rep: &Reporter, id: u64, kind: AiKind, address: String, requested: bool) {
     rep.spawn_or(
         move |rep| {
-            let models = vision::list_models(kind, &address).map_err(|e| {
-                log::info!("Listing local AI models failed: {e:#}");
-                sentence(&e)
-            });
+            let models = logged(Level::Info, "Listing local AI models", vision::list_models(kind, &address));
             rep.send(Msg::Models(id, models, requested));
         },
         move || Msg::Models(id, Err(panic_message()), requested),
@@ -269,10 +265,7 @@ pub fn list_models(rep: &Reporter, id: u64, kind: AiKind, address: String, reque
 pub fn check_for_update(rep: &Reporter, requested: bool) {
     rep.spawn_or(
         move |rep| {
-            let result = update::latest().map(update::newer).map_err(|e| {
-                log::info!("Checking for updates failed: {e:#}");
-                sentence(&e)
-            });
+            let result = logged(Level::Info, "Checking for updates", update::latest().map(update::newer));
             rep.send(Msg::Update(result, requested));
         },
         move || Msg::Update(Err(panic_message()), requested),
@@ -303,7 +296,7 @@ pub fn load_file(
         } else {
             document::read(&path, kind)
         };
-        rep.send(Msg::Loaded(id, logged("Opening the file", result)));
+        rep.send(Msg::Loaded(id, logged(Level::Warn, "Opening the file", result)));
         // Ollama wasn't running when the Settings tab asked for its models.
         if started.load(Ordering::SeqCst) {
             let models = vision::list_models(ai.kind, &ai.address).map_err(|e| sentence(&e));
@@ -572,11 +565,8 @@ pub fn hear(rep: &Reporter, id: u64, path: PathBuf) {
     rep.spawn_or(
         move |rep| {
             log::info!("Listening to an audio file");
-            let heard = transcribe::listen(&Track::File(path)).map(Arc::new).map_err(|e| {
-                log::warn!("Listening to an audio file failed: {e:#}");
-                sentence(&e)
-            });
-            rep.send(Msg::Heard(id, heard));
+            let heard = transcribe::listen(&Track::File(path)).map(Arc::new);
+            rep.send(Msg::Heard(id, logged(Level::Warn, "Listening to an audio file", heard)));
         },
         move || Msg::Heard(id, Err(panic_message())),
     );
@@ -594,10 +584,8 @@ pub fn hear_playlist(rep: &Reporter, id: u64, control: Arc<Control>, tracks: Vec
                     return;
                 }
                 rep.send(Msg::PlaylistHearing(id, i));
-                found.push(transcribe::listen(track).map(|heard| heard.summary()).map_err(|e| {
-                    log::warn!("Listening to a track of a playlist failed: {e:#}");
-                    sentence(&e)
-                }));
+                let heard = transcribe::listen(track).map(|heard| heard.summary());
+                found.push(logged(Level::Warn, "Listening to a track of a playlist", heard));
             }
             rep.send(Msg::PlaylistHeard(id, found));
         },
@@ -609,10 +597,7 @@ pub fn hear_playlist(rep: &Reporter, id: u64, control: Arc<Control>, tracks: Vec
 pub fn play(rep: &Reporter, id: u64, control: Arc<Control>, track: Track) {
     rep.spawn_or(
         move |rep| {
-            let result = run_play(&control, &track).map_err(|e| {
-                log::warn!("Playing an audio file failed: {e:#}");
-                sentence(&e)
-            });
+            let result = logged(Level::Warn, "Playing an audio file", run_play(&control, &track));
             rep.send(Msg::Played(id, result));
         },
         move || Msg::Played(id, Err(panic_message())),
@@ -760,13 +745,27 @@ fn run_transcribe(
     }
 }
 
-pub fn display_name(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Text to say in the system voice, with no wordlists, and not a book.
+    fn job(text: &str) -> SpeechJob {
+        SpeechJob {
+            text: Arc::new(text.to_owned()),
+            provider: Provider::System,
+            key: String::new(),
+            voice: String::new(),
+            wordlists: Vec::new(),
+            chapters: Arc::default(),
+        }
+    }
+
+    /// A reporter, and where what it reports arrives.
+    fn reporter() -> (Reporter, std::sync::mpsc::Receiver<Msg>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        (Reporter::new(tx, egui::Context::default()), rx)
+    }
 
     #[test]
     fn errors_become_sentences() {
@@ -780,21 +779,14 @@ mod tests {
         let list =
             crate::wordlist::parse(r#"<wordlist name="t"><entry match="Leicester" replace="Lester"/></wordlist>"#)
                 .unwrap();
-        let job = SpeechJob {
-            text: Arc::new("Leicester city.".to_owned()),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: vec![list],
-            chapters: Arc::default(),
-        };
-        assert_eq!(job.pieces().unwrap(), ["Lester city."]);
-        assert_eq!(*job.text, "Leicester city.");
+        let city = SpeechJob { wordlists: vec![list], ..job("Leicester city.") };
+        assert_eq!(city.pieces().unwrap(), ["Lester city."]);
+        assert_eq!(*city.text, "Leicester city.");
         let chapters = vec![
             Chapter { title: "One".into(), text: "Leicester.".into() },
             Chapter { title: "Two".into(), text: "Leicester again.".into() },
         ];
-        let book = SpeechJob { chapters: Arc::new(chapters), ..job };
+        let book = SpeechJob { chapters: Arc::new(chapters), ..city };
         assert_eq!(
             book.parts().unwrap(),
             [["Lester."], ["Lester again."]],
@@ -822,21 +814,13 @@ mod tests {
         let docx = dir.path().join("a.docx");
         crate::document::tests::docx(&docx, crate::document::tests::DOCX_XML);
         let text = document::read_text(&docx, FileKind::Docx).unwrap();
-        let job = SpeechJob {
-            text: Arc::new(text),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::default(),
-        };
-        let (tx, rx) = std::sync::mpsc::channel();
-        let rep = Reporter::new(tx, egui::Context::default());
+        let speech = job(&text);
+        let (rep, messages) = reporter();
         let out = dir.path().join("out.mp3");
-        assert_eq!(run_save(&rep, &Control::default(), &job, &out, false).unwrap(), Some(vec![out.clone()]));
+        assert_eq!(run_save(&rep, &Control::default(), &speech, &out, false).unwrap(), Some(vec![out.clone()]));
         let pcm = audio::decode(std::fs::read(&out).unwrap()).unwrap();
         assert!(pcm.samples.len() > pcm.rate as usize, "more than a second of speech");
-        assert!(rx.try_iter().any(|m| matches!(m, Msg::Progress(p) if p == 1.0)));
+        assert!(messages.try_iter().any(|m| matches!(m, Msg::Progress(p) if p == 1.0)));
     }
 
     /// Plays through the real speakers, so it only runs when asked for:
@@ -844,16 +828,7 @@ mod tests {
     #[test]
     #[ignore]
     fn real_read_aloud() {
-        let job = |text: &str| SpeechJob {
-            text: Arc::new(text.to_owned()),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::default(),
-        };
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let rep = Reporter::new(tx, egui::Context::default());
+        let (rep, _messages) = reporter();
         let control = Control::default();
         assert!(run_speech(&rep, &control, &job("Testing.")).unwrap(), "it reads to the end");
 
@@ -874,19 +849,12 @@ mod tests {
 
     #[test]
     fn long_text_is_split_into_parts() {
-        let job = SpeechJob {
-            text: Arc::new("A sentence of some length. ".repeat(400)),
-            provider: Provider::Deepgram,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::default(),
-        };
-        let parts = job.parts().unwrap();
+        let long = SpeechJob { provider: Provider::Deepgram, ..job(&"A sentence of some length. ".repeat(400)) };
+        let parts = long.parts().unwrap();
         assert_eq!(parts.len(), 3);
         assert!(parts.iter().all(|p| p.join(" ").chars().count() <= speech::PART_CHARS));
         assert!(parts.iter().flatten().all(|piece| piece.chars().count() <= 1900));
-        let short = SpeechJob { text: Arc::new("Short.".to_owned()), ..job };
+        let short = SpeechJob { text: Arc::new("Short.".to_owned()), ..long };
         assert_eq!(short.parts().unwrap(), [["Short."]]);
     }
 
@@ -914,16 +882,9 @@ mod tests {
             .iter()
             .map(|t| Chapter { title: (*t).into(), text: "Words.".repeat(2000) })
             .collect();
-        let job = SpeechJob {
-            text: Arc::new("Whole book.".into()),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::new(chapters),
-        };
-        assert!(job.by_chapter(false));
-        let names: Vec<PathBuf> = job.output_paths(&path, false).unwrap();
+        let book = SpeechJob { chapters: Arc::new(chapters), ..job("Whole book.") };
+        assert!(book.by_chapter(false));
+        let names: Vec<PathBuf> = book.output_paths(&path, false).unwrap();
         let dir = Path::new("dir");
         assert_eq!(
             names,
@@ -935,10 +896,10 @@ mod tests {
             ],
             "one per chapter however long, whatever is in the titles"
         );
-        let outputs = job.outputs(&path, false).unwrap();
+        let outputs = book.outputs(&path, false).unwrap();
         assert_eq!(outputs[1].tag, id3::chapter_tag("Part One: The Sea?", "Old Man", 2, 4));
-        assert_eq!(job.output_paths(&path, true).unwrap(), std::slice::from_ref(&path), "stitched, it is one file");
-        assert!(!job.by_chapter(true));
+        assert_eq!(book.output_paths(&path, true).unwrap(), std::slice::from_ref(&path), "stitched, it is one file");
+        assert!(!book.by_chapter(true));
         assert_eq!(
             saved_message(&names, None, true),
             "The book was saved in 4 files, one for each chapter, Old Man 01 - Dedication.mp3 to Old Man 04 - The End.mp3."
@@ -958,17 +919,9 @@ mod tests {
     fn long_text_saves_several_files() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("long.mp3");
-        let job = SpeechJob {
-            text: Arc::new("Words. ".repeat(700)),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::default(),
-        };
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let rep = Reporter::new(tx, egui::Context::default());
-        let saved = run_save(&rep, &Control::default(), &job, &out, false).unwrap().unwrap();
+        let speech = job(&"Words. ".repeat(700));
+        let (rep, _messages) = reporter();
+        let saved = run_save(&rep, &Control::default(), &speech, &out, false).unwrap().unwrap();
         assert_eq!(saved, [part_path(&out, 1, 2), part_path(&out, 2, 2)]);
         assert!(saved.iter().all(|p| p.exists()));
         assert!(!out.exists());
@@ -979,8 +932,7 @@ mod tests {
     /// seconds of sound it makes.
     fn save_tones(parts: &[&[&str]], path: &Path, stitch: bool) -> anyhow::Result<Option<Vec<PathBuf>>> {
         let parts: Vec<Vec<String>> = parts.iter().map(|p| p.iter().map(|s| (*s).to_owned()).collect()).collect();
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let rep = Reporter::new(tx, egui::Context::default());
+        let (rep, _messages) = reporter();
         let outputs = outputs(path, parts.len(), stitch, &[]);
         save_parts(&rep, &Control::default(), &parts, &outputs, |piece| {
             let seconds: usize = piece.parse().map_err(|_| anyhow::anyhow!("the voice failed"))?;
@@ -1073,19 +1025,11 @@ mod tests {
     fn stopping_writes_no_file() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("out.mp3");
-        let job = SpeechJob {
-            text: Arc::new("Words.".to_owned()),
-            provider: Provider::System,
-            key: String::new(),
-            voice: String::new(),
-            wordlists: Vec::new(),
-            chapters: Arc::default(),
-        };
+        let speech = job("Words.");
         let control = Control::default();
         control.request_stop();
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let rep = Reporter::new(tx, egui::Context::default());
-        assert!(run_save(&rep, &control, &job, &out, true).unwrap().is_none());
+        let (rep, _messages) = reporter();
+        assert!(run_save(&rep, &control, &speech, &out, true).unwrap().is_none());
         assert!(!out.exists());
     }
 }

@@ -11,14 +11,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use egui::{Key, Ui};
+use egui::Ui;
 
 use super::widgets::{RowButton, button_row, full_button, heading, path_field, progress_bar, text_area};
 use super::{App, shortcuts};
 use crate::i18n::{t, tf};
 use crate::playlist::{self, Track};
+use crate::text::{capitalise, display_name, without_extension};
 use crate::transcribe::{Heard, Summary, Transcript, clock, sarcastic, speaker_label, whisper};
-use crate::worker::{self, Control, ToTranscribe, TranscribeJob, display_name};
+use crate::worker::{self, Control, ToTranscribe, TranscribeJob};
 
 /// What the file dialog offers: audio, and zips of it.
 const PICK_EXTENSIONS: &[&str] = &["mp3", "wav", "wma", "zip"];
@@ -572,8 +573,7 @@ impl App {
         if self.audio.transcript.is_empty() {
             return self.set_error(t("There's no transcript to save yet."));
         }
-        let stem = self.audio.name.rsplit_once('.').map_or(self.audio.name.as_str(), |(s, _)| s);
-        let suggested = tf("{name} transcript.txt", &[("name", &stem)]);
+        let suggested = tf("{name} transcript.txt", &[("name", &without_extension(&self.audio.name))]);
         let Some(mut path) = self.ask().save_file(t("Save the transcript"), &suggested, t("Text"), &["txt"]) else {
             return;
         };
@@ -665,9 +665,7 @@ impl App {
             t("Choose an audio file"),
             Some(&shortcuts::OPEN),
         );
-        let field = picker.field;
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            field.request_focus();
+        if picker.entered {
             let typed = self.audio.path_input.trim().to_owned();
             if typed.is_empty() {
                 self.set_error(t("Type the path of an audio file first."));
@@ -735,12 +733,6 @@ fn first_sentence(stage: &str) -> &str {
     let after_name = stage.rfind(')').map_or(0, |i| i + 1);
     let end = stage[after_name..].find(". ").map_or(stage.len(), |i| after_name + i);
     stage[..end].trim_end_matches('.')
-}
-
-/// The text with its first letter a capital, to start a sentence.
-fn capitalise(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 /// Used by the Settings tab, so it can say what is installed.

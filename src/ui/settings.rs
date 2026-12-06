@@ -4,10 +4,11 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{Key, Ui};
+use egui::Ui;
 
 use super::widgets::{
-    dropdown, dropdown_with_button, full_button, full_checkbox, heading, password_field, path_field, text_field,
+    dropdown, dropdown_with_button, entered, full_button, full_checkbox, heading, password_field, path_field,
+    text_field,
 };
 use super::{App, Loadable, appearance, shortcuts};
 use crate::i18n::{self, t, tf};
@@ -285,8 +286,7 @@ impl App {
             "ai_address",
             &mut self.ai_address_input,
         );
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            field.request_focus();
+        if entered(ui, &field) {
             self.refresh_models();
         }
 
@@ -359,9 +359,7 @@ impl App {
             t("Choose the whisper.cpp program"),
             None,
         );
-        let field = picker.field;
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            field.request_focus();
+        if picker.entered {
             let typed = self.whisper_input.clone();
             self.set_whisper_program(&typed);
         }
@@ -396,9 +394,7 @@ impl App {
             t("Choose the folder for debug logs"),
             None,
         );
-        let field = picker.field;
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            field.request_focus();
+        if picker.entered {
             let typed = PathBuf::from(self.log_dir_input.trim());
             self.set_log_dir(&typed);
         }

@@ -7,8 +7,9 @@ use egui::Ui;
 use super::App;
 use super::widgets::{dropdown_with_button, full_button, full_checkbox, heading};
 use crate::i18n::{t, tf};
+use crate::text::display_name;
 use crate::wordlist;
-use crate::worker::{display_name, sentence};
+use crate::worker::sentence;
 
 impl App {
     fn reload_wordlists(&mut self) {
