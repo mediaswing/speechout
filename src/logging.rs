@@ -97,12 +97,7 @@ fn rotate(dir: &Path) {
 /// as document names can be sensitive. A symbolic link in place of the log is
 /// refused, so writing can't be redirected onto another file.
 fn open_log(dir: &Path, fresh: bool) -> anyhow::Result<(File, PathBuf)> {
-    if !dir.is_absolute() {
-        bail!(tf(
-            "the log folder must be a full path, such as {path}",
-            &[("path", &crate::store::data_dir().join("logs").display())],
-        ));
-    }
+    require_full_path(dir)?;
     std::fs::create_dir_all(dir)
         .with_context(|| tf("could not create the folder {path}", &[("path", &dir.display())]))?;
     let path = dir.join(LOG_FILE);
@@ -119,6 +114,18 @@ fn open_log(dir: &Path, fresh: bool) -> anyhow::Result<(File, PathBuf)> {
     let file = std::fs::OpenOptions::new().append(true).open(&path).with_context(cannot_write)?;
 
     Ok((file, path))
+}
+
+/// A log folder given as a relative path would be wherever the app happened
+/// to be started from, so it is refused.
+fn require_full_path(dir: &Path) -> anyhow::Result<()> {
+    if !dir.is_absolute() {
+        bail!(tf(
+            "the log folder must be a full path, such as {path}",
+            &[("path", &crate::store::data_dir().join("logs").display())],
+        ));
+    }
+    Ok(())
 }
 
 /// The folder with symbolic links and `..` resolved, so that different paths
@@ -144,6 +151,8 @@ pub fn init(dir: &Path) -> anyhow::Result<PathBuf> {
 /// Moves the log to `dir`, where it begins a new log unless this run has
 /// logged there before. If that fails, the log stays where it was.
 pub fn set_dir(dir: &Path) -> anyhow::Result<PathBuf> {
+    // Before `folder_key`, which creates the folder.
+    require_full_path(dir)?;
     let Ok(mut dirs) = LOGGER.dirs.lock() else { bail!(t("the log is unavailable")) };
     let same = folder_key(dir);
     let fresh = !dirs.contains(&same);

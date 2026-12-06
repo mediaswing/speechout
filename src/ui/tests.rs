@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -1145,6 +1145,7 @@ fn the_log_folder_can_be_changed_from_the_keyboard_and_a_dialog() {
     type_text(&mut h, "relative/path");
     press(&mut h, Key::Enter);
     assert!(status(&h).contains("was not moved"), "{}", status(&h));
+    assert!(!Path::new("relative/path").exists(), "a refused folder isn't made");
     assert_eq!(saved_settings(&h).log_dir, Some(chosen));
 }
 

@@ -134,15 +134,15 @@
     <translated></translated>
   </message>
   <message>
-    <english>the log folder must be a full path, such as {path}</english>
-    <translated></translated>
-  </message>
-  <message>
     <english>could not create the folder {path}</english>
     <translated></translated>
   </message>
   <message>
     <english>{path} is not an ordinary file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the log folder must be a full path, such as {path}</english>
     <translated></translated>
   </message>
   <message>
