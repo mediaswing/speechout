@@ -86,6 +86,18 @@
     <translated></translated>
   </message>
   <message>
+    <english>this PPTX file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this PPTX file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this PPTX file has no slides in it</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>this EPUB file is damaged</english>
     <translated></translated>
   </message>
@@ -964,7 +976,7 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
-    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
     <translated></translated>
   </message>
   <message>
@@ -1120,7 +1132,7 @@ Replace them?</english>
     <translated></translated>
   </message>
   <message>
-    <english>File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <english>File to read (PDF, TXT, DOCX, PPTX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
     <translated></translated>
   </message>
   <message>

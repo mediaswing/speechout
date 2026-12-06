@@ -85,6 +85,18 @@
     <translated>mae'r ffeil DOCX hon yn rhy fawr i'w darllen</translated>
   </message>
   <message>
+    <english>this PPTX file is damaged</english>
+    <translated>mae'r ffeil PPTX hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this PPTX file has no slides in it</english>
+    <translated>does dim sleidiau yn y ffeil PPTX hon</translated>
+  </message>
+  <message>
+    <english>this PPTX file is too large to read</english>
+    <translated>mae'r ffeil PPTX hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
     <english>this EPUB file is damaged</english>
     <translated>mae'r ffeil EPUB hon wedi'i difrodi</translated>
   </message>
@@ -905,8 +917,8 @@ Rhoi hon yn ei lle?</translated>
     <translated>Dogfennau a delweddau</translated>
   </message>
   <message>
-    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
-    <translated>Does dim modd darllen y math hwn o ffeil. Dewiswch ffeil PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF neu HEIC.</translated>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <translated>Does dim modd darllen y math hwn o ffeil. Dewiswch ffeil PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF neu HEIC.</translated>
   </message>
   <message>
     <english>Describing {name}.</english>
@@ -1069,8 +1081,8 @@ Rhoi'r rhain yn eu lle?</translated>
     <translated>Llais rhagosodedig y cyfrifiadur</translated>
   </message>
   <message>
-    <english>File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
-    <translated>Ffeil i'w darllen (PDF, TXT, DOCX, EPUB neu CSV) neu ddelwedd i'w disgrifio (JPEG, JPEG XL, HEIF neu HEIC). Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+    <english>File to read (PDF, TXT, DOCX, PPTX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Ffeil i'w darllen (PDF, TXT, DOCX, PPTX, EPUB neu CSV) neu ddelwedd i'w disgrifio (JPEG, JPEG XL, HEIF neu HEIC). Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
   </message>
   <message>
     <english>Choose a file</english>

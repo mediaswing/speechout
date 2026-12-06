@@ -167,7 +167,7 @@ impl App {
         self.general.source = Source::File;
         self.general.path_input = path.display().to_string();
         let Some(kind) = FileKind::of(&path) else {
-            self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file."));
+            self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
         };
         let name = display_name(&path);
@@ -463,7 +463,7 @@ impl App {
         let picker = path_field(
             ui,
             t(
-                "File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
+                "File to read (PDF, TXT, DOCX, PPTX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
             ),
             "file_path",
             &mut self.general.path_input,

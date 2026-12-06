@@ -1,4 +1,4 @@
-//! Getting the text out of PDF, TXT, DOCX, EPUB and CSV files. Files are untrusted: sizes
+//! Getting the text out of PDF, TXT, DOCX, PPTX, EPUB and CSV files. Files are untrusted: sizes
 //! are limited before anything is read or unpacked, so a small file can't
 //! expand to fill the memory, and a crash in the PDF parser is contained.
 
@@ -17,6 +17,8 @@ const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 const MAX_DOCX_XML_BYTES: u64 = 256 * 1024 * 1024;
 /// The most an EPUB's parts may unpack to, all together.
 const MAX_EPUB_XML_BYTES: u64 = 256 * 1024 * 1024;
+/// The most a PPTX's parts may unpack to, all together.
+const MAX_PPTX_XML_BYTES: u64 = 256 * 1024 * 1024;
 
 /// What a chosen file holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +26,8 @@ pub enum FileKind {
     Pdf,
     Txt,
     Docx,
+    /// A presentation: its slides' text, in the order they are shown.
+    Pptx,
     /// An ebook: XHTML chapters in a zip, read in the book's order.
     Epub,
     /// A table, read a row at a time by `crate::table`.
@@ -41,6 +45,7 @@ impl FileKind {
             "pdf" => Some(FileKind::Pdf),
             "txt" => Some(FileKind::Txt),
             "docx" => Some(FileKind::Docx),
+            "pptx" => Some(FileKind::Pptx),
             "epub" => Some(FileKind::Epub),
             "csv" => Some(FileKind::Csv),
             "jpg" | "jpeg" => Some(FileKind::Jpeg),
@@ -56,7 +61,7 @@ impl FileKind {
 }
 
 /// The extensions offered in the file picker.
-pub const EXTENSIONS: &[&str] = &["pdf", "txt", "docx", "epub", "csv", "jpg", "jpeg", "heic", "heif", "jxl"];
+pub const EXTENSIONS: &[&str] = &["pdf", "txt", "docx", "pptx", "epub", "csv", "jpg", "jpeg", "heic", "heif", "jxl"];
 
 /// A document's text, and its chapters if it is a book that has them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -81,7 +86,7 @@ pub struct Chapter {
     pub text: String,
 }
 
-/// Reads the text of a PDF, TXT, DOCX or EPUB file, or a CSV file's table as
+/// Reads the text of a PDF, TXT, DOCX, PPTX or EPUB file, or a CSV file's table as
 /// sentences to read aloud.
 #[cfg(test)]
 pub fn read_text(path: &Path, kind: FileKind) -> anyhow::Result<String> {
@@ -97,6 +102,7 @@ pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
         FileKind::Pdf => Document::plain(read_pdf(path)?),
         FileKind::Txt => Document::plain(decode_text(&std::fs::read(path).context(t("the file could not be read"))?)),
         FileKind::Docx => Document::plain(read_docx(path)?),
+        FileKind::Pptx => Document::plain(read_pptx(path)?),
         FileKind::Epub => read_epub(path)?,
         FileKind::Csv => Document::plain(crate::table::speakable(&decode_text(
             &std::fs::read(path).context(t("the file could not be read"))?,
@@ -168,18 +174,7 @@ fn docx_text(xml: &str) -> anyhow::Result<String> {
                 _ => {}
             },
             Event::Text(t) if in_text => out.push_str(&t.xml10_content()),
-            Event::GeneralRef(r) if in_text => {
-                let name: &str = &r;
-                let entity = match name {
-                    "amp" => Some('&'),
-                    "lt" => Some('<'),
-                    "gt" => Some('>'),
-                    "apos" => Some('\''),
-                    "quot" => Some('"'),
-                    _ => r.resolve_char_ref().ok().flatten(),
-                };
-                out.extend(entity);
-            }
+            Event::GeneralRef(r) if in_text => out.extend(xml_entity(&r)),
             Event::Eof => break,
             _ => {}
         }
@@ -187,27 +182,156 @@ fn docx_text(xml: &str) -> anyhow::Result<String> {
     Ok(out)
 }
 
-/// An EPUB's open zip, and how much more of it may be unpacked.
-struct Epub {
-    archive: zip::ZipArchive<std::fs::File>,
-    budget: u64,
+/// What one of XML's own entities, such as `&amp;` or `&#8217;`, stands for.
+/// Office files declare no others.
+fn xml_entity(r: &quick_xml::events::BytesRef) -> Option<char> {
+    let name: &str = r;
+    match name {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "apos" => Some('\''),
+        "quot" => Some('"'),
+        _ => r.resolve_char_ref().ok().flatten(),
+    }
 }
 
-impl Epub {
-    /// One part of the book, as text. `None` if the book has no such part.
+/// A presentation's slides in the order they are shown, a blank line between
+/// each. Hidden slides aren't read.
+fn read_pptx(path: &Path) -> anyhow::Result<String> {
+    let file = std::fs::File::open(path).context(t("the file could not be opened"))?;
+    let archive = zip::ZipArchive::new(file).context(t("this PPTX file is damaged"))?;
+    let mut pptx = Parts {
+        archive,
+        budget: MAX_PPTX_XML_BYTES,
+        damaged: t("this PPTX file is damaged"),
+        too_large: t("this PPTX file is too large to read"),
+    };
+    const PRESENTATION: &str = "ppt/presentation.xml";
+    let presentation = pptx.part(PRESENTATION)?.context(t("this PPTX file has no slides in it"))?;
+    let rels = pptx.part("ppt/_rels/presentation.xml.rels")?.context(t("this PPTX file has no slides in it"))?;
+    let targets = relationships(&rels).context(pptx.damaged)?;
+    let mut out = String::new();
+    for id in slide_ids(&presentation).context(pptx.damaged)? {
+        let Some((name, _)) = targets.get(&id).and_then(|target| epub_resolve(PRESENTATION, target)) else {
+            log::warn!("PPTX slide {id} has no part");
+            continue;
+        };
+        let Some(xml) = pptx.part(&name)? else {
+            log::warn!("PPTX slide {name} is missing");
+            continue;
+        };
+        if let Some(text) = slide_text(&xml).context(pptx.damaged)? {
+            out.push_str(&text);
+            out.push_str("\n\n");
+        }
+    }
+    Ok(out)
+}
+
+/// The relationship ids of the slides, in the order they are shown, from
+/// `ppt/presentation.xml`.
+fn slide_ids(xml: &str) -> anyhow::Result<Vec<String>> {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    let mut ids = Vec::new();
+    loop {
+        match reader.read_event()? {
+            Event::DocType(_) => bail!("a DOCTYPE in an Office file"),
+            // `r:id`, the relationship, not the slide's own number in `id`.
+            Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "sldId" => ids.extend(
+                e.attributes()
+                    .flatten()
+                    .find(|a| a.key.prefix().is_some() && a.key.local_name().as_ref() == "id")
+                    .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
+                    .map(|v| v.into_owned()),
+            ),
+            Event::Eof => return Ok(ids),
+            _ => {}
+        }
+    }
+}
+
+/// Each relationship's id and target, from a `.rels` part.
+fn relationships(xml: &str) -> anyhow::Result<HashMap<String, String>> {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    let mut targets = HashMap::new();
+    loop {
+        match reader.read_event()? {
+            Event::DocType(_) => bail!("a DOCTYPE in an Office file"),
+            Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "Relationship" => {
+                if let (Some(id), Some(target)) = (attribute(&e, "Id"), attribute(&e, "Target")) {
+                    targets.insert(id, target);
+                }
+            }
+            Event::Eof => return Ok(targets),
+            _ => {}
+        }
+    }
+}
+
+/// A slide's words, a line for each paragraph, in the order its shapes are
+/// drawn; a table is read a cell at a time. The slide number, date and footer
+/// aren't read, as they would be the same on every slide. `None` if the slide
+/// is hidden.
+fn slide_text(xml: &str) -> anyhow::Result<Option<String>> {
+    const REPEATED: &[&str] = &["sldNum", "dt", "ftr"];
+    let mut reader = quick_xml::Reader::from_str(xml);
+    let mut out = String::new();
+    let (mut in_text, mut skip) = (false, false);
+    loop {
+        match reader.read_event()? {
+            Event::DocType(_) => bail!("a DOCTYPE in an Office file"),
+            Event::Start(e) => match e.local_name().as_ref() {
+                "sld" if attribute(&e, "show").is_some_and(|s| s == "0" || s == "false") => return Ok(None),
+                "sp" => skip = false,
+                "ph" => skip = attribute(&e, "type").is_some_and(|t| REPEATED.contains(&t.as_str())),
+                "t" => in_text = true,
+                _ => {}
+            },
+            Event::Empty(e) => match e.local_name().as_ref() {
+                "ph" => skip = attribute(&e, "type").is_some_and(|t| REPEATED.contains(&t.as_str())),
+                "br" if !skip => out.push('\n'),
+                _ => {}
+            },
+            Event::End(e) => match e.local_name().as_ref() {
+                "t" => in_text = false,
+                "p" if !skip && !out.is_empty() && !out.ends_with('\n') => out.push('\n'),
+                "sp" => skip = false,
+                _ => {}
+            },
+            Event::Text(text) if in_text && !skip => out.push_str(&text.xml10_content()),
+            Event::GeneralRef(r) if in_text && !skip => out.extend(xml_entity(&r)),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(Some(out.trim_end().to_owned()))
+}
+
+/// An EPUB's or PPTX's open zip, how much more of it may be unpacked, and
+/// what to say if it can't be.
+struct Parts {
+    archive: zip::ZipArchive<std::fs::File>,
+    budget: u64,
+    damaged: &'static str,
+    too_large: &'static str,
+}
+
+impl Parts {
+    /// One part of the file, as text. `None` if the file has no such part.
     fn part(&mut self, name: &str) -> anyhow::Result<Option<String>> {
         let part = match self.archive.by_name(name) {
             Ok(part) => part,
             Err(zip::result::ZipError::FileNotFound) => return Ok(None),
             Err(e) => {
-                log::warn!("EPUB part {name} could not be opened: {e}");
-                bail!(t("this EPUB file is damaged"))
+                log::warn!("Zip part {name} could not be opened: {e}");
+                bail!(self.damaged)
             }
         };
         let mut bytes = Vec::new();
-        part.take(self.budget + 1).read_to_end(&mut bytes).context(t("this EPUB file is damaged"))?;
+        part.take(self.budget + 1).read_to_end(&mut bytes).context(self.damaged)?;
         if bytes.len() as u64 > self.budget {
-            bail!(t("this EPUB file is too large to read"));
+            bail!(self.too_large);
         }
         self.budget -= bytes.len() as u64;
         Ok(Some(decode_text(&bytes)))
@@ -221,7 +345,12 @@ impl Epub {
 fn read_epub(path: &Path) -> anyhow::Result<Document> {
     let file = std::fs::File::open(path).context(t("the file could not be opened"))?;
     let archive = zip::ZipArchive::new(file).context(t("this EPUB file is damaged"))?;
-    let mut epub = Epub { archive, budget: MAX_EPUB_XML_BYTES };
+    let mut epub = Parts {
+        archive,
+        budget: MAX_EPUB_XML_BYTES,
+        damaged: t("this EPUB file is damaged"),
+        too_large: t("this EPUB file is too large to read"),
+    };
     if let Some(xml) = epub.part("META-INF/encryption.xml")?
         && has_drm(&xml)?
     {
@@ -341,7 +470,7 @@ struct TocEntry {
 /// The table of contents: the EPUB 3 navigation document if there is one,
 /// otherwise the older NCX file. A missing or broken one isn't an error, as
 /// the book can still be read.
-fn epub_toc(epub: &mut Epub, opf_path: &str, package: &Package) -> anyhow::Result<Vec<TocEntry>> {
+fn epub_toc(epub: &mut Parts, opf_path: &str, package: &Package) -> anyhow::Result<Vec<TocEntry>> {
     type Links = fn(&str) -> Vec<(String, String)>;
     let tocs: [(&Option<String>, Links); 2] = [(&package.nav, nav_links), (&package.ncx, ncx_links)];
     for (href, links) in tocs {
@@ -728,6 +857,7 @@ pub(crate) mod tests {
         assert_eq!(FileKind::of(Path::new("a.JXL")), Some(FileKind::JpegXl));
         assert_eq!(FileKind::of(Path::new("a.Csv")), Some(FileKind::Csv));
         assert_eq!(FileKind::of(Path::new("a.EPUB")), Some(FileKind::Epub));
+        assert_eq!(FileKind::of(Path::new("a.Pptx")), Some(FileKind::Pptx));
         assert_eq!(FileKind::of(Path::new("a.exe")), None);
         assert_eq!(FileKind::of(Path::new("noextension")), None);
         for ext in EXTENSIONS {
@@ -741,6 +871,84 @@ pub(crate) mod tests {
         let path = dir.path().join("a.docx");
         docx(&path, DOCX_XML);
         assert_eq!(read_text(&path, FileKind::Docx).unwrap(), "Hello & welcome to Leicester.\nSecond\u{2019}s line.");
+    }
+
+    /// A small PPTX file holding `slides`, named as they are in the zip, and
+    /// showing them in the order given by `order`, a list of their names.
+    fn pptx(path: &Path, slides: &[(&str, &str)], order: &[&str]) {
+        let ids: String =
+            order.iter().enumerate().map(|(i, _)| format!(r#"<p:sldId id="{}" r:id="rId{i}"/>"#, 256 + i)).collect();
+        let rels: String = order
+            .iter()
+            .enumerate()
+            .map(|(i, name)| format!(r#"<Relationship Id="rId{i}" Type="slide" Target="{name}"/>"#))
+            .collect();
+        let presentation = format!(
+            r#"<?xml version="1.0"?><p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>"#
+        );
+        let rels = format!(r#"<?xml version="1.0"?><Relationships xmlns="rels">{rels}</Relationships>"#);
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let parts = [("ppt/presentation.xml", presentation.as_str()), ("ppt/_rels/presentation.xml.rels", &rels)];
+        for (name, content) in parts.iter().chain(slides) {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    fn slide(shapes: &str) -> String {
+        format!(
+            r#"<?xml version="1.0"?><p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree>{shapes}</p:spTree></p:cSld></p:sld>"#
+        )
+    }
+
+    fn shape(placeholder: &str, paragraphs: &str) -> String {
+        format!(r#"<p:sp><p:nvSpPr><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:txBody>{paragraphs}</p:txBody></p:sp>"#)
+    }
+
+    #[test]
+    fn reads_pptx_slides_in_the_order_shown() {
+        let one = slide(&format!(
+            "{}{}{}",
+            shape(r#"<p:ph type="title"/>"#, "<a:p><a:r><a:t>Fish &amp; Chips</a:t></a:r></a:p>"),
+            shape(
+                r#"<p:ph idx="1"/>"#,
+                "<a:p><a:r><a:t>Cod</a:t></a:r><a:r><a:t xml:space=\"preserve\"> and haddock</a:t></a:r></a:p>\
+                 <a:p/><a:p><a:r><a:t>Salt</a:t></a:r><a:br/><a:r><a:t>Vinegar&#8217;s next</a:t></a:r></a:p>"
+            ),
+            shape(r#"<p:ph type="sldNum" idx="12"/>"#, "<a:p><a:fld><a:t>1</a:t></a:fld></a:p>"),
+        ));
+        let table = slide(
+            r#"<p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>
+               <a:tc><a:txBody><a:p><a:r><a:t>Tea</a:t></a:r></a:p></a:txBody></a:tc>
+               <a:tc><a:txBody><a:p><a:r><a:t>1.50</a:t></a:r></a:p></a:txBody></a:tc>
+               </a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#,
+        );
+        let hidden =
+            slide(&shape("", "<a:p><a:r><a:t>Not shown</a:t></a:r></a:p>")).replace("<p:sld ", r#"<p:sld show="0" "#);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.pptx");
+        pptx(
+            &path,
+            &[("ppt/slides/slide1.xml", &table), ("ppt/slides/slide2.xml", &one), ("ppt/slides/slide3.xml", &hidden)],
+            &["slides/slide2.xml", "slides/slide3.xml", "/ppt/slides/slide1.xml", "slides/gone.xml"],
+        );
+        assert_eq!(
+            read_text(&path, FileKind::Pptx).unwrap(),
+            "Fish & Chips\nCod and haddock\nSalt\nVinegar\u{2019}s next\n\nTea\n1.50"
+        );
+    }
+
+    #[test]
+    fn pptx_without_slides_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.pptx");
+        pptx(&path, &[], &[]);
+        assert!(read_text(&path, FileKind::Pptx).unwrap_err().to_string().contains("no text"));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        zip.start_file("other.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.finish().unwrap();
+        assert!(read_text(&path, FileKind::Pptx).unwrap_err().to_string().contains("no slides"));
     }
 
     /// A small EPUB file holding `parts`, named as they are in the zip.
@@ -1035,7 +1243,12 @@ pub(crate) mod tests {
     #[test]
     fn damaged_files_are_errors_not_crashes() {
         let dir = tempfile::tempdir().unwrap();
-        for (name, kind) in [("a.pdf", FileKind::Pdf), ("a.docx", FileKind::Docx), ("a.epub", FileKind::Epub)] {
+        for (name, kind) in [
+            ("a.pdf", FileKind::Pdf),
+            ("a.docx", FileKind::Docx),
+            ("a.pptx", FileKind::Pptx),
+            ("a.epub", FileKind::Epub),
+        ] {
             let path = dir.path().join(name);
             std::fs::write(&path, b"this is not what it says it is").unwrap();
             assert!(read_text(&path, kind).is_err(), "{name}");

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reads PowerPoint presentations (PPTX) aloud: the text of each slide, in the
+  order the slides are shown, including tables. Hidden slides, and the slide
+  numbers, dates and footers repeated on every slide, aren't read.
+
 ## [5.6.0] - 2026-12-05
 
 ### Added
