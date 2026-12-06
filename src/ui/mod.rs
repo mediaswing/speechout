@@ -24,9 +24,7 @@ mod updates;
 mod widgets;
 mod wordlist_tab;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 use egui::accesskit::{Live, Role};
@@ -34,9 +32,9 @@ use egui::{RichText, Ui};
 
 use crate::i18n::{t, tf};
 use crate::sounds::Sound;
-use crate::speech::{Provider, Voice};
-use crate::store::{Installed, Settings, Store};
-use crate::worker::{Control, Msg, Reporter};
+use crate::speech::Provider;
+use crate::store::{Settings, Store};
+use crate::worker::{Msg, Reporter};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tab {
@@ -129,23 +127,6 @@ enum Loadable<T> {
     Failed,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum JobKind {
-    Speaking,
-    Saving,
-}
-
-/// A file that has been opened.
-struct Opened {
-    /// The whole text, or an image's description.
-    text: Arc<String>,
-    /// A book's chapters, which are saved a file for each.
-    chapters: Arc<Vec<crate::document::Chapter>>,
-    /// What the text box shows: a long document would make it too slow.
-    preview: String,
-    name: String,
-}
-
 struct Status {
     text: String,
     error: bool,
@@ -167,49 +148,14 @@ pub struct App {
     shortcuts_open: bool,
     focus_before_shortcuts: Option<egui::Id>,
 
-    // General
-    /// Whether to read a file or text typed into the window.
-    source: general::Source,
-    free_text: String,
-    path_input: String,
-    opened: Option<Opened>,
-    /// Which request to open a file is the latest. Answers to others are ignored.
-    load_id: u64,
-    loading: Option<String>,
-    /// Read Aloud or Save to MP3 was pressed while the file was still being
-    /// opened, so it is done when the file is ready.
-    after_loading: Option<JobKind>,
-    job: Option<(JobKind, Arc<Control>)>,
-    paused: bool,
-    progress: f32,
-    voices: HashMap<Provider, Loadable<Vec<Voice>>>,
-
-    // Settings
-    /// The service the API key box is for.
-    key_service: Provider,
-    key_input: String,
-    saved_keys: HashMap<Provider, bool>,
-    ai_address_input: String,
-    models: Loadable<Vec<String>>,
-    /// Which request for the models is the latest. Answers to others are ignored.
-    models_id: u64,
-    log_dir_input: String,
-    /// The languages on offer, and the name of the computer's, read when the
-    /// Settings tab is opened rather than on every frame.
-    languages: Option<(Vec<crate::i18n::Language>, String)>,
-
-    whisper_input: String,
-    /// A newer version that GitHub has, once a check has found one.
-    newer_version: Option<crate::update::Version>,
-    checking_for_updates: bool,
-    /// The download page should open in the web browser on this frame.
-    open_downloads: bool,
-
-    // Wordlist
-    wordlists: Vec<Installed>,
-    wordlist_to_remove: usize,
-
-    // Audio Player
+    // What each tab keeps, apart from the settings it saves. A tab may look
+    // at another's: the General tab reads the Wordlist tab's wordlists, for one.
+    general: general::GeneralState,
+    /// The Settings tab's boxes and lists. `settings` is what it has saved.
+    settings_tab: settings::SettingsState,
+    /// Checking for a new version, at startup or from the Settings tab.
+    updates: updates::UpdateState,
+    wordlists: wordlist_tab::WordlistState,
     audio: audio_tab::AudioState,
 }
 
@@ -237,17 +183,13 @@ impl App {
             problems.push(tf("The wordlists could not be read: {error}.", &[("error", &format!("{e:#}"))]));
             Vec::new()
         });
-        let saved_keys = Provider::CLOUD.iter().map(|p| (*p, store.api_key(*p).is_ok_and(|k| k.is_some()))).collect();
         let problem = problems.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
-        let log_dir_input =
-            settings.log_dir.clone().unwrap_or_else(|| crate::store::data_dir().join("logs")).display().to_string();
-        let whisper_input = settings.whisper_program.as_deref().map(|p| p.display().to_string()).unwrap_or_default();
         let mut app = Self {
-            whisper_input,
+            general: general::GeneralState::default(),
+            settings_tab: settings::SettingsState::new(&store, &settings),
+            updates: updates::UpdateState::default(),
+            wordlists: wordlist_tab::WordlistState::new(wordlists),
             audio: audio_tab::AudioState::default(),
-            ai_address_input: settings.ai_address.clone(),
-            log_dir_input,
-            languages: None,
             settings,
             store,
             rep,
@@ -259,27 +201,6 @@ impl App {
             escape_pressed: false,
             shortcuts_open: false,
             focus_before_shortcuts: None,
-            source: general::Source::File,
-            free_text: String::new(),
-            path_input: String::new(),
-            opened: None,
-            load_id: 0,
-            loading: None,
-            after_loading: None,
-            job: None,
-            paused: false,
-            progress: 0.0,
-            voices: HashMap::new(),
-            key_service: Provider::CLOUD[0],
-            key_input: String::new(),
-            saved_keys,
-            models: Loadable::Loading,
-            models_id: 0,
-            wordlists,
-            wordlist_to_remove: 0,
-            newer_version: None,
-            open_downloads: false,
-            checking_for_updates: false,
         };
         if !problem.is_empty() {
             app.set_error(problem);
@@ -350,13 +271,13 @@ impl App {
                 Msg::Models(id, result, requested) => self.models_listed(id, result, requested),
                 Msg::Loaded(id, result) => self.file_loaded(id, result),
                 Msg::LoadStatus(id, text) => {
-                    if id == self.load_id {
+                    if id == self.general.load_id {
                         self.set_info(text);
                     }
                 }
-                Msg::Progress(p) => self.progress = p.clamp(0.0, 1.0),
+                Msg::Progress(p) => self.general.progress = p.clamp(0.0, 1.0),
                 Msg::Done(text, saved) => {
-                    self.finish_job();
+                    self.general.finish_job();
                     if saved { self.set_success(text) } else { self.set_info(text) }
                 }
                 Msg::Heard(id, result) => self.audio_heard(id, result),
@@ -370,17 +291,11 @@ impl App {
                 Msg::Failed(text) => {
                     // Only reading aloud or saving fails this way. A file being
                     // opened, if any, carries on.
-                    self.finish_job();
+                    self.general.finish_job();
                     self.set_error(text);
                 }
             }
         }
-    }
-
-    fn finish_job(&mut self) {
-        self.job = None;
-        self.paused = false;
-        self.progress = 0.0;
     }
 
     /// Whether `name` is waiting for the focus. Asking takes the request away.
@@ -400,7 +315,7 @@ impl App {
         }
         // Translations added since are found on opening the tab.
         if tab == Tab::Settings {
-            self.languages = None;
+            self.settings_tab.languages = None;
         }
         self.shortcuts_open = false;
         self.focus_before_shortcuts = None;
@@ -466,7 +381,7 @@ impl App {
     pub fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.handle_messages();
-        if std::mem::take(&mut self.open_downloads) {
+        if std::mem::take(&mut self.updates.open_downloads) {
             ctx.open_url(egui::OpenUrl::new_tab(crate::update::RELEASES_URL));
         }
         self.handle_shortcuts(&ctx);
@@ -483,10 +398,10 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 match self.tab {
                     _ if self.shortcuts_open => self.shortcuts_view(ui),
-                    Tab::General => self.general(ui),
-                    Tab::Settings => self.settings_tab(ui),
-                    Tab::Wordlist => self.wordlist_tab(ui),
-                    Tab::AudioPlayer => self.audio_tab(ui),
+                    Tab::General => self.show_general(ui),
+                    Tab::Settings => self.show_settings(ui),
+                    Tab::Wordlist => self.show_wordlists(ui),
+                    Tab::AudioPlayer => self.show_audio(ui),
                 }
             });
         });

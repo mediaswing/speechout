@@ -12,31 +12,41 @@ use crate::i18n::{t, tf};
 use crate::update::{self, Version};
 use crate::worker;
 
+/// Where checking for a new version has got to.
+#[derive(Default)]
+pub(super) struct UpdateState {
+    /// A newer version that GitHub has, once a check has found one.
+    newer_version: Option<Version>,
+    checking_for_updates: bool,
+    /// The download page should open in the web browser on this frame.
+    pub(super) open_downloads: bool,
+}
+
 impl App {
     /// The check when the app starts, if it is turned on. Its answer is only
     /// announced if there is a new version.
     pub fn check_for_updates_at_startup(&mut self) {
         if self.settings.check_updates {
-            self.checking_for_updates = true;
+            self.updates.checking_for_updates = true;
             worker::check_for_update(&self.rep, false);
         }
     }
 
     pub(super) fn check_for_updates_now(&mut self) {
-        if self.checking_for_updates {
+        if self.updates.checking_for_updates {
             return self.set_info(t("Already checking for updates."));
         }
-        self.checking_for_updates = true;
+        self.updates.checking_for_updates = true;
         self.set_info(t("Checking for updates."));
         worker::check_for_update(&self.rep, true);
     }
 
     pub(super) fn update_checked(&mut self, result: Result<Option<Version>, String>, requested: bool) {
-        self.checking_for_updates = false;
+        self.updates.checking_for_updates = false;
         let current = Version::current();
         match result {
             Ok(Some(newer)) => {
-                self.newer_version = Some(newer);
+                self.updates.newer_version = Some(newer);
                 // Checking by hand happens on the Settings tab, beside the link.
                 if !requested
                     && self.ask().confirm(
@@ -48,7 +58,7 @@ impl App {
                         ),
                     )
                 {
-                    self.open_downloads = true;
+                    self.updates.open_downloads = true;
                     return self.set_info(tf(
                         "Opening the download page for version {newer} in your web browser.",
                         &[("newer", &newer)],
@@ -64,7 +74,7 @@ impl App {
                 }
             }
             Ok(None) => {
-                self.newer_version = None;
+                self.updates.newer_version = None;
                 if requested {
                     self.set_success(tf("You have the latest version, {current}.", &[("current", &current)]));
                 }
@@ -78,7 +88,7 @@ impl App {
     pub(super) fn updates_section(&mut self, ui: &mut Ui) {
         heading(ui, t("Updates"), 3);
         let current = Version::current();
-        let about = match self.newer_version {
+        let about = match self.updates.newer_version {
             Some(newer) => tf(
                 "This is version {current}. Version {newer} is available.",
                 &[("current", &current), ("newer", &newer)],
@@ -86,7 +96,7 @@ impl App {
             None => tf("This is version {current}.", &[("current", &current)]),
         };
         ui.label(about);
-        if let Some(newer) = self.newer_version {
+        if let Some(newer) = self.updates.newer_version {
             // Opens in the web browser. Hovering shows where it goes.
             let link = tf("Download version {newer} from GitHub", &[("newer", &newer)]);
             ui.vertical_centered(|ui| ui.hyperlink_to(link, update::RELEASES_URL));

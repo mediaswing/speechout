@@ -1,5 +1,6 @@
 //! The General tab: choose a file, hear it, save it as MP3.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -8,7 +9,7 @@ use egui::Ui;
 use super::widgets::{
     RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area,
 };
-use super::{App, JobKind, Loadable, Opened, shortcuts};
+use super::{App, Loadable, shortcuts};
 use crate::document::{self, Document, FileKind};
 use crate::i18n::{t, tf};
 use crate::speech::{Provider, Voice};
@@ -20,10 +21,60 @@ use crate::worker::{self, Control, SpeechJob};
 /// box every time it changes, and screen readers are given all of it.
 const PREVIEW_CHARS: usize = 20_000;
 
+/// Everything the General tab keeps.
+#[derive(Default)]
+pub(super) struct GeneralState {
+    /// Whether to read a file or text typed into the window.
+    pub(super) source: Source,
+    pub(super) free_text: String,
+    path_input: String,
+    pub(super) opened: Option<Opened>,
+    /// Which request to open a file is the latest. Answers to others are ignored.
+    pub(super) load_id: u64,
+    /// The name of the file being opened, if one is.
+    pub(super) loading: Option<String>,
+    /// Read Aloud or Save to MP3 was pressed while the file was still being
+    /// opened, so it is done when the file is ready.
+    pub(super) after_loading: Option<JobKind>,
+    /// Reading aloud or saving, and how to pause or stop it.
+    pub(super) job: Option<(JobKind, Arc<Control>)>,
+    paused: bool,
+    pub(super) progress: f32,
+    /// Each speech service's voices, once asked for.
+    pub(super) voices: HashMap<Provider, Loadable<Vec<Voice>>>,
+}
+
+impl GeneralState {
+    /// Reading aloud or saving has finished, one way or another.
+    pub(super) fn finish_job(&mut self) {
+        self.job = None;
+        self.paused = false;
+        self.progress = 0.0;
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum JobKind {
+    Speaking,
+    Saving,
+}
+
+/// A file that has been opened.
+pub(super) struct Opened {
+    /// The whole text, or an image's description.
+    pub(super) text: Arc<String>,
+    /// A book's chapters, which are saved a file for each.
+    chapters: Arc<Vec<crate::document::Chapter>>,
+    /// What the text box shows: a long document would make it too slow.
+    pub(super) preview: String,
+    name: String,
+}
+
 /// Where the text to read comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Source {
     /// A document or image, chosen with the file picker.
+    #[default]
     File,
     /// Text typed or pasted into the window.
     FreeText,
@@ -52,32 +103,29 @@ enum Action {
 impl App {
     /// The System voices, and each cloud service with a saved key.
     pub(super) fn available_providers(&self) -> Vec<Provider> {
-        Provider::ALL
-            .into_iter()
-            .filter(|p| *p == Provider::System || self.saved_keys.get(p).copied().unwrap_or(false))
-            .collect()
+        Provider::ALL.into_iter().filter(|p| *p == Provider::System || self.settings_tab.has_key(*p)).collect()
     }
 
     /// Starts finding a service's voices, unless they are known or on the way.
     pub(super) fn ensure_voices(&mut self, provider: Provider) {
-        if matches!(self.voices.get(&provider), Some(Loadable::Ready(_) | Loadable::Loading)) {
+        if matches!(self.general.voices.get(&provider), Some(Loadable::Ready(_) | Loadable::Loading)) {
             return;
         }
         let key = match provider {
             Provider::System => String::new(),
             _ => self.store.api_key(provider).ok().flatten().unwrap_or_default(),
         };
-        self.voices.insert(provider, Loadable::Loading);
+        self.general.voices.insert(provider, Loadable::Loading);
         worker::load_voices(&self.rep, provider, key);
     }
 
     pub(super) fn voices_loaded(&mut self, provider: Provider, result: Result<Vec<Voice>, String>) {
         match result {
             Ok(voices) => {
-                self.voices.insert(provider, Loadable::Ready(voices));
+                self.general.voices.insert(provider, Loadable::Ready(voices));
             }
             Err(e) => {
-                self.voices.insert(provider, Loadable::Failed);
+                self.general.voices.insert(provider, Loadable::Failed);
                 if self.settings.provider == provider {
                     self.set_error(e);
                 }
@@ -90,7 +138,7 @@ impl App {
     fn current_voice(&self) -> Option<String> {
         let provider = self.settings.provider;
         let saved = self.settings.voices.get(provider.key());
-        let Some(Loadable::Ready(voices)) = self.voices.get(&provider) else {
+        let Some(Loadable::Ready(voices)) = self.general.voices.get(&provider) else {
             return (provider == Provider::System).then(String::new);
         };
         let known = saved.filter(|id| voices.iter().any(|v| &v.id == *id)).cloned();
@@ -116,36 +164,44 @@ impl App {
         // programs that convert photos.
         let path = std::path::absolute(&path).unwrap_or(path);
         // Choosing or dropping a file means reading a file.
-        self.source = Source::File;
-        self.path_input = path.display().to_string();
+        self.general.source = Source::File;
+        self.general.path_input = path.display().to_string();
         let Some(kind) = FileKind::of(&path) else {
             self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
         };
         let name = display_name(&path);
-        self.load_id += 1;
-        self.opened = None;
-        self.after_loading = None;
+        self.general.load_id += 1;
+        self.general.opened = None;
+        self.general.after_loading = None;
         self.set_info(if kind.is_image() {
             tf("Describing {name}.", &[("name", &name)])
         } else {
             tf("Opening {name}.", &[("name", &name)])
         });
-        self.loading = Some(name);
+        self.general.loading = Some(name);
         let ai = LocalAi {
             kind: self.settings.ai_kind,
             address: self.settings.ai_address.clone(),
             model: self.settings.ai_model.clone(),
         };
-        worker::load_file(&self.rep, self.load_id, path, kind, ai, self.settings.resolve_gps, self.models_id);
+        worker::load_file(
+            &self.rep,
+            self.general.load_id,
+            path,
+            kind,
+            ai,
+            self.settings.resolve_gps,
+            self.settings_tab.models_id,
+        );
     }
 
     pub(super) fn file_loaded(&mut self, id: u64, result: Result<Document, String>) {
-        if id != self.load_id {
+        if id != self.general.load_id {
             return;
         }
-        let name = self.loading.take().unwrap_or_default();
-        let after = self.after_loading.take().filter(|_| self.source == Source::File);
+        let name = self.general.loading.take().unwrap_or_default();
+        let after = self.general.after_loading.take().filter(|_| self.general.source == Source::File);
         match result {
             Ok(Document { text, chapters }) => {
                 let words = text.split_whitespace().count();
@@ -156,7 +212,7 @@ impl App {
                     preview
                         .push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
                 }
-                self.opened =
+                self.general.opened =
                     Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
                 match after {
                     Some(JobKind::Speaking) => self.read_aloud(),
@@ -177,24 +233,24 @@ impl App {
 
     /// What's needed to speak, or a message saying what's missing.
     pub(super) fn speech_job(&mut self) -> Result<SpeechJob, String> {
-        let (text, chapters) = match self.source {
+        let (text, chapters) = match self.general.source {
             Source::File => {
-                if let Some(name) = &self.loading {
+                if let Some(name) = &self.general.loading {
                     return Err(tf("{name} is still being opened.", &[("name", name)]));
                 }
-                let Some(opened) = &self.opened else {
+                let Some(opened) = &self.general.opened else {
                     return Err(t("Choose a file first.").to_owned());
                 };
                 (opened.text.clone(), opened.chapters.clone())
             }
             Source::FreeText => {
-                if self.free_text.trim().is_empty() {
+                if self.general.free_text.trim().is_empty() {
                     return Err(t("Type some text to read first.").to_owned());
                 }
-                (Arc::new(self.free_text.clone()), Arc::default())
+                (Arc::new(self.general.free_text.clone()), Arc::default())
             }
         };
-        if self.job.is_some() {
+        if self.general.job.is_some() {
             return Err(t("Something is already being read or saved. Stop it first.").to_owned());
         }
         let provider = self.settings.provider;
@@ -218,21 +274,23 @@ impl App {
                 }
             },
         };
-        let wordlists = self.wordlists.iter().filter(|w| w.enabled).map(|w| w.list.clone()).collect();
+        let wordlists = self.wordlists.installed.iter().filter(|w| w.enabled).map(|w| w.list.clone()).collect();
         Ok(SpeechJob { text, provider, key, voice, wordlists, chapters })
     }
 
     /// While a file is being opened, notes that `kind` should be done once it
     /// is ready, and says so. Returns whether it did.
     fn wait_for_loading(&mut self, kind: JobKind) -> bool {
-        let Some(name) = self.loading.clone().filter(|_| self.source == Source::File) else { return false };
+        let Some(name) = self.general.loading.clone().filter(|_| self.general.source == Source::File) else {
+            return false;
+        };
         // It couldn't go ahead once the file is ready, and Escape would stop
         // what is running, so say so now rather than promise.
-        if self.job.is_some() {
+        if self.general.job.is_some() {
             self.set_error(t("Something is already being read or saved. Stop it first."));
             return true;
         }
-        self.after_loading = Some(kind);
+        self.general.after_loading = Some(kind);
         self.set_info(match kind {
             JobKind::Speaking => {
                 tf("{name} will be read aloud when it is ready. Press Escape to stop.", &[("name", &name)])
@@ -253,8 +311,8 @@ impl App {
             Err(e) => return self.set_error(e),
         };
         let control = Arc::new(Control::default());
-        self.job = Some((JobKind::Speaking, control.clone()));
-        self.progress = 0.0;
+        self.general.job = Some((JobKind::Speaking, control.clone()));
+        self.general.progress = 0.0;
         self.set_info(t("Reading aloud."));
         worker::speak(&self.rep, control, job);
     }
@@ -267,7 +325,7 @@ impl App {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
         };
-        let opened = self.opened.as_ref().filter(|_| self.source == Source::File);
+        let opened = self.general.opened.as_ref().filter(|_| self.general.source == Source::File);
         let stem = opened.map_or(t("speech"), |o| without_extension(&o.name));
         let suggested = format!("{stem}.mp3");
         let Some(mut path) =
@@ -311,18 +369,18 @@ impl App {
             }
         }
         let control = Arc::new(Control::default());
-        self.job = Some((JobKind::Saving, control.clone()));
-        self.progress = 0.0;
+        self.general.job = Some((JobKind::Saving, control.clone()));
+        self.general.progress = 0.0;
         self.set_info(tf("Saving {name}.", &[("name", &display_name(&path))]));
         worker::save_mp3(&self.rep, control, job, path, self.settings.stitch_parts);
     }
 
     pub(super) fn toggle_pause(&mut self) {
-        match &self.job {
+        match &self.general.job {
             Some((JobKind::Speaking, control)) => {
-                let paused = !self.paused;
+                let paused = !self.general.paused;
                 control.set_paused(paused);
-                self.paused = paused;
+                self.general.paused = paused;
                 self.set_info(if paused { t("Paused.") } else { t("Resumed.") });
             }
             Some((JobKind::Saving, _)) => self.set_error(t("Saving can't be paused, but it can be stopped.")),
@@ -331,14 +389,14 @@ impl App {
     }
 
     pub(super) fn stop(&mut self) {
-        if let Some((_, control)) = &self.job {
+        if let Some((_, control)) = &self.general.job {
             control.request_stop();
-            self.paused = false;
+            self.general.paused = false;
             self.set_info(t("Stopping."));
-        } else if let Some(name) = self.loading.take() {
+        } else if let Some(name) = self.general.loading.take() {
             // The work can't be interrupted, but its answer will be ignored.
-            self.load_id += 1;
-            self.after_loading = None;
+            self.general.load_id += 1;
+            self.general.after_loading = None;
             self.set_info(tf("Stopped opening {name}.", &[("name", &name)]));
         } else {
             self.set_info(t("Nothing is being read aloud."));
@@ -348,14 +406,16 @@ impl App {
     /// A full-width progress bar. Screen readers get it as a progress indicator
     /// named "Progress", with a description of what is happening as its value.
     fn progress_bar(&self, ui: &mut Ui) {
-        let percent = format!("{:.0}", self.progress * 100.0);
-        let (fraction, text) = match (&self.job, &self.loading) {
-            (Some((JobKind::Speaking, _)), _) if self.paused => (Some(self.progress), t("Paused").to_owned()),
+        let percent = format!("{:.0}", self.general.progress * 100.0);
+        let (fraction, text) = match (&self.general.job, &self.general.loading) {
+            (Some((JobKind::Speaking, _)), _) if self.general.paused => {
+                (Some(self.general.progress), t("Paused").to_owned())
+            }
             (Some((JobKind::Speaking, _)), _) => {
-                (Some(self.progress), tf("Reading aloud, {percent}%", &[("percent", &percent)]))
+                (Some(self.general.progress), tf("Reading aloud, {percent}%", &[("percent", &percent)]))
             }
             (Some((JobKind::Saving, _)), _) => {
-                (Some(self.progress), tf("Saving, {percent}%", &[("percent", &percent)]))
+                (Some(self.general.progress), tf("Saving, {percent}%", &[("percent", &percent)]))
             }
             (None, Some(name)) => (None, tf("Opening {name}", &[("name", name)])),
             (None, None) => (Some(0.0), t("Nothing is happening").to_owned()),
@@ -366,15 +426,15 @@ impl App {
     fn voice_dropdown(&mut self, ui: &mut Ui) {
         let provider = self.settings.provider;
         // Saving a new key forgets that service's voices.
-        if !self.voices.contains_key(&provider) {
+        if !self.general.voices.contains_key(&provider) {
             self.ensure_voices(provider);
         }
-        let voices: Option<Vec<Voice>> = match self.voices.get(&provider) {
+        let voices: Option<Vec<Voice>> = match self.general.voices.get(&provider) {
             Some(Loadable::Ready(voices)) => Some(voices.clone()),
             _ => None,
         };
         let Some(voices) = voices else {
-            let placeholder = match self.voices.get(&provider) {
+            let placeholder = match self.general.voices.get(&provider) {
                 Some(Loadable::Failed) => t("No voices could be found"),
                 _ => t("Finding voices"),
             };
@@ -406,12 +466,12 @@ impl App {
                 "File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
             ),
             "file_path",
-            &mut self.path_input,
+            &mut self.general.path_input,
             t("Choose a file"),
             Some(&shortcuts::OPEN),
         );
         if picker.entered {
-            let typed = self.path_input.trim().to_owned();
+            let typed = self.general.path_input.trim().to_owned();
             if typed.is_empty() {
                 self.set_error(t("Type the path of a file first."));
             } else {
@@ -423,22 +483,22 @@ impl App {
         }
     }
 
-    pub(super) fn general(&mut self, ui: &mut Ui) {
+    pub(super) fn show_general(&mut self, ui: &mut Ui) {
         heading(ui, t("General"), 2);
 
-        let mut index = Source::ALL.iter().position(|s| *s == self.source).unwrap_or(0);
+        let mut index = Source::ALL.iter().position(|s| *s == self.general.source).unwrap_or(0);
         let names: Vec<String> = Source::ALL.iter().map(|s| s.label().to_owned()).collect();
         if dropdown(ui, "source", t("What to read"), &names, &mut index) {
-            self.source = Source::ALL[index];
+            self.general.source = Source::ALL[index];
         }
-        match self.source {
+        match self.general.source {
             Source::File => self.file_picker(ui),
             Source::FreeText => {
                 editable_text_area(
                     ui,
                     t("Free Text: type or paste the text to read aloud"),
                     "free_text",
-                    &mut self.free_text,
+                    &mut self.general.free_text,
                 );
             }
         }
@@ -469,7 +529,7 @@ impl App {
         }
         self.voice_dropdown(ui);
 
-        let pause_label = if self.paused { t("Resume") } else { t("Pause") };
+        let pause_label = if self.general.paused { t("Resume") } else { t("Pause") };
         let pressed = button_row(
             ui,
             &[
@@ -504,8 +564,8 @@ impl App {
         self.progress_bar(ui);
 
         // Typed text is already on show in its own box above.
-        if self.source == Source::File {
-            let shown = self.opened.as_ref().map_or("", |o| o.preview.as_str());
+        if self.general.source == Source::File {
+            let shown = self.general.opened.as_ref().map_or("", |o| o.preview.as_str());
             text_area(ui, t("Text that will be read aloud, before wordlists are applied"), shown);
         }
     }

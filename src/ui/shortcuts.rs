@@ -175,7 +175,7 @@ impl App {
                 self.close_shortcuts(ctx);
             } else if on_audio && self.audio.busy() {
                 self.stop_audio();
-            } else if self.job.is_some() || self.loading.is_some() {
+            } else if self.general.job.is_some() || self.general.loading.is_some() {
                 self.stop();
             } else if self.audio.busy() {
                 self.stop_audio();

@@ -70,7 +70,7 @@ fn open(store: Store) -> (Window, Script) {
     // wait for the search to finish and clear any message about it.
     let end = Instant::now() + Duration::from_secs(30);
     while matches!(
-        harness.state().as_ref().unwrap().voices.get(&crate::speech::Provider::System),
+        harness.state().as_ref().unwrap().general.voices.get(&crate::speech::Provider::System),
         Some(Loadable::Loading)
     ) {
         assert!(Instant::now() < end, "the search for system voices never finished");
@@ -250,7 +250,7 @@ fn shift_tab_goes_backwards() {
 fn choose_free_text(h: &mut Window) {
     focus_on(h, "What to read");
     press(h, Key::ArrowDown);
-    assert_eq!(app(h).source, general::Source::FreeText);
+    assert_eq!(app(h).general.source, general::Source::FreeText);
     assert!(node_by_label(h, "What to read").accesskit_node().value().unwrap().contains("Free Text"));
 }
 
@@ -283,7 +283,7 @@ fn free_text_is_what_gets_read_and_saved() {
     assert_eq!(status(&h), "Type some text to read first.");
     focus_on(&mut h, "Free Text: type or paste");
     type_text(&mut h, "Hello from the keyboard.");
-    assert_eq!(app(&h).free_text, "Hello from the keyboard.");
+    assert_eq!(app(&h).general.free_text, "Hello from the keyboard.");
     // No file is given, so saving is cancelled after the dialog asks.
     command(&mut h, Key::S);
     assert_eq!(script.asked.borrow().last().unwrap(), "Save the speech as an MP3 file: speech.mp3");
@@ -302,9 +302,9 @@ fn choosing_a_file_goes_back_to_reading_a_file_and_keeps_the_typed_text() {
     type_text(&mut h, "Typed.");
     script.files.borrow_mut().push_back(path);
     command(&mut h, Key::O);
-    assert_eq!(app(&h).source, general::Source::File);
+    assert_eq!(app(&h).general.source, general::Source::File);
     wait_for_status(&mut h, "note.txt is ready");
-    assert_eq!(app(&h).free_text, "Typed.");
+    assert_eq!(app(&h).general.free_text, "Typed.");
 }
 
 #[test]
@@ -390,7 +390,7 @@ fn the_reading_buttons_work_and_keep_the_focus_when_pause_changes_to_resume() {
     let (mut h, _) = window();
     focus_on(&mut h, "Pause");
     let control = std::sync::Arc::new(crate::worker::Control::default());
-    app_mut(&mut h).job = Some((JobKind::Speaking, control));
+    app_mut(&mut h).general.job = Some((general::JobKind::Speaking, control));
     press(&mut h, Key::Space);
     assert_eq!(status(&h), "Paused.");
     assert_eq!(focused(&h).as_deref(), Some("Resume"), "the same button, with its new name");
@@ -409,7 +409,7 @@ fn the_reading_buttons_work_and_keep_the_focus_when_pause_changes_to_resume() {
 #[test]
 fn every_control_fills_its_own_line() {
     let (mut h, _) = window();
-    app_mut(&mut h).saved_keys.insert(crate::speech::Provider::OpenAi, true);
+    app_mut(&mut h).settings_tab.saved_keys.insert(crate::speech::Provider::OpenAi, true);
     for key in [Key::Num1, Key::Num2, Key::Num3, Key::Num4] {
         command(&mut h, key);
         let mut rows: Vec<(Role, egui::Rect)> = h
@@ -675,7 +675,7 @@ fn a_long_document_is_shortened_only_in_the_text_box() {
     command(&mut h, Key::O);
     wait_for_status(&mut h, "10000 words");
     h.step();
-    let opened = app(&h).opened.as_ref().unwrap();
+    let opened = app(&h).general.opened.as_ref().unwrap();
     assert_eq!(opened.text.split_whitespace().count(), 10_000);
     assert!(opened.preview.len() < opened.text.len());
     assert!(opened.preview.ends_with("All of it is read aloud and saved."));
@@ -697,7 +697,7 @@ fn describing_an_image_with_a_local_ai_system() {
     script.files.borrow_mut().push_back(path);
     command(&mut h, Key::O);
     wait_for_status(&mut h, "photo.JPG is ready to read aloud");
-    assert_eq!(app(&h).opened.as_ref().unwrap().text.as_str(), "A red square.");
+    assert_eq!(app(&h).general.opened.as_ref().unwrap().text.as_str(), "A red square.");
     assert!(script.asked.borrow()[0].contains("image to describe"));
 }
 
@@ -705,8 +705,8 @@ fn describing_an_image_with_a_local_ai_system() {
 fn starting_ollama_is_announced_and_old_news_is_ignored() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("photo.jpg".to_owned());
-    a.load_id = 3;
+    a.general.loading = Some("photo.jpg".to_owned());
+    a.general.load_id = 3;
     let (tx, rx) = channel();
     a.rx = rx;
     tx.send(Msg::LoadStatus(2, "From an earlier file.".to_owned())).unwrap();
@@ -723,7 +723,7 @@ fn a_remote_ai_address_is_refused() {
     let (mut h, _) = window();
     command(&mut h, Key::Num2);
     focus_on(&mut h, "Local AI address");
-    app_mut(&mut h).ai_address_input.clear();
+    app_mut(&mut h).settings_tab.ai_address_input.clear();
     type_text(&mut h, "http://192.168.1.10:11434");
     press(&mut h, Key::Enter);
     assert!(status(&h).contains("must be on this computer"), "{}", status(&h));
@@ -860,7 +860,7 @@ fn a_key_typed_for_one_service_is_never_saved_for_another() {
     type_text(&mut h, "meant-for-elevenlabs");
     choose_key_service(&mut h, "OpenAI TTS");
     assert!(status(&h).contains("cleared the API key you had typed"), "{}", status(&h));
-    assert!(app(&h).key_input.is_empty());
+    assert!(app(&h).settings_tab.key_input.is_empty());
     command(&mut h, Key::S);
     assert!(status(&h).contains("Type the OpenAI TTS API key first"), "{}", status(&h));
     assert_eq!(app(&h).store.api_key(OpenAi).unwrap(), None);
@@ -911,7 +911,7 @@ fn a_new_key_for_the_current_service_finds_its_voices_again() {
     app(&h).store.set_api_key(openai, "old").unwrap();
     {
         let a = app_mut(&mut h);
-        a.saved_keys.insert(openai, true);
+        a.settings_tab.saved_keys.insert(openai, true);
         a.settings.provider = openai;
         a.ensure_voices(openai);
     }
@@ -929,7 +929,7 @@ fn a_new_key_for_the_current_service_finds_its_voices_again() {
 #[test]
 fn choosing_a_cloud_service_says_the_text_will_leave() {
     let (mut h, _) = window();
-    app_mut(&mut h).saved_keys.insert(crate::speech::Provider::Deepgram, true);
+    app_mut(&mut h).settings_tab.saved_keys.insert(crate::speech::Provider::Deepgram, true);
     focus_on(&mut h, "Speech Service");
     press(&mut h, Key::ArrowDown);
     assert!(status(&h).contains("Deepgram Aura is a cloud service"), "{}", status(&h));
@@ -941,12 +941,12 @@ fn choosing_a_cloud_service_says_the_text_will_leave() {
 fn a_failed_job_leaves_a_file_being_opened_alone() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("big.pdf".to_owned());
-    a.load_id = 7;
-    a.job = Some((JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
+    a.general.loading = Some("big.pdf".to_owned());
+    a.general.load_id = 7;
+    a.general.job = Some((general::JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
     a.handle_failure_for_test("The service failed.");
     a.file_loaded(7, Ok(Document::plain("Words here.".to_owned())));
-    assert!(a.job.is_none());
+    assert!(a.general.job.is_none());
     assert_eq!(a.status.text, "big.pdf is ready to read aloud: 2 words.");
 }
 
@@ -954,8 +954,8 @@ fn a_failed_job_leaves_a_file_being_opened_alone() {
 fn saving_while_a_file_is_being_opened_waits_for_it_without_an_error() {
     let (mut h, script) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("photo.HEIC".to_owned());
-    a.load_id = 4;
+    a.general.loading = Some("photo.HEIC".to_owned());
+    a.general.load_id = 4;
     a.save_as_mp3();
     assert!(!a.status.error, "{}", a.status.text);
     assert_eq!(a.status.text, "photo.HEIC will be saved as an MP3 file when it is ready. Press Escape to stop.");
@@ -968,27 +968,27 @@ fn saving_while_a_file_is_being_opened_waits_for_it_without_an_error() {
 fn reading_while_a_file_opens_and_something_else_is_read_says_so_at_once() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);
-    a.job = Some((JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
-    a.loading = Some("b.txt".to_owned());
-    a.load_id = 6;
+    a.general.job = Some((general::JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
+    a.general.loading = Some("b.txt".to_owned());
+    a.general.load_id = 6;
     a.read_aloud();
     assert!(a.status.error);
     assert_eq!(a.status.text, "Something is already being read or saved. Stop it first.");
-    assert!(a.after_loading.is_none(), "nothing is promised for later");
+    assert!(a.general.after_loading.is_none(), "nothing is promised for later");
 }
 
 #[test]
 fn reading_while_a_file_is_being_opened_can_be_stopped() {
     let (mut h, script) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("photo.HEIC".to_owned());
-    a.load_id = 5;
+    a.general.loading = Some("photo.HEIC".to_owned());
+    a.general.load_id = 5;
     a.read_aloud();
     assert!(!a.status.error);
     a.stop();
-    assert!(a.after_loading.is_none());
+    assert!(a.general.after_loading.is_none());
     a.file_loaded(5, Ok(Document::plain("A red square.".to_owned())));
-    assert!(a.job.is_none());
+    assert!(a.general.job.is_none());
     assert!(script.asked.borrow().is_empty());
 }
 
@@ -996,12 +996,12 @@ fn reading_while_a_file_is_being_opened_can_be_stopped() {
 fn a_file_that_fails_to_open_drops_the_waiting_action() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("photo.HEIC".to_owned());
-    a.load_id = 6;
+    a.general.loading = Some("photo.HEIC".to_owned());
+    a.general.load_id = 6;
     a.read_aloud();
     a.file_loaded(6, Err("could not be described".to_owned()));
-    assert!(a.after_loading.is_none());
-    assert!(a.job.is_none());
+    assert!(a.general.after_loading.is_none());
+    assert!(a.general.job.is_none());
     assert!(a.status.error);
 }
 
@@ -1009,11 +1009,11 @@ fn a_file_that_fails_to_open_drops_the_waiting_action() {
 fn stop_goes_to_the_job_before_a_file_being_opened() {
     let (mut h, _) = window();
     let a = app_mut(&mut h);
-    a.loading = Some("big.pdf".to_owned());
-    a.job = Some((JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
+    a.general.loading = Some("big.pdf".to_owned());
+    a.general.job = Some((general::JobKind::Speaking, std::sync::Arc::new(crate::worker::Control::default())));
     a.stop();
     assert_eq!(a.status.text, "Stopping.");
-    assert!(a.loading.is_some());
+    assert!(a.general.loading.is_some());
 }
 
 #[test]
@@ -1097,7 +1097,7 @@ fn escape_never_loses_the_focus_and_stops_what_is_running() {
     escape(&mut h);
     assert_eq!(focused(&h).as_deref(), Some("Read Aloud"));
     let control = std::sync::Arc::new(crate::worker::Control::default());
-    app_mut(&mut h).job = Some((JobKind::Speaking, control));
+    app_mut(&mut h).general.job = Some((general::JobKind::Speaking, control));
     escape(&mut h);
     assert_eq!(status(&h), "Stopping.");
     assert_eq!(focused(&h).as_deref(), Some("Read Aloud"));
@@ -1106,7 +1106,7 @@ fn escape_never_loses_the_focus_and_stops_what_is_running() {
 #[test]
 fn the_focus_stays_put_when_controls_above_it_change() {
     let (mut h, _) = window();
-    app_mut(&mut h).saved_keys.insert(crate::speech::Provider::OpenAi, true);
+    app_mut(&mut h).settings_tab.saved_keys.insert(crate::speech::Provider::OpenAi, true);
     focus_on(&mut h, "Read Aloud");
     // Choosing a cloud service adds a line above this button.
     app_mut(&mut h).settings.provider = crate::speech::Provider::OpenAi;
@@ -1141,7 +1141,7 @@ fn the_log_folder_can_be_changed_from_the_keyboard_and_a_dialog() {
 
     // A folder that can't work keeps the old one and says why.
     focus_on(&mut h, "Folder for debug logs");
-    app_mut(&mut h).log_dir_input.clear();
+    app_mut(&mut h).settings_tab.log_dir_input.clear();
     type_text(&mut h, "relative/path");
     press(&mut h, Key::Enter);
     assert!(status(&h).contains("was not moved"), "{}", status(&h));
@@ -1229,15 +1229,15 @@ fn a_dropdown_shares_its_line_with_its_button_unless_the_text_is_large() {
 fn removing_wordlists_asks_first_and_never_strands_the_focus() {
     let (mut h, script) = window();
     command(&mut h, Key::Num3);
-    let before = app(&h).wordlists.len();
+    let before = app(&h).wordlists.installed.len();
     focus_on(&mut h, "Remove this wordlist");
     press(&mut h, Key::Space);
-    assert_eq!(app(&h).wordlists.len(), before, "answering no keeps it");
+    assert_eq!(app(&h).wordlists.installed.len(), before, "answering no keeps it");
     assert_eq!(script.asked.borrow().last().unwrap(), "Remove the wordlist");
     *script.confirm.borrow_mut() = true;
     for left in (0..before).rev() {
         press(&mut h, Key::Space);
-        assert_eq!(app(&h).wordlists.len(), left);
+        assert_eq!(app(&h).wordlists.installed.len(), left);
         h.run_steps(2);
         assert!(focused(&h).is_some(), "the focus isn't lost with {left} left");
     }
@@ -1311,7 +1311,7 @@ fn from_file_to_mp3_through_the_window() {
     let saved = dir.path().join("chosen name.mp3");
     let pcm = crate::audio::decode(std::fs::read(saved).unwrap()).unwrap();
     assert!(pcm.samples.len() > pcm.rate as usize / 2);
-    assert!(app(&h).job.is_none());
+    assert!(app(&h).general.job.is_none());
 }
 
 /// A held chord, saved as an MP3: sound, but not speech.
@@ -1947,7 +1947,7 @@ fn saving_in_parts_asks_before_replacing_part_files() {
     std::fs::write(&part, b"old").unwrap();
     let (mut h, script) = window();
     choose_free_text(&mut h);
-    app_mut(&mut h).free_text = "A sentence of some length. ".repeat(200);
+    app_mut(&mut h).general.free_text = "A sentence of some length. ".repeat(200);
     let started = Instant::now();
     while app_mut(&mut h).speech_job().is_err() {
         assert!(started.elapsed() < Duration::from_secs(20), "the system voices never appeared");
@@ -1958,7 +1958,7 @@ fn saving_in_parts_asks_before_replacing_part_files() {
     command(&mut h, Key::S);
     assert_eq!(script.asked.borrow().last().unwrap(), "Replace files?");
     assert_eq!(status(&h), "Nothing was saved, so the existing files are as they were.");
-    assert!(app(&h).job.is_none());
+    assert!(app(&h).general.job.is_none());
     assert_eq!(std::fs::read(&part).unwrap(), b"old");
 
     // Stitched, only the chosen file is written, which the save dialog asked about.
@@ -1969,7 +1969,7 @@ fn saving_in_parts_asks_before_replacing_part_files() {
     assert!(status(&h).starts_with("Saving"), "{}", status(&h));
     // Making the speech can take a minute on a slow computer, so this doesn't
     // wait; the worker's own tests check that stopping writes nothing.
-    app(&h).job.as_ref().unwrap().1.request_stop();
+    app(&h).general.job.as_ref().unwrap().1.request_stop();
 }
 
 /// The save dialog asks about the name as typed. When the app adds ".mp3" to
@@ -1981,7 +1981,7 @@ fn saving_asks_before_replacing_a_file_whose_extension_was_added() {
     std::fs::write(&existing, b"old").unwrap();
     let (mut h, script) = window();
     choose_free_text(&mut h);
-    app_mut(&mut h).free_text = "Short.".to_owned();
+    app_mut(&mut h).general.free_text = "Short.".to_owned();
     let started = Instant::now();
     while app_mut(&mut h).speech_job().is_err() {
         assert!(started.elapsed() < Duration::from_secs(20), "the system voices never appeared");
@@ -1991,6 +1991,6 @@ fn saving_asks_before_replacing_a_file_whose_extension_was_added() {
     command(&mut h, Key::S);
     assert_eq!(script.asked.borrow().last().unwrap(), "Replace files?");
     assert_eq!(status(&h), "Nothing was saved, so the existing files are as they were.");
-    assert!(app(&h).job.is_none());
+    assert!(app(&h).general.job.is_none());
     assert_eq!(std::fs::read(&existing).unwrap(), b"old");
 }

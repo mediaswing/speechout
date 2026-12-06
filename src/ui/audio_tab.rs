@@ -654,7 +654,7 @@ impl App {
         progress_bar(ui, "transcription", t("Transcription"), fraction, &text);
     }
 
-    pub(super) fn audio_tab(&mut self, ui: &mut Ui) {
+    pub(super) fn show_audio(&mut self, ui: &mut Ui) {
         heading(ui, t("Audio Player"), 2);
         let picker = path_field(
             ui,
