@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+
 use crate::i18n::{t, tf};
 
 /// The kinds of audio the player takes, alone or in a zip.
@@ -28,7 +29,11 @@ const MAX_TRACKS: usize = 10_000;
 pub enum Track {
     File(PathBuf),
     /// An entry in a zip, by its place in the zip and its name there.
-    Zipped { zip: PathBuf, index: usize, name: String },
+    Zipped {
+        zip: PathBuf,
+        index: usize,
+        name: String,
+    },
 }
 
 impl Track {
@@ -107,7 +112,6 @@ pub fn tracks_in(zip: &Path) -> anyhow::Result<Vec<Track>> {
                 "this zip file holds more than {count} audio files, which is too many for a playlist",
                 &[("count", &MAX_TRACKS)],
             ));
-
         }
     }
     tracks.sort_by(|a, b| natural_order(&a.name(), &b.name()));
@@ -120,7 +124,9 @@ fn read_entry(zip: &Path, index: usize) -> anyhow::Result<Vec<u8>> {
     let mut archive = zip::ZipArchive::new(file).context(t("the zip file is damaged"))?;
     let entry = archive.by_index(index).map_err(|e| match e {
         zip::result::ZipError::UnsupportedArchive(_) => {
-            anyhow::anyhow!(t("it is protected by a password or packed in a way that isn't supported, so unzip it first"))
+            anyhow::anyhow!(t(
+                "it is protected by a password or packed in a way that isn't supported, so unzip it first"
+            ))
         }
         e => anyhow::Error::new(e).context(t("the zip file is damaged")),
     })?;

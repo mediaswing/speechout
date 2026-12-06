@@ -5,8 +5,9 @@
 //! stoppable, and they can be turned off on the Settings tab.
 
 use std::io::Cursor;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::OnceLock;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
 use crate::i18n::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,8 +77,7 @@ fn latest(rx: &Receiver<Sound>) -> Option<Sound> {
 fn play_now(sound: Sound) -> anyhow::Result<()> {
     use anyhow::Context;
     let decoder = rodio::Decoder::new(Cursor::new(sound.bytes())).context(t("the sound could not be decoded"))?;
-    let mut device =
-        rodio::DeviceSinkBuilder::open_default_sink().context(t("no audio output device is available"))?;
+    let mut device = rodio::DeviceSinkBuilder::open_default_sink().context(t("no audio output device is available"))?;
     device.log_on_drop(false);
     let player = rodio::Player::connect_new(device.mixer());
     player.append(decoder);

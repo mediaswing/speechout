@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use egui::{Key, Ui};
 
-use super::widgets::{RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area};
+use super::widgets::{
+    RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area,
+};
 use super::{App, JobKind, Loadable, Opened, shortcuts};
 use crate::document::{self, Document, FileKind};
 use crate::i18n::{t, tf};
@@ -150,9 +152,11 @@ impl App {
                 let mut preview: String = text.chars().take(PREVIEW_CHARS).collect();
                 if preview.len() < text.len() {
                     preview.push_str("\n\n");
-                    preview.push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
+                    preview
+                        .push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
                 }
-                self.opened = Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
+                self.opened =
+                    Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
                 match after {
                     Some(JobKind::Speaking) => self.read_aloud(),
                     Some(JobKind::Saving) => self.save_as_mp3(),
@@ -227,10 +231,11 @@ impl App {
             self.set_error(t("Something is already being read or saved. Stop it first."));
             return true;
         }
-        self.after_loading
- = Some(kind);
+        self.after_loading = Some(kind);
         self.set_info(match kind {
-            JobKind::Speaking => tf("{name} will be read aloud when it is ready. Press Escape to stop.", &[("name", &name)]),
+            JobKind::Speaking => {
+                tf("{name} will be read aloud when it is ready. Press Escape to stop.", &[("name", &name)])
+            }
             JobKind::Saving => {
                 tf("{name} will be saved as an MP3 file when it is ready. Press Escape to stop.", &[("name", &name)])
             }
@@ -264,7 +269,8 @@ impl App {
         let opened = self.opened.as_ref().filter(|_| self.source == Source::File);
         let stem = opened.map_or(t("speech"), |o| o.name.rsplit_once('.').map_or(o.name.as_str(), |(s, _)| s));
         let suggested = format!("{stem}.mp3");
-        let Some(mut path) = self.ask().save_file(t("Save the speech as an MP3 file"), &suggested, t("MP3 audio"), &["mp3"])
+        let Some(mut path) =
+            self.ask().save_file(t("Save the speech as an MP3 file"), &suggested, t("MP3 audio"), &["mp3"])
         else {
             return;
         };
@@ -279,8 +285,11 @@ impl App {
             Ok(outputs) => outputs,
             Err(e) => return self.set_error(worker::sentence(&e)),
         };
-        let existing: Vec<String> =
-            outputs.iter().filter(|p| (added_extension || **p != path) && p.exists()).map(|p| display_name(p)).collect();
+        let existing: Vec<String> = outputs
+            .iter()
+            .filter(|p| (added_extension || **p != path) && p.exists())
+            .map(|p| display_name(p))
+            .collect();
         if !existing.is_empty() {
             let count = outputs.len();
             let parts = if job.by_chapter(self.settings.stitch_parts) {
@@ -344,7 +353,9 @@ impl App {
             (Some((JobKind::Speaking, _)), _) => {
                 (Some(self.progress), tf("Reading aloud, {percent}%", &[("percent", &percent)]))
             }
-            (Some((JobKind::Saving, _)), _) => (Some(self.progress), tf("Saving, {percent}%", &[("percent", &percent)])),
+            (Some((JobKind::Saving, _)), _) => {
+                (Some(self.progress), tf("Saving, {percent}%", &[("percent", &percent)]))
+            }
             (None, Some(name)) => (None, tf("Opening {name}", &[("name", name)])),
             (None, None) => (Some(0.0), t("Nothing is happening").to_owned()),
         };
@@ -390,7 +401,9 @@ impl App {
     fn file_picker(&mut self, ui: &mut Ui) {
         let picker = path_field(
             ui,
-            t("File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it."),
+            t(
+                "File to read (PDF, TXT, DOCX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.",
+            ),
             "file_path",
             &mut self.path_input,
             t("Choose a file"),
@@ -422,7 +435,12 @@ impl App {
         match self.source {
             Source::File => self.file_picker(ui),
             Source::FreeText => {
-                editable_text_area(ui, t("Free Text: type or paste the text to read aloud"), "free_text", &mut self.free_text);
+                editable_text_area(
+                    ui,
+                    t("Free Text: type or paste the text to read aloud"),
+                    "free_text",
+                    &mut self.free_text,
+                );
             }
         }
 
@@ -456,10 +474,25 @@ impl App {
         let pressed = button_row(
             ui,
             &[
-                RowButton { action: Action::Read, salt: "read", text: t("Read Aloud"), shortcut: Some(&shortcuts::READ) },
-                RowButton { action: Action::Pause, salt: "pause", text: pause_label, shortcut: Some(&shortcuts::PAUSE) },
+                RowButton {
+                    action: Action::Read,
+                    salt: "read",
+                    text: t("Read Aloud"),
+                    shortcut: Some(&shortcuts::READ),
+                },
+                RowButton {
+                    action: Action::Pause,
+                    salt: "pause",
+                    text: pause_label,
+                    shortcut: Some(&shortcuts::PAUSE),
+                },
                 RowButton { action: Action::Stop, salt: "stop", text: t("Stop"), shortcut: Some(&shortcuts::STOP) },
-                RowButton { action: Action::Save, salt: "save", text: t("Save as MP3"), shortcut: Some(&shortcuts::SAVE) },
+                RowButton {
+                    action: Action::Save,
+                    salt: "save",
+                    text: t("Save as MP3"),
+                    shortcut: Some(&shortcuts::SAVE),
+                },
             ],
         );
         match pressed {
@@ -475,7 +508,6 @@ impl App {
         if self.source == Source::File {
             let shown = self.opened.as_ref().map_or("", |o| o.preview.as_str());
             text_area(ui, t("Text that will be read aloud, before wordlists are applied"), shown);
-
         }
     }
 }

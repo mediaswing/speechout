@@ -8,8 +8,8 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, bail};
 
-pub use super::unix::{create_private_file, restrict_dir_to_owner};
 use super::unix::without_embedded_commands;
+pub use super::unix::{create_private_file, restrict_dir_to_owner};
 use crate::speech::Voice;
 
 const SAY: &str = "/usr/bin/say";
@@ -105,7 +105,11 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
 /// server alone if only the command-line tool is installed.
 pub fn start_ollama() -> bool {
     if Path::new(OLLAMA_APP).exists() {
-        return Command::new(OPEN).args(["-g", "-a", OLLAMA_APP]).stdin(Stdio::null()).status().is_ok_and(|s| s.success());
+        return Command::new(OPEN)
+            .args(["-g", "-a", OLLAMA_APP])
+            .stdin(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
     }
     let Some(cli) = OLLAMA_CLI.into_iter().find(|p| Path::new(p).is_file()) else { return false };
     Command::new(cli)
@@ -124,7 +128,9 @@ const BREW_PREFIXES: [&str; 2] = ["/opt/homebrew", "/usr/local"];
 pub fn whisper_programs() -> Vec<std::path::PathBuf> {
     BREW_PREFIXES
         .iter()
-        .flat_map(|prefix| crate::transcribe::whisper::PROGRAM_NAMES.iter().map(move |n| Path::new(prefix).join("bin").join(n)))
+        .flat_map(|prefix| {
+            crate::transcribe::whisper::PROGRAM_NAMES.iter().map(move |n| Path::new(prefix).join("bin").join(n))
+        })
         .collect()
 }
 

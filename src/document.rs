@@ -8,6 +8,7 @@ use std::path::Path;
 
 use anyhow::{Context, bail};
 use quick_xml::events::Event;
+
 use crate::i18n::t;
 
 const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
@@ -532,7 +533,9 @@ fn epub_package(opf_xml: &str) -> anyhow::Result<Package> {
                     if package.nav.is_none() && properties.split_whitespace().any(|p| p == "nav") {
                         package.nav = Some(href.clone());
                     }
-                    if package.ncx.is_none() && attribute(&e, "media-type").as_deref() == Some("application/x-dtbncx+xml") {
+                    if package.ncx.is_none()
+                        && attribute(&e, "media-type").as_deref() == Some("application/x-dtbncx+xml")
+                    {
                         package.ncx = Some(href.clone());
                     }
                     if let Some(id) = attribute(&e, "id") {
@@ -591,9 +594,8 @@ fn percent_decode(s: &str) -> Vec<u8> {
 /// can be. Also where in the text each element with one of `ids` starts.
 fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usize>) {
     const BLOCKS: &[&str] = &[
-        "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "section", "article",
-        "aside", "header", "footer", "tr", "dt", "dd", "pre", "figcaption", "caption", "hr", "table",
-        "ul", "ol", "dl", "body",
+        "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "section", "article", "aside", "header",
+        "footer", "tr", "dt", "dd", "pre", "figcaption", "caption", "hr", "table", "ul", "ol", "dl", "body",
     ];
     const HIDDEN: &[&str] = &["head", "script", "style", "rt", "rp"];
     let mut reader = lenient_reader(xhtml);
@@ -836,8 +838,16 @@ pub(crate) mod tests {
         assert_eq!(titles, ["Opening pages", "CHAPTER I. DEATH TRAP.", "CHAPTER II."]);
         let texts: Vec<&str> = document.chapters.iter().map(|c| c.text.as_str()).collect();
         assert!(texts[0].starts_with("Licence Licence") && !texts[0].contains("CHAPTER"), "{:?}", texts[0]);
-        assert!(texts[1].starts_with("CHAPTER I.\nDEATH TRAP.\nRain Rain") && texts[1].ends_with("More of"), "{:?}", texts[1]);
-        assert!(texts[2].starts_with("it.\nDark") && texts[2].ends_with("Dark\nTHE END"), "the short end goes with it: {:?}", texts[2]);
+        assert!(
+            texts[1].starts_with("CHAPTER I.\nDEATH TRAP.\nRain Rain") && texts[1].ends_with("More of"),
+            "{:?}",
+            texts[1]
+        );
+        assert!(
+            texts[2].starts_with("it.\nDark") && texts[2].ends_with("Dark\nTHE END"),
+            "the short end goes with it: {:?}",
+            texts[2]
+        );
         assert!(document.text.starts_with("Licence") && document.text.ends_with("THE END"));
     }
 
@@ -881,8 +891,12 @@ pub(crate) mod tests {
             &ids,
         );
         assert_eq!(text, "AT&T & na\u{ef}ve Bront\u{eb} \u{bd} \u{2122} &madeup;\nStill read.");
-        assert_eq!(ncx_links(r#"<ncx><navMap><navPoint><navLabel><text>Caf&eacute; &amp; Co</text></navLabel><content src="a.xhtml"/></navPoint></navMap></ncx>"#),
-            [("Caf\u{e9} & Co".to_owned(), "a.xhtml".to_owned())]);
+        assert_eq!(
+            ncx_links(
+                r#"<ncx><navMap><navPoint><navLabel><text>Caf&eacute; &amp; Co</text></navLabel><content src="a.xhtml"/></navPoint></navMap></ncx>"#
+            ),
+            [("Caf\u{e9} & Co".to_owned(), "a.xhtml".to_owned())]
+        );
     }
 
     #[test]
@@ -902,7 +916,10 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.epub");
         let container = CONTAINER.replace("OEBPS/content.opf", "content.opf");
-        epub(&path, &[("META-INF/container.xml", &container), ("content.opf", opf), ("toc.ncx", ncx), ("b.xhtml", &book)]);
+        epub(
+            &path,
+            &[("META-INF/container.xml", &container), ("content.opf", opf), ("toc.ncx", ncx), ("b.xhtml", &book)],
+        );
         let chapters = read(&path, FileKind::Epub).unwrap().chapters;
         let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
         assert_eq!(titles, ["One", "Three"], "Two's link is misspelt, so it stays in One");
@@ -936,13 +953,23 @@ pub(crate) mod tests {
         epub(&path, &[("META-INF/container.xml", CONTAINER), ("META-INF/encryption.xml", encryption)]);
         assert!(read_text(&path, FileKind::Epub).unwrap_err().to_string().contains("DRM"));
         // Obfuscated fonts don't stop the text being read.
-        assert!(!has_drm(&encryption.replace("http://www.w3.org/2001/04/xmlenc#aes128-cbc", "http://www.idpf.org/2008/embedding")).unwrap());
+        assert!(
+            !has_drm(
+                &encryption
+                    .replace("http://www.w3.org/2001/04/xmlenc#aes128-cbc", "http://www.idpf.org/2008/embedding")
+            )
+            .unwrap()
+        );
     }
 
     #[test]
     fn resolves_epub_links() {
-        let resolve = |from, href| epub_resolve(from, href).map(|(name, fragment)| (name, fragment.unwrap_or_default()));
-        assert_eq!(resolve("OEBPS/content.opf", "text/a%20b.xhtml#x%201"), Some(("OEBPS/text/a b.xhtml".into(), "x 1".into())));
+        let resolve =
+            |from, href| epub_resolve(from, href).map(|(name, fragment)| (name, fragment.unwrap_or_default()));
+        assert_eq!(
+            resolve("OEBPS/content.opf", "text/a%20b.xhtml#x%201"),
+            Some(("OEBPS/text/a b.xhtml".into(), "x 1".into()))
+        );
         assert_eq!(resolve("content.opf", "a.xhtml"), Some(("a.xhtml".into(), String::new())));
         assert_eq!(resolve("OEBPS/content.opf", "../a.xhtml"), Some(("a.xhtml".into(), String::new())));
         assert_eq!(epub_resolve("OEBPS/content.opf", "https://example.com/a.xhtml"), None);

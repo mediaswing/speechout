@@ -174,7 +174,8 @@ impl App {
         let name = self.audio.name.clone();
         let count = self.audio.tracks.len();
         if found.len() != count {
-            return self.set_error(tf("{name}: something went wrong while listening to its tracks.", &[("name", &name)]));
+            return self
+                .set_error(tf("{name}: something went wrong while listening to its tracks.", &[("name", &name)]));
         }
         let wanted = found.iter().filter(|f| f.as_ref().is_ok_and(Summary::wanted)).count();
         let unreadable = found.iter().filter(|f| f.is_err()).count();
@@ -185,24 +186,26 @@ impl App {
             n => format!(" {}", tf("{count} tracks couldn't be read.", &[("count", &n)])),
         };
         if unreadable == count {
-            self.set_error(tf("None of the tracks in {name} could be read, so it can't be played.", &[("name", &name)]));
+            self.set_error(tf(
+                "None of the tracks in {name} could be read, so it can't be played.",
+                &[("name", &name)],
+            ));
         } else if wanted > 0 {
             let found = if wanted == count {
-                tf("All {count} tracks in {name} sound like speech, so they will be transcribed.", &[
-                    ("count", &count),
-                    ("name", &name),
-                ])
+                tf(
+                    "All {count} tracks in {name} sound like speech, so they will be transcribed.",
+                    &[("count", &count), ("name", &name)],
+                )
             } else if wanted == 1 {
-                tf("1 of {count} tracks in {name} sounds like speech, so it will be transcribed.", &[
-                    ("count", &count),
-                    ("name", &name),
-                ])
+                tf(
+                    "1 of {count} tracks in {name} sounds like speech, so it will be transcribed.",
+                    &[("count", &count), ("name", &name)],
+                )
             } else {
-                tf("{wanted} of {count} tracks in {name} sound like speech, so they will be transcribed.", &[
-                    ("wanted", &wanted),
-                    ("count", &count),
-                    ("name", &name),
-                ])
+                tf(
+                    "{wanted} of {count} tracks in {name} sound like speech, so they will be transcribed.",
+                    &[("wanted", &wanted), ("count", &count), ("name", &name)],
+                )
             };
             self.set_info(format!("{found}{unread_note}"));
             self.start_transcription();
@@ -277,7 +280,8 @@ impl App {
             (Some(_), false) => match self.audio.heard.clone() {
                 Some(heard) => ToTranscribe::One(heard),
                 None => {
-                    return self.set_error(sarcastic(t("the audio couldn't be read, so there's nothing to transcribe")));
+                    return self
+                        .set_error(sarcastic(t("the audio couldn't be read, so there's nothing to transcribe")));
                 }
             },
         };
@@ -386,7 +390,10 @@ impl App {
                 let note = match failed {
                     0 => String::new(),
                     1 => format!(" {}", t("1 track couldn't be transcribed: the transcript says why.")),
-                    n => format!(" {}", tf("{count} tracks couldn't be transcribed: the transcript says why.", &[("count", &n)])),
+                    n => format!(
+                        " {}",
+                        tf("{count} tracks couldn't be transcribed: the transcript says why.", &[("count", &n)])
+                    ),
                 };
                 self.audio.transcript = text;
                 let values: &[(&str, &dyn std::fmt::Display)] =
@@ -404,10 +411,8 @@ impl App {
                 }
             }
             Ok(Some(done)) => {
-                let speakers = (1..)
-                    .take_while(|n| done.text.contains(&format!("{} (", speaker_label(*n))))
-                    .last()
-                    .unwrap_or(1);
+                let speakers =
+                    (1..).take_while(|n| done.text.contains(&format!("{} (", speaker_label(*n)))).last().unwrap_or(1);
                 self.audio.transcript = done.text;
                 let values: &[(&str, &dyn std::fmt::Display)] =
                     &[("name", &self.audio.name), ("words", &done.words), ("speakers", &speakers)];
@@ -428,7 +433,6 @@ impl App {
                 return self.toggle_audio_pause();
             }
             return self.set_info(tf("{name} is already playing.", &[("name", &self.track_label())]));
-
         }
         if self.audio.file.is_none() {
             return self.set_error(t("Choose an audio file first."));
@@ -458,7 +462,10 @@ impl App {
         match self.audio.tracks.get(self.audio.current) {
             Some(track) if self.audio.playlist => {
                 let (number, count) = (self.audio.current + 1, self.audio.tracks.len());
-                tf("track {number} of {count}, {name}", &[("number", &number), ("count", &count), ("name", &track.name())])
+                tf(
+                    "track {number} of {count}, {name}",
+                    &[("number", &number), ("count", &count), ("name", &track.name())],
+                )
             }
             _ => self.audio.name.clone(),
         }
@@ -696,7 +703,12 @@ impl App {
             buttons.insert(0, previous);
             buttons.push(next);
         }
-        buttons.push(RowButton { action: Action::Transcribe, salt: "transcribe", text: transcribe_label, shortcut: None });
+        buttons.push(RowButton {
+            action: Action::Transcribe,
+            salt: "transcribe",
+            text: transcribe_label,
+            shortcut: None,
+        });
         match button_row(ui, &buttons) {
             Some(Action::Previous) => self.change_track(false),
             Some(Action::Next) => self.change_track(true),

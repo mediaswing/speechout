@@ -12,7 +12,6 @@ use crate::i18n::{t, tf};
 use crate::update::{self, Version};
 use crate::worker;
 
-
 impl App {
     /// The check when the app starts, if it is turned on. Its answer is only
     /// announced if there is a new version.
@@ -80,9 +79,10 @@ impl App {
         heading(ui, t("Updates"), 3);
         let current = Version::current();
         let about = match self.newer_version {
-            Some(newer) => {
-                tf("This is version {current}. Version {newer} is available.", &[("current", &current), ("newer", &newer)])
-            }
+            Some(newer) => tf(
+                "This is version {current}. Version {newer} is available.",
+                &[("current", &current), ("newer", &newer)],
+            ),
             None => tf("This is version {current}.", &[("current", &current)]),
         };
         ui.label(about);
@@ -101,7 +101,6 @@ impl App {
             self.save_settings();
         }
         if full_button(ui, "check_now", t("Check for updates now"), None).clicked() {
-
             self.check_for_updates_now();
         }
     }

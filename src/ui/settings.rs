@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use egui::{Key, Ui};
 
-use super::widgets::{dropdown, dropdown_with_button, full_button, full_checkbox, heading, password_field, path_field, text_field};
+use super::widgets::{
+    dropdown, dropdown_with_button, full_button, full_checkbox, heading, password_field, path_field, text_field,
+};
 use super::{App, Loadable, appearance, shortcuts};
 use crate::i18n::{self, t, tf};
 use crate::logging;
@@ -14,7 +16,6 @@ use crate::speech::{self, Provider};
 use crate::store::{AiKind, Appearance};
 use crate::vision;
 use crate::worker;
-
 
 impl App {
     pub(super) fn save_api_key(&mut self) {
@@ -46,7 +47,8 @@ impl App {
     fn remove_api_key(&mut self, provider: Provider) {
         if let Err(e) = self.store.remove_api_key(provider) {
             log::error!("Could not remove an API key: {e:#}");
-            return self.set_error(tf("The {service} API key could not be removed.", &[("service", &provider.label())]));
+            return self
+                .set_error(tf("The {service} API key could not be removed.", &[("service", &provider.label())]));
         }
         self.saved_keys.insert(provider, false);
         self.voices.remove(&provider);
@@ -67,15 +69,23 @@ impl App {
                 "API keys are stored without encryption in {path}. Anyone who can read that file can use them.",
                 &[("path", &path.display())],
             ),
-            None => t("API keys won't be kept after the app closes, because the settings database could not be opened.")
-                .to_owned(),
+            None => {
+                t("API keys won't be kept after the app closes, because the settings database could not be opened.")
+                    .to_owned()
+            }
         };
         ui.label(where_stored);
         let has_key = |app: &Self, provider| app.saved_keys.get(&provider).copied().unwrap_or(false);
         // With one box on show, this is where to see which services have a key.
         let names: Vec<String> = Provider::CLOUD
             .iter()
-            .map(|p| if has_key(self, *p) { tf("{service} (key saved)", &[("service", &p.label())]) } else { p.label().to_owned() })
+            .map(|p| {
+                if has_key(self, *p) {
+                    tf("{service} (key saved)", &[("service", &p.label())])
+                } else {
+                    p.label().to_owned()
+                }
+            })
             .collect();
         let mut index = Provider::CLOUD.iter().position(|p| *p == self.key_service).unwrap_or(0);
         if dropdown(ui, "key_service", t("Speech Service"), &names, &mut index) {
@@ -99,7 +109,9 @@ impl App {
         password_field(ui, &label, provider.key(), &mut self.key_input);
         if let Some(url) = provider.signup_url() {
             // Opens in the web browser. Hovering shows where it goes.
-            ui.vertical_centered(|ui| ui.hyperlink_to(tf("Sign up for {service}", &[("service", &provider.label())]), url));
+            ui.vertical_centered(|ui| {
+                ui.hyperlink_to(tf("Sign up for {service}", &[("service", &provider.label())]), url)
+            });
         }
         let save = full_button(ui, "save_key", t("Save API key"), Some(&shortcuts::SAVE));
         if self.wants_focus("save_key") {
@@ -116,13 +128,17 @@ impl App {
 
     fn appearance_section(&mut self, ui: &mut Ui) {
         heading(ui, t("Appearance and Sounds"), 3);
-        let names: Vec<String> = Appearance::ALL.iter().map(|a| format!("{}: {}", a.label(), a.description())).collect();
+        let names: Vec<String> =
+            Appearance::ALL.iter().map(|a| format!("{}: {}", a.label(), a.description())).collect();
         let mut index = Appearance::ALL.iter().position(|a| *a == self.settings.appearance).unwrap_or(0);
         if dropdown(ui, "appearance", t("Colours and text"), &names, &mut index) {
             self.settings.appearance = Appearance::ALL[index];
             appearance::apply(ui.ctx(), self.settings.appearance);
             self.save_settings();
-            self.set_info(tf("Using the {appearance} appearance.", &[("appearance", &self.settings.appearance.label())]));
+            self.set_info(tf(
+                "Using the {appearance} appearance.",
+                &[("appearance", &self.settings.appearance.label())],
+            ));
         }
         let mut play = self.settings.play_sounds;
         if full_checkbox(ui, "play_sounds", &mut play, t("Play sounds when something works, fails or asks a question"))
@@ -176,7 +192,8 @@ impl App {
     }
 
     fn save_translation_template(&mut self) {
-        let Some(path) = self.ask().save_file(t("Save the translation template"), "template.xml", t("XML files"), &["xml"])
+        let Some(path) =
+            self.ask().save_file(t("Save the translation template"), "template.xml", t("XML files"), &["xml"])
         else {
             return;
         };
@@ -262,8 +279,12 @@ impl App {
             self.save_settings();
             self.refresh_models();
         }
-        let field =
-            text_field(ui, t("Local AI address, which must be on this computer"), "ai_address", &mut self.ai_address_input);
+        let field = text_field(
+            ui,
+            t("Local AI address, which must be on this computer"),
+            "ai_address",
+            &mut self.ai_address_input,
+        );
         if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
             field.request_focus();
             self.refresh_models();
@@ -317,9 +338,10 @@ impl App {
             Some(path) if path.is_file() => {
                 self.set_success(tf("Using whisper.cpp at {path}.", &[("path", &path.display())]))
             }
-            Some(path) => {
-                self.set_error(tf("There's no program at {path}. Choose whisper-cli instead.", &[("path", &path.display())]))
-            }
+            Some(path) => self.set_error(tf(
+                "There's no program at {path}. Choose whisper-cli instead.",
+                &[("path", &path.display())],
+            )),
         }
     }
 
@@ -328,8 +350,10 @@ impl App {
         ui.label(super::audio_tab::whisper_status(self.settings.whisper_program.as_deref()));
         let picker = path_field(
             ui,
-            t("whisper.cpp program (whisper-cli). Leave it empty to look in the usual places. Type its path and press \
-               Enter, or use the button to choose it."),
+            t(
+                "whisper.cpp program (whisper-cli). Leave it empty to look in the usual places. Type its path and press \
+               Enter, or use the button to choose it.",
+            ),
             "whisper_program",
             &mut self.whisper_input,
             t("Choose the whisper.cpp program"),

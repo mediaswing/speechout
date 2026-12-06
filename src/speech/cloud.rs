@@ -33,9 +33,8 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
-const OPENAI_VOICES: &[&str] = &[
-    "alloy", "ash", "ballad", "cedar", "coral", "echo", "fable", "marin", "nova", "onyx", "sage", "shimmer", "verse",
-];
+const OPENAI_VOICES: &[&str] =
+    &["alloy", "ash", "ballad", "cedar", "coral", "echo", "fable", "marin", "nova", "onyx", "sage", "shimmer", "verse"];
 
 const DEEPGRAM_VOICES: &[(&str, &str)] = &[
     ("aura-2-thalia-en", "Thalia (American English, feminine)"),
@@ -81,7 +80,10 @@ struct Failure {
 
 /// Runs `attempt` until it works, it fails for good or `ATTEMPTS` run out, calling
 /// `pause` with a longer wait each time before trying again.
-fn with_retries<T>(mut attempt: impl FnMut() -> Result<T, Failure>, mut pause: impl FnMut(Duration)) -> anyhow::Result<T> {
+fn with_retries<T>(
+    mut attempt: impl FnMut() -> Result<T, Failure>,
+    mut pause: impl FnMut(Duration),
+) -> anyhow::Result<T> {
     let mut number = 1;
     loop {
         match attempt() {
@@ -102,15 +104,18 @@ fn checked(provider: Provider, reply: Result<Reply, ureq::Error>) -> Result<Repl
     let reply = reply.map_err(|e| {
         log::warn!("{} request failed: {e}", provider.label());
         let error = anyhow::anyhow!(tf(
-        "could not reach {service}. Check your internet connection",
-        &[("service", &provider.label())],
-    ));
+            "could not reach {service}. Check your internet connection",
+            &[("service", &provider.label())],
+        ));
         Failure { error, worth_retrying: false }
     })?;
     let status = reply.status().as_u16();
     if !(200..300).contains(&status) {
         log::warn!("{} returned HTTP {status}", provider.label());
-        return Err(Failure { error: anyhow::anyhow!(explain(provider, status)), worth_retrying: worth_retrying(status) });
+        return Err(Failure {
+            error: anyhow::anyhow!(explain(provider, status)),
+            worth_retrying: worth_retrying(status),
+        });
     }
     Ok(reply)
 }
@@ -145,14 +150,9 @@ pub fn list_voices(provider: Provider, key: &str) -> anyhow::Result<Vec<Voice>> 
 
 fn voice_json(provider: Provider, reply: Result<Reply, ureq::Error>) -> anyhow::Result<Value> {
     let mut reply = checked(provider, reply).map_err(|failure| failure.error)?;
-    reply
-        .body_mut()
-        .with_config()
-        .limit(MAX_VOICE_LIST_BYTES)
-        .read_json()
-        .with_context(|| {
-            tf("{service} sent a list of voices that could not be understood", &[("service", &provider.label())])
-        })
+    reply.body_mut().with_config().limit(MAX_VOICE_LIST_BYTES).read_json().with_context(|| {
+        tf("{service} sent a list of voices that could not be understood", &[("service", &provider.label())])
+    })
 }
 
 fn elevenlabs_voices(body: &Value) -> Vec<Voice> {
@@ -252,21 +252,20 @@ fn send_speech_request(provider: Provider, request: &Request) -> Result<Vec<u8>,
     let body = reply.body_mut().with_config().limit(MAX_AUDIO_BYTES);
     let permanent = |error| Failure { error, worth_retrying: false };
     if provider == Provider::Speechify {
-        let json: Value = body
-            .read_json()
-            .context(t("Speechify sent a reply that could not be understood"))
-            .map_err(permanent)?;
+        let json: Value =
+            body.read_json().context(t("Speechify sent a reply that could not be understood")).map_err(permanent)?;
         return speechify_audio(&json).map_err(permanent);
     }
     body.read_to_vec()
         .with_context(|| tf("the connection to {service} was lost", &[("service", &provider.label())]))
         .map_err(permanent)
-
 }
 
 fn speechify_audio(body: &Value) -> anyhow::Result<Vec<u8>> {
     let data = body["audio_data"].as_str().context(t("Speechify returned no audio"))?;
-    base64::engine::general_purpose::STANDARD.decode(data).context(t("Speechify returned audio that could not be decoded"))
+    base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .context(t("Speechify returned audio that could not be decoded"))
 }
 
 #[cfg(test)]

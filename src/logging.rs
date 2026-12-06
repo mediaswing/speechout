@@ -15,6 +15,7 @@ use std::sync::Mutex;
 
 use anyhow::{Context, bail};
 use log::{Level, LevelFilter, Log, Metadata, Record};
+
 use crate::i18n::{t, tf};
 
 pub const LOG_FILE: &str = "commonspeech.log";

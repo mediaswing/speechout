@@ -38,8 +38,8 @@ mod imp;
 mod unix;
 
 pub use imp::{
-    create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices,
-    whisper_help, whisper_installer, whisper_programs,
+    create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices, whisper_help,
+    whisper_installer, whisper_programs,
 };
 
 /// The Ollama servers this app started itself, rather than opening Ollama's
@@ -123,7 +123,8 @@ mod tests {
         assert!(started.elapsed() < OLLAMA_STOP_WAIT, "sleep stops on SIGTERM");
         for pid in pids {
             // Reaped by `stop`, so a pid still there would be a running server.
-            let alive = std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).status().unwrap().success();
+            let alive =
+                std::process::Command::new("/bin/kill").args(["-0", &pid.to_string()]).status().unwrap().success();
             assert!(!alive, "{pid}");
         }
         // Nothing is left to stop.

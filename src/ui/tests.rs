@@ -69,7 +69,10 @@ fn open(store: Store) -> (Window, Script) {
     // Whether this computer has system voices is no concern of most tests, so
     // wait for the search to finish and clear any message about it.
     let end = Instant::now() + Duration::from_secs(30);
-    while matches!(harness.state().as_ref().unwrap().voices.get(&crate::speech::Provider::System), Some(Loadable::Loading)) {
+    while matches!(
+        harness.state().as_ref().unwrap().voices.get(&crate::speech::Provider::System),
+        Some(Loadable::Loading)
+    ) {
         assert!(Instant::now() < end, "the search for system voices never finished");
         harness.step();
         std::thread::sleep(Duration::from_millis(10));
@@ -101,8 +104,20 @@ fn press(h: &mut Window, key: Key) {
 fn escape(h: &mut Window) {
     let mut input = egui::RawInput {
         events: vec![
-            Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE },
-            Event::Key { key: Key::Escape, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE },
+            Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
+            Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: false,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            },
         ],
         ..Default::default()
     };
@@ -249,7 +264,10 @@ fn free_text_replaces_the_file_box_and_fills_the_pane() {
     assert!(!labels.iter().any(|l| l.contains("Text that will be read aloud")), "{labels:?}");
     let free = node_by_label(&h, "Free Text: type or paste").rect();
     let dropdown = node_by_label(&h, "What to read").rect();
-    assert!((free.left() - dropdown.left()).abs() < 2.0 && (free.right() - dropdown.right()).abs() < 2.0, "{free:?} {dropdown:?}");
+    assert!(
+        (free.left() - dropdown.left()).abs() < 2.0 && (free.right() - dropdown.right()).abs() < 2.0,
+        "{free:?} {dropdown:?}"
+    );
     assert!(free.height() > 150.0, "{free:?}");
     let stops = tab_stops(&mut h, Modifiers::NONE);
     let at = stops.iter().position(|s| s.contains("Free Text")).expect("the box can be reached");
@@ -328,7 +346,10 @@ fn the_reading_buttons_share_a_line_that_fills_the_pane() {
     assert_eq!(order, ["Read Aloud", "Pause", "Stop", "Save as MP3"]);
     let choose = node_by_label(&h, "Progress").rect();
     let (first, last) = (buttons[0].1, buttons[3].1);
-    assert!((first.left() - choose.left()).abs() < 2.0 && (last.right() - choose.right()).abs() < 2.0, "{first:?} {last:?} {choose:?}");
+    assert!(
+        (first.left() - choose.left()).abs() < 2.0 && (last.right() - choose.right()).abs() < 2.0,
+        "{first:?} {last:?} {choose:?}"
+    );
     for (name, rect) in &buttons {
         assert_eq!(rect.top(), first.top(), "{name} is on the same line");
         assert!((rect.width() - first.width()).abs() < 1.0, "{name} has an equal share");
@@ -350,7 +371,10 @@ fn the_reading_buttons_stay_in_the_pane_when_the_window_is_narrow() {
         let choose = node_by_label(&h, "Progress").rect();
         assert!(choose.width() > 100.0, "the pane keeps usable room: {choose:?}");
         for (name, rect) in &buttons {
-            assert!(rect.left() >= choose.left() - 2.0 && rect.right() <= choose.right() + 2.0, "{name}: {rect:?} {choose:?}");
+            assert!(
+                rect.left() >= choose.left() - 2.0 && rect.right() <= choose.right() + 2.0,
+                "{name}: {rect:?} {choose:?}"
+            );
             assert!(rect.width() > 30.0, "{name}: {rect:?}");
         }
         for (i, (name, rect)) in buttons.iter().enumerate() {
@@ -461,7 +485,9 @@ fn tabs_are_tabs_with_plain_names_and_a_selected_state() {
         .collect();
     assert_eq!(names, ["General", "Settings", "Wordlist", "Audio Player"]);
     assert_eq!(selected(&h), ["General"]);
-    for (key, name) in [(Key::Num2, "Settings"), (Key::Num3, "Wordlist"), (Key::Num4, "Audio Player"), (Key::Num1, "General")] {
+    for (key, name) in
+        [(Key::Num2, "Settings"), (Key::Num3, "Wordlist"), (Key::Num4, "Audio Player"), (Key::Num1, "General")]
+    {
         command(&mut h, key);
         assert_eq!(selected(&h), [name]);
         assert_eq!(focused(&h).as_deref(), Some(name), "the focus goes with the tab");
@@ -595,7 +621,9 @@ fn a_repeated_message_is_still_announced() {
 #[test]
 fn buttons_that_cannot_work_yet_say_why() {
     let (mut h, _) = window();
-    for (key, wanted) in [(Key::R, "Choose a file first"), (Key::S, "Choose a file first"), (Key::P, "Nothing is being read")] {
+    for (key, wanted) in
+        [(Key::R, "Choose a file first"), (Key::S, "Choose a file first"), (Key::P, "Nothing is being read")]
+    {
         command(&mut h, key);
         assert!(status(&h).contains(wanted), "{key:?}: {}", status(&h));
     }
@@ -655,7 +683,8 @@ fn a_long_document_is_shortened_only_in_the_text_box() {
 
 #[test]
 fn describing_an_image_with_a_local_ai_system() {
-    let (address, _requests) = crate::vision::mock_server(r#"{"models":[{"name":"moondream"}],"response":"A red square."}"#);
+    let (address, _requests) =
+        crate::vision::mock_server(r#"{"models":[{"name":"moondream"}],"response":"A red square."}"#);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("photo.JPG");
     std::fs::write(&path, crate::vision::geotagged_jpeg(None, (16, 16))).unwrap();
@@ -724,7 +753,12 @@ fn saving_a_key_offers_its_service_and_the_key_stays_hidden() {
     assert!(!status(&h).contains(SECRET));
     assert_eq!(app(&h).store.api_key(crate::speech::Provider::OpenAi).unwrap().as_deref(), Some(SECRET));
     assert!(app(&h).available_providers().contains(&crate::speech::Provider::OpenAi));
-    assert!(node_by_label(&h, "OpenAI TTS API key (one is saved").accesskit_node().value().is_none_or(|v| !v.contains(SECRET)));
+    assert!(
+        node_by_label(&h, "OpenAI TTS API key (one is saved")
+            .accesskit_node()
+            .value()
+            .is_none_or(|v| !v.contains(SECRET))
+    );
 
     // Choosing it on the General tab shows its voices and says the text will leave.
     command(&mut h, Key::Num1);
@@ -784,7 +818,13 @@ fn each_service_has_a_centred_sign_up_link_under_its_key_box() {
         assert!((link.center().x - key_box.center().x).abs() < 2.0, "{link:?} is centred under {key_box:?}");
         focus_on(&mut h, &name);
         // Each key event gets a frame of its own, so look at the press's frame.
-        let key = |pressed| Event::Key { key: Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        let key = |pressed| Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
         h.event(key(true));
         h.step();
         let opened = h.output().platform_output.commands.iter().find_map(|c| match c {
@@ -801,7 +841,8 @@ fn each_service_has_a_centred_sign_up_link_under_its_key_box() {
 fn there_is_one_api_key_box_and_a_dropdown_chooses_its_service() {
     let (mut h, _) = window();
     command(&mut h, Key::Num2);
-    let boxes = |h: &Window| h.root().children_recursive().filter(|n| n.accesskit_node().role() == Role::PasswordInput).count();
+    let boxes =
+        |h: &Window| h.root().children_recursive().filter(|n| n.accesskit_node().role() == Role::PasswordInput).count();
     assert_eq!(boxes(&h), 1);
     for service in ["ElevenLabs", "OpenAI TTS", "Deepgram Aura", "Speechify"] {
         choose_key_service(&mut h, service);
@@ -1142,7 +1183,8 @@ fn wordlists_can_be_turned_on_and_off_with_the_keyboard() {
 fn importing_a_wordlist_and_bad_ones_are_explained() {
     let dir = tempfile::tempdir().unwrap();
     let good = dir.path().join("mine.xml");
-    std::fs::write(&good, r#"<wordlist name="Mine" description="Mine"><entry match="a" replace="b"/></wordlist>"#).unwrap();
+    std::fs::write(&good, r#"<wordlist name="Mine" description="Mine"><entry match="a" replace="b"/></wordlist>"#)
+        .unwrap();
     let bad = dir.path().join("bad.xml");
     std::fs::write(&bad, "<!DOCTYPE x [<!ENTITY a 'b'>]><wordlist name='&a;'/>").unwrap();
     let (mut h, script) = window();
@@ -1165,7 +1207,8 @@ fn importing_a_wordlist_and_bad_ones_are_explained() {
 fn a_dropdown_shares_its_line_with_its_button_unless_the_text_is_large() {
     let (mut h, _) = window();
     command(&mut h, Key::Num3);
-    let rects = |h: &Window| (node_by_label(h, "Wordlist to remove").rect(), node_by_label(h, "Remove this wordlist").rect());
+    let rects =
+        |h: &Window| (node_by_label(h, "Wordlist to remove").rect(), node_by_label(h, "Remove this wordlist").rect());
     let (dropdown, button) = rects(&h);
     assert!((dropdown.top() - button.top()).abs() < 1.0, "{dropdown:?} {button:?}");
     assert!(dropdown.width() > button.width(), "the dropdown gets the room the button doesn't need");
@@ -1270,7 +1313,6 @@ fn from_file_to_mp3_through_the_window() {
     assert!(pcm.samples.len() > pcm.rate as usize / 2);
     assert!(app(&h).job.is_none());
 }
-
 
 /// A held chord, saved as an MP3: sound, but not speech.
 fn chord_mp3(dir: &std::path::Path) -> PathBuf {
@@ -1786,7 +1828,13 @@ fn a_new_version_is_announced_and_linked_to() {
     assert_eq!(status_live(&h), Live::Polite, "news, not an error");
     assert_eq!(links(&h), before + 1);
     focus_on(&mut h, "Download version 999.0.0 from GitHub");
-    let key = |pressed| Event::Key { key: Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let key = |pressed| Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
     h.event(key(true));
     h.step();
     let opened = h.output().platform_output.commands.iter().find_map(|c| match c {

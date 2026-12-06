@@ -98,7 +98,8 @@ pub fn download_model(dest: &Path, control: &Control, progress: &dyn Fn(f32)) ->
         .user_agent(concat!("commonspeech/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let mut response = agent.get(MODEL_URL).call().context(t("the speech recognition model could not be downloaded"))?;
+    let mut response =
+        agent.get(MODEL_URL).call().context(t("the speech recognition model could not be downloaded"))?;
     let mut reader = response.body_mut().with_config().limit(MODEL_BYTES + 1).reader();
     let mut file = tempfile::Builder::new()
         .prefix(".commonspeech-")
@@ -161,7 +162,15 @@ pub fn run(
         .arg(model)
         .arg("--file")
         .arg(wav)
-        .args(["--language", "en", "--threads", &threads.to_string(), "--output-json", "--print-progress", "--no-prints"])
+        .args([
+            "--language",
+            "en",
+            "--threads",
+            &threads.to_string(),
+            "--output-json",
+            "--print-progress",
+            "--no-prints",
+        ])
         .arg("--output-file")
         .arg(&out_base)
         .stdin(Stdio::null())
@@ -169,7 +178,6 @@ pub fn run(
         .stderr(Stdio::piped())
         .spawn()
         .with_context(|| tf("whisper.cpp could not be started from {path}", &[("path", &program.display())]))?;
-
 
     // Progress, and the last few lines in case it fails, come on standard error.
     let stderr = child.stderr.take().context(t("could not read from whisper.cpp"))?;

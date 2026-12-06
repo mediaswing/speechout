@@ -129,7 +129,11 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
         ("./usr/share/doc/commonspeech/copyright", 0o644, COPYRIGHT.as_bytes().to_vec()),
         ("./usr/share/doc/commonspeech/LICENSE", 0o644, include_bytes!("../../LICENSE").to_vec()),
         ("./usr/share/doc/commonspeech/fonts-UFL.txt", 0o644, include_bytes!("../../assets/fonts/UFL.txt").to_vec()),
-        ("./usr/share/doc/commonspeech/LGPL-2.1.txt", 0o644, include_bytes!("../../assets/licences/LGPL-2.1.txt").to_vec()),
+        (
+            "./usr/share/doc/commonspeech/LGPL-2.1.txt",
+            0o644,
+            include_bytes!("../../assets/licences/LGPL-2.1.txt").to_vec(),
+        ),
     ];
     let dirs = [
         "./",

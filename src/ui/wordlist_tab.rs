@@ -4,8 +4,8 @@
 
 use egui::Ui;
 
-use super::widgets::{dropdown_with_button, full_button, full_checkbox, heading};
 use super::App;
+use super::widgets::{dropdown_with_button, full_button, full_checkbox, heading};
 use crate::i18n::{t, tf};
 use crate::wordlist;
 use crate::worker::{display_name, sentence};
@@ -128,7 +128,6 @@ impl App {
                 &mut self.wordlist_to_remove,
                 "remove",
                 t("Remove this wordlist"),
-
             );
             if remove.pressed {
                 self.remove_wordlist();

@@ -153,6 +153,21 @@ jobs:
       # checks the signature, and others use the real system voices.
       - run: cargo test --locked
 
+  format:
+    name: Formatting
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      # rustfmt reads every file, whichever system its code is for, so one
+      # check covers all three. The settings are in rustfmt.toml.
+      - run: cargo fmt --check
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-22.04

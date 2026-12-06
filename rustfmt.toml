@@ -1,0 +1,6 @@
+# The code is written about 120 characters wide. CI checks it with
+# `cargo fmt --check`.
+max_width = 120
+use_small_heuristics = "Max"
+# Keeps lists of short items, such as tag names and months, packed onto lines.
+short_array_element_width_threshold = 16

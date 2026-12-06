@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use serde_json::Value;
+
 use crate::i18n::{t, tf};
 
 /// Where people download new versions. The link the app shows is always this
@@ -85,7 +86,6 @@ pub fn latest() -> anyhow::Result<Version> {
         404 => bail!(t("no release has been published on GitHub yet")),
         403 | 429 => bail!(t("GitHub has had too many requests from this network. Try again later")),
         _ => bail!(tf("GitHub refused the request (HTTP error {status})", &[("status", &status)])),
-
     }
     let body: Value = reply
         .body_mut()
@@ -118,7 +118,9 @@ mod tests {
         assert_eq!(Version::parse("5.0.0"), Some(Version(5, 0, 0)));
         assert_eq!(Version::parse("v5.10.2"), Some(Version(5, 10, 2)));
         assert_eq!(Version::parse(" V1.2.3 "), Some(Version(1, 2, 3)));
-        for bad in ["", "5", "5.0", "5.0.0.1", "5.0.0-beta", "+5.0.0", "5.+0.0", "5..0", "v", "five.0.0", "9999999999.0.0"] {
+        for bad in
+            ["", "5", "5.0", "5.0.0.1", "5.0.0-beta", "+5.0.0", "5.+0.0", "5..0", "v", "five.0.0", "9999999999.0.0"]
+        {
             assert_eq!(Version::parse(bad), None, "{bad}");
         }
     }
@@ -141,7 +143,10 @@ mod tests {
 
     #[test]
     fn reads_the_version_from_a_release() {
-        assert_eq!(version_of(&json!({"tag_name": "v5.1.0", "html_url": "https://example.com"})).unwrap(), Version(5, 1, 0));
+        assert_eq!(
+            version_of(&json!({"tag_name": "v5.1.0", "html_url": "https://example.com"})).unwrap(),
+            Version(5, 1, 0)
+        );
         assert!(version_of(&json!({"tag_name": "v5.1.0-rc1"})).is_err());
         assert!(version_of(&json!({})).is_err());
     }

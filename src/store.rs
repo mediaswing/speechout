@@ -33,7 +33,6 @@ impl AiKind {
         match self {
             AiKind::Ollama => "Ollama",
             AiKind::OpenAiCompatible => t("OpenAI-compatible server (LM Studio, llama.cpp, Jan)"),
-
         }
     }
 
@@ -147,11 +146,12 @@ pub fn default_db_path() -> PathBuf {
 impl Store {
     /// Opens the database at `path`, creating it and its folder if needed.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
-            if let Some(dir) = path.parent() {
+        if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).with_context(|| tf("could not create {path}", &[("path", &dir.display())]))?;
             crate::platform::restrict_dir_to_owner(dir);
         }
-        crate::platform::create_private_file(path).with_context(|| tf("could not create {path}", &[("path", &path.display())]))?;
+        crate::platform::create_private_file(path)
+            .with_context(|| tf("could not create {path}", &[("path", &path.display())]))?;
         let conn = Connection::open(path).with_context(|| tf("could not open {path}", &[("path", &path.display())]))?;
         let mut store = Self { conn, path: Some(path.to_owned()) };
         store.prepare().with_context(|| tf("could not read {path}", &[("path", &path.display())]))?;
@@ -198,10 +198,7 @@ impl Store {
     }
 
     fn get(&self, key: &str) -> anyhow::Result<Option<String>> {
-        Ok(self
-            .conn
-            .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0))
-            .optional()?)
+        Ok(self.conn.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()?)
     }
 
     fn set(&self, key: &str, value: &str) -> anyhow::Result<()> {
@@ -261,7 +258,10 @@ impl Store {
         self.set("resolve_gps", if s.resolve_gps { "1" } else { "0" })?;
         self.set("log_dir", &s.log_dir.as_deref().map(|d| d.display().to_string()).unwrap_or_default())?;
         self.set("appearance", s.appearance.key())?;
-        self.set("whisper_program", &s.whisper_program.as_deref().map(|d| d.display().to_string()).unwrap_or_default())?;
+        self.set(
+            "whisper_program",
+            &s.whisper_program.as_deref().map(|d| d.display().to_string()).unwrap_or_default(),
+        )?;
         self.set("check_updates", if s.check_updates { "1" } else { "0" })?;
         self.set("stitch_parts", if s.stitch_parts { "1" } else { "0" })?;
         self.set("play_sounds", if s.play_sounds { "1" } else { "0" })?;
@@ -312,9 +312,8 @@ impl Store {
     pub fn wordlists(&self) -> anyhow::Result<Vec<Installed>> {
         let mut statement =
             self.conn.prepare("SELECT id, enabled, xml, name FROM wordlists ORDER BY name COLLATE NOCASE")?;
-        let rows = statement.query_map([], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, bool>(1)?, r.get::<_, String>(2)?))
-        })?;
+        let rows =
+            statement.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, bool>(1)?, r.get::<_, String>(2)?)))?;
         let mut out = Vec::new();
         for row in rows {
             let (id, enabled, xml) = row?;
@@ -335,7 +334,6 @@ impl Store {
         )?;
         if changed == 0 {
             bail!(tf("a wordlist called \"{name}\" is already installed", &[("name", &list.name)]));
-
         }
         Ok(list.name)
     }

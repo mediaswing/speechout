@@ -8,8 +8,8 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, bail};
 
-pub use super::unix::{create_private_file, restrict_dir_to_owner};
 use super::unix::without_embedded_commands;
+pub use super::unix::{create_private_file, restrict_dir_to_owner};
 use crate::speech::Voice;
 
 /// Only look in the system's own folders, so a writable folder early in PATH
@@ -62,13 +62,7 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
     if !voice_id.is_empty() {
         command.arg("-v").arg(voice_id);
     }
-    command
-        .arg("-w")
-        .arg(out.path())
-        .arg("--stdin")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
+    command.arg("-w").arg(out.path()).arg("--stdin").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
     let mut child = command.spawn().context(crate::i18n::t("could not run eSpeak NG"))?;
     // Without -m, eSpeak NG reads no SSML, but it still takes [[phonemes]].
     child

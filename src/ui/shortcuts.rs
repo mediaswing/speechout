@@ -46,7 +46,9 @@ pub(super) fn describe(ctx: &egui::Context) -> Vec<(String, &'static str)> {
         (keys(&[PREVIOUS, NEXT]), t("On the Audio Player tab, in a playlist, go to the previous or next track")),
         (
             keys(&[STOP]),
-            t("Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts"),
+            t(
+                "Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts",
+            ),
         ),
         (
             keys(&[SAVE]),
@@ -88,9 +90,11 @@ impl App {
     /// is in a read-only box so a screen reader can go through it line by line.
     pub(super) fn shortcuts_view(&mut self, ui: &mut Ui) {
         heading(ui, t("Keyboard Shortcuts"), 2);
-        let lines: Vec<String> = describe(ui.ctx()).into_iter().map(|(keys, action)| format!("{keys}: {action}")).collect();
-        let list =
-            stable_scope(ui, "shortcuts", |ui| text_area(ui, t("Keyboard shortcuts, one on each line"), &lines.join("\n")));
+        let lines: Vec<String> =
+            describe(ui.ctx()).into_iter().map(|(keys, action)| format!("{keys}: {action}")).collect();
+        let list = stable_scope(ui, "shortcuts", |ui| {
+            text_area(ui, t("Keyboard shortcuts, one on each line"), &lines.join("\n"))
+        });
         if self.wants_focus("shortcuts") {
             list.request_focus();
         }

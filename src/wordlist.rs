@@ -15,11 +15,13 @@
 //! attacks), matches are literal text rather than regular expressions, and
 //! the text shown from them has anything that could disguise it removed.
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use anyhow::{Context, bail};
 use quick_xml::events::{BytesStart, Event};
 use regex::{Regex, RegexBuilder};
-use std::collections::HashMap;
-use std::path::Path;
+
 use crate::i18n::{t, tf};
 
 const MAX_WORDLIST_BYTES: u64 = 5 * 1024 * 1024;
@@ -54,7 +56,9 @@ pub struct Wordlist {
 /// which could make a name read differently from what it is.
 pub fn clean_display_text(text: &str) -> String {
     text.chars()
-        .filter(|c| !c.is_control() && !matches!(c, '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        })
         .collect()
 }
 
@@ -62,7 +66,8 @@ fn attr(e: &BytesStart, name: &str) -> anyhow::Result<Option<String>> {
     for a in e.attributes() {
         let a = a.context(t("malformed attribute"))?;
         if a.key.local_name().as_ref() == name {
-            let value = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).context(t("malformed attribute value"))?;
+            let value =
+                a.normalized_value(quick_xml::XmlVersion::Implicit1_0).context(t("malformed attribute value"))?;
             return Ok(Some(value.into_owned()));
         }
     }
@@ -81,10 +86,7 @@ fn flag(e: &BytesStart, name: &str, default: bool) -> anyhow::Result<bool> {
 fn clean(value: String, what: &str) -> anyhow::Result<String> {
     let value = clean_display_text(&value);
     if value.chars().count() > MAX_FIELD_CHARS {
-        bail!(tf(
-            "{what} is longer than {count} characters",
-            &[("what", &what), ("count", &MAX_FIELD_CHARS)],
-        ));
+        bail!(tf("{what} is longer than {count} characters", &[("what", &what), ("count", &MAX_FIELD_CHARS)]));
     }
     Ok(value.trim().to_owned())
 }
@@ -108,17 +110,15 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
                     if name.is_empty() {
                         bail!(t("the wordlist element needs a name attribute"));
                     }
-                    let description =
-                        clean(attr(e, "description")?.unwrap_or_default(), t("the description"))?;
+                    let description = clean(attr(e, "description")?.unwrap_or_default(), t("the description"))?;
                     list = Some(Wordlist { name, description, entries: Vec::new() });
                 }
                 "entry" => {
                     let list = list.as_mut().context(t("entry found outside a wordlist element"))?;
                     let number = list.entries.len() + 1;
                     let pattern = clean(
-                        attr(e, "match")?.with_context(|| {
-                            tf("entry {number} has no match attribute", &[("number", &number)])
-                        })?,
+                        attr(e, "match")?
+                            .with_context(|| tf("entry {number} has no match attribute", &[("number", &number)]))?,
                         t("a match"),
                     )?;
                     if pattern.is_empty() {
@@ -133,7 +133,6 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
                     });
                     if list.entries.len() > MAX_ENTRIES {
                         bail!(tf("a wordlist can have at most {count} entries", &[("count", &MAX_ENTRIES)]));
-
                     }
                 }
                 _ => {}
@@ -201,10 +200,9 @@ impl Substitutions {
                 folded.entry(e.pattern.to_lowercase()).or_insert_with(|| e.replacement.clone());
             }
         }
-        let regex = RegexBuilder::new(&alternatives.join("|"))
-            .size_limit(size_limit)
-            .build()
-            .context(t("the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab"))?;
+        let regex = RegexBuilder::new(&alternatives.join("|")).size_limit(size_limit).build().context(t(
+            "the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab",
+        ))?;
         Ok(Self { regex: Some(regex), exact, folded })
     }
 
@@ -249,20 +247,26 @@ mod tests {
 
     #[test]
     fn replaces_whole_words_case_insensitively() {
-        let s = subs(r#"<wordlist name="t"><entry match="Leicester" replace="Lester"/><entry match="sql" replace="sequel" case-sensitive="true"/></wordlist>"#);
+        let s = subs(
+            r#"<wordlist name="t"><entry match="Leicester" replace="Lester"/><entry match="sql" replace="sequel" case-sensitive="true"/></wordlist>"#,
+        );
         assert_eq!(s.apply("leicester, Leicestershire and LEICESTER."), "Lester, Leicestershire and Lester.");
         assert_eq!(s.apply("sql SQL"), "sequel SQL");
     }
 
     #[test]
     fn handles_symbols_and_longest_match() {
-        let s = subs(r#"<wordlist name="t"><entry match="C#" replace="C sharp"/><entry match="New York" replace="NY"/><entry match="New York City" replace="NYC"/></wordlist>"#);
+        let s = subs(
+            r#"<wordlist name="t"><entry match="C#" replace="C sharp"/><entry match="New York" replace="NY"/><entry match="New York City" replace="NYC"/></wordlist>"#,
+        );
         assert_eq!(s.apply("I like C# in New York City."), "I like C sharp in NYC.");
     }
 
     #[test]
     fn patterns_are_literal_text() {
-        let s = subs(r#"<wordlist name="t"><entry match="(a+)+$" replace="x"/><entry match="." replace="dot" whole-word="false"/></wordlist>"#);
+        let s = subs(
+            r#"<wordlist name="t"><entry match="(a+)+$" replace="x"/><entry match="." replace="dot" whole-word="false"/></wordlist>"#,
+        );
         assert_eq!(s.apply("aaaa"), "aaaa");
         assert_eq!(s.apply("a.b"), "adotb");
     }

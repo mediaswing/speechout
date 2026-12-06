@@ -18,8 +18,10 @@
 use anyhow::bail;
 
 /// Months, for saying dates.
-const MONTHS: [&str; 12] =
-    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS: [&str; 12] = [
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December",
+];
 
 /// Turns a CSV file's text into sentences to read aloud.
 pub fn speakable(text: &str) -> anyhow::Result<String> {
@@ -87,7 +89,9 @@ fn parse(text: &str) -> Vec<Vec<String>> {
     row.push(cell);
     rows.push(row);
     rows.into_iter()
-        .map(|row| row.into_iter().map(|cell| cell.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>())
+        .map(|row| {
+            row.into_iter().map(|cell| cell.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()
+        })
         .filter(|row| row.iter().any(|cell| !cell.is_empty()))
         .collect()
 }
@@ -170,8 +174,8 @@ fn amount(text: &str) -> Option<Amount> {
     };
     // Commas only as thousands separators, so "1,2" isn't taken for a number.
     let groups: Vec<&str> = whole.split(',').collect();
-    let grouped_well =
-        groups.len() == 1 || (!groups[0].is_empty() && groups[0].len() <= 3 && groups[1..].iter().all(|g| g.len() == 3));
+    let grouped_well = groups.len() == 1
+        || (!groups[0].is_empty() && groups[0].len() <= 3 && groups[1..].iter().all(|g| g.len() == 3));
     let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
     if !grouped_well || !groups.iter().all(|g| digits(g)) || fraction.is_some_and(|f| !digits(f)) {
         return None;
@@ -246,9 +250,12 @@ struct Currency {
     name: &'static str,
 }
 
-const POUNDS: Currency = Currency { one: "pound", many: "pounds", one_hundredth: "penny", hundredths: "pence", name: "pounds" };
-const DOLLARS: Currency = Currency { one: "dollar", many: "dollars", one_hundredth: "cent", hundredths: "cents", name: "dollars" };
-const EUROS: Currency = Currency { one: "euro", many: "euros", one_hundredth: "cent", hundredths: "cents", name: "euros" };
+const POUNDS: Currency =
+    Currency { one: "pound", many: "pounds", one_hundredth: "penny", hundredths: "pence", name: "pounds" };
+const DOLLARS: Currency =
+    Currency { one: "dollar", many: "dollars", one_hundredth: "cent", hundredths: "cents", name: "dollars" };
+const EUROS: Currency =
+    Currency { one: "euro", many: "euros", one_hundredth: "cent", hundredths: "cents", name: "euros" };
 
 fn currency_of_symbol(symbol: char) -> Option<Currency> {
     match symbol {
@@ -342,20 +349,25 @@ struct Column {
 
 impl Column {
     fn of(c: usize, rows: &[Vec<String>], header: Option<&Vec<String>>) -> Self {
-        let values: Vec<&str> = rows.iter().filter_map(|r| r.get(c)).map(String::as_str).filter(|v| !v.is_empty()).collect();
+        let values: Vec<&str> =
+            rows.iter().filter_map(|r| r.get(c)).map(String::as_str).filter(|v| !v.is_empty()).collect();
         let all = |test: &dyn Fn(&str) -> bool| !values.is_empty() && values.iter().all(|v| test(v));
         let amounts: Option<Vec<Amount>> = values.iter().map(|v| amount(v)).collect();
         let kind = match &amounts {
-            Some(a) if !a.is_empty() && a.iter().all(|a| a.fraction.as_ref().is_some_and(|f| f.len() == 2)) => Kind::Money,
+            Some(a) if !a.is_empty() && a.iter().all(|a| a.fraction.as_ref().is_some_and(|f| f.len() == 2)) => {
+                Kind::Money
+            }
             Some(a) if a.iter().any(|a| a.symbol.is_some()) => Kind::Money,
             Some(a) if !a.is_empty() => Kind::Number,
             _ if all(&|v| date(v).is_some()) => Kind::Date,
             _ => Kind::Text,
         };
         // Only a column with a name can be said once for the whole table.
-        let same_everywhere =
-            (header.is_some() && rows.len() >= 3 && values.len() == rows.len() && values.iter().all(|v| *v == values[0]))
-                .then(|| values[0].to_owned());
+        let same_everywhere = (header.is_some()
+            && rows.len() >= 3
+            && values.len() == rows.len()
+            && values.iter().all(|v| *v == values[0]))
+        .then(|| values[0].to_owned());
         let named_currency = header.and_then(|h| h.get(c)).is_some_and(|h| h.to_lowercase().contains("currency"));
         let is_currency = kind == Kind::Text && (named_currency || all(&|v| currency_of_code(v).is_some()));
         let mut seen = std::collections::HashSet::new();
@@ -504,7 +516,11 @@ TXN-0004,2026-01-07,Electricity,Utilities,Expense,-68.24,GBP,4831.76
             "Transaction ID TXN-0002: date 3 January 2026, description Rent, category Housing, type Expense, amount \
              minus 950 pounds and balance 5,150 pounds."
         );
-        assert!(lines[3].contains("amount minus 68 pounds 24 pence and balance 4,831 pounds 76 pence."), "{}", lines[3]);
+        assert!(
+            lines[3].contains("amount minus 68 pounds 24 pence and balance 4,831 pounds 76 pence."),
+            "{}",
+            lines[3]
+        );
         assert_eq!(lines.len(), 4);
     }
 
@@ -535,13 +551,18 @@ TXN-0004,2026-01-07,Electricity,Utilities,Expense,-68.24,GBP,4831.76
     #[test]
     fn a_table_without_a_header_numbers_its_rows() {
         let spoken = speakable("1,2\n3,4\n").unwrap();
-        assert_eq!(spoken, "This table has 2 rows, each with 2 columns.\nRow 1: column 1 1 and column 2 2.\nRow 2: column 1 3 and column 2 4.");
+        assert_eq!(
+            spoken,
+            "This table has 2 rows, each with 2 columns.\nRow 1: column 1 1 and column 2 2.\nRow 2: column 1 3 and column 2 4."
+        );
     }
 
     #[test]
     fn empty_cells_are_left_out_and_shared_values_said_once() {
         let spoken = speakable("Name,Team,Score,Notes\nAmy,Red,10,\nBen,Red,-3,Late\nCat,Red,7,\n").unwrap();
-        assert!(spoken.starts_with("This table has 3 rows, with the columns name, team, score and notes. In every row, the team is Red."));
+        assert!(spoken.starts_with(
+            "This table has 3 rows, with the columns name, team, score and notes. In every row, the team is Red."
+        ));
         assert!(spoken.contains("\nName Amy: score 10.\n"), "{spoken}");
         assert!(spoken.contains("\nName Ben: score minus 3 and notes Late.\n"), "{spoken}");
     }
@@ -603,6 +624,9 @@ TXN-0004,2026-01-07,Electricity,Utilities,Expense,-68.24,GBP,4831.76
 
     #[test]
     fn a_single_line_is_read_as_a_row() {
-        assert_eq!(speakable("Hello,world").unwrap(), "This table has 1 row, each with 2 columns.\nRow 1: column 1 Hello and column 2 world.");
+        assert_eq!(
+            speakable("Hello,world").unwrap(),
+            "This table has 1 row, each with 2 columns.\nRow 1: column 1 Hello and column 2 world."
+        );
     }
 }

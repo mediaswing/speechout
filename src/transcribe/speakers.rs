@@ -254,8 +254,11 @@ impl Analyser {
         }
         fft(&mut re, &mut im);
         let power: Vec<f32> = (0..=FFT / 2).map(|k| re[k] * re[k] + im[k] * im[k]).collect();
-        let logs: Vec<f32> =
-            self.bands.iter().map(|band| band.iter().map(|&(k, w)| power[k] * w).sum::<f32>().max(1e-10).ln()).collect();
+        let logs: Vec<f32> = self
+            .bands
+            .iter()
+            .map(|band| band.iter().map(|&(k, w)| power[k] * w).sum::<f32>().max(1e-10).ln())
+            .collect();
         (1..=COEFFICIENTS)
             .map(|c| {
                 logs.iter()

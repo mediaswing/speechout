@@ -54,7 +54,10 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
     }
     std::fs::write(contents.join("Info.plist"), info_plist())?;
     std::fs::write(contents.join("PkgInfo"), b"APPL????")?;
-    std::fs::write(contents.join("Resources/commonspeech.icns"), include_bytes!("../../assets/icon/commonspeech.icns"))?;
+    std::fs::write(
+        contents.join("Resources/commonspeech.icns"),
+        include_bytes!("../../assets/icon/commonspeech.icns"),
+    )?;
     // The embedded fonts' licence must travel with them.
     std::fs::write(contents.join("Resources/fonts-UFL.txt"), include_bytes!("../../assets/fonts/UFL.txt"))?;
     std::fs::write(contents.join("Resources/LICENSE.txt"), include_bytes!("../../LICENSE"))?;
@@ -118,8 +121,15 @@ fn check(pkg: &Path) -> anyhow::Result<()> {
     let expanded = expanded.path().join("expanded");
     run(Command::new(PKGUTIL).arg("--expand-full").arg(pkg).arg(&expanded), "pkgutil --expand-full")?;
     let app = expanded.join(COMPONENT_PKG).join("Payload").join(format!("{APP_NAME}.app"));
-    run(Command::new(CODESIGN).args(["--verify", "--strict"]).arg(&app), "codesign --verify on the package's contents")?;
-    let details = Command::new(CODESIGN).args(["--display", "--verbose=2"]).arg(&app).output().context("could not run codesign")?;
+    run(
+        Command::new(CODESIGN).args(["--verify", "--strict"]).arg(&app),
+        "codesign --verify on the package's contents",
+    )?;
+    let details = Command::new(CODESIGN)
+        .args(["--display", "--verbose=2"])
+        .arg(&app)
+        .output()
+        .context("could not run codesign")?;
     if !String::from_utf8_lossy(&details.stderr).contains("Signature=adhoc") {
         bail!("the package's bundle isn't ad hoc signed");
     }

@@ -87,7 +87,6 @@ impl Transcript {
     }
 }
 
-
 /// Adds one track's transcript, or why there isn't one, under its name.
 pub fn add_section(transcript: &mut String, name: &str, text: Result<&str, &str>) {
     if !transcript.is_empty() {
@@ -161,7 +160,13 @@ impl Downsampler {
     fn new(rate: u32) -> Self {
         let step = f64::from(rate.max(1)) / f64::from(RATE);
         let width = step.round().max(1.0) as usize;
-        Self { step, next: 0.0, seen: 0, previous: 0.0, smoothing: [MovingAverage::new(width), MovingAverage::new(width)] }
+        Self {
+            step,
+            next: 0.0,
+            seen: 0,
+            previous: 0.0,
+            smoothing: [MovingAverage::new(width), MovingAverage::new(width)],
+        }
     }
 
     fn push(&mut self, sample: f32, out: &mut Vec<f32>) {
@@ -298,7 +303,11 @@ pub fn speaker_label(number: usize) -> String {
 /// A time such as 4:05, or 1:02:03 an hour or more in.
 pub fn clock(ms: u64) -> String {
     let s = ms / 1000;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 /// Transcription failures are reported with some feeling, as asked for, but
@@ -325,8 +334,6 @@ pub fn sarcastic(reason: &str) -> String {
         reason.push('.');
     }
     tf("{opener} No transcript, because {reason}", &[("opener", &opener), ("reason", &reason)])
-
-
 }
 
 #[cfg(test)]
@@ -354,7 +361,8 @@ mod tests {
         let rate = 48000;
         let hiss: Vec<f32> =
             (0..rate).map(|i| (i as f32 / rate as f32 * 15000.0 * std::f32::consts::TAU).sin() * 0.5).collect();
-        let (out, _) = decode_16k_mono(rodio::buffer::SamplesBuffer::new(NonZero::<u16>::MIN, NonZero::new(rate).unwrap(), hiss));
+        let (out, _) =
+            decode_16k_mono(rodio::buffer::SamplesBuffer::new(NonZero::<u16>::MIN, NonZero::new(rate).unwrap(), hiss));
         let peak = out.iter().skip(10).fold(0.0f32, |m, s| m.max(s.abs()));
         assert!(peak < 0.1, "{peak}");
     }
@@ -428,7 +436,6 @@ mod tests {
         assert_ne!(first.split(" No transcript").next(), second.split(" No transcript").next(), "it varies");
         assert!(second.ends_with("because the model is missing."));
         assert!(sarcastic("why?").ends_with("because why?"), "no full stop after a question mark");
-
     }
 
     /// Transcribes a real recording with a real whisper.cpp and model:

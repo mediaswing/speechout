@@ -86,7 +86,8 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
     for line in plane.data.chunks(plane.stride).take(plane.height as usize) {
         rgb.extend_from_slice(line.get(..row).context(crate::i18n::t("libheif returned a short row"))?);
     }
-    let image = image::RgbImage::from_raw(plane.width, plane.height, rgb).context(crate::i18n::t("invalid image data"))?;
+    let image =
+        image::RgbImage::from_raw(plane.width, plane.height, rgb).context(crate::i18n::t("invalid image data"))?;
     crate::vision::encode_jpeg(&image::DynamicImage::ImageRgb8(image))
 }
 

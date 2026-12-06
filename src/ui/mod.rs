@@ -239,12 +239,8 @@ impl App {
         });
         let saved_keys = Provider::CLOUD.iter().map(|p| (*p, store.api_key(*p).is_ok_and(|k| k.is_some()))).collect();
         let problem = problems.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
-        let log_dir_input = settings
-            .log_dir
-            .clone()
-            .unwrap_or_else(|| crate::store::data_dir().join("logs"))
-            .display()
-            .to_string();
+        let log_dir_input =
+            settings.log_dir.clone().unwrap_or_else(|| crate::store::data_dir().join("logs")).display().to_string();
         let whisper_input = settings.whisper_program.as_deref().map(|p| p.display().to_string()).unwrap_or_default();
         let mut app = Self {
             whisper_input,
@@ -431,7 +427,6 @@ impl App {
                 node.set_keyboard_shortcut(shortcut.clone());
             });
             if self.wants_focus(tab.id()) {
-
                 resp.request_focus();
             }
             if resp.on_hover_text(shortcut).clicked() {

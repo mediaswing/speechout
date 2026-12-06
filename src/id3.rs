@@ -114,7 +114,11 @@ fn artists(version: u8, flags: u8, mut body: Vec<u8>) -> Vec<String> {
     let mut at = 0;
     if flags & 0x40 != 0 && body.len() >= 4 {
         // An extended header: in v2.3 its size leaves out its own four bytes.
-        at = if version == 3 { 4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize } else { unsyncsafe(&body[..4]) };
+        at = if version == 3 {
+            4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize
+        } else {
+            unsyncsafe(&body[..4])
+        };
     }
     let mut found = Vec::new();
     while at + 10 <= body.len() && body[at] != 0 {
@@ -154,11 +158,7 @@ fn text(frame: &[u8]) -> Vec<String> {
         3 => String::from_utf8_lossy(bytes).into_owned(),
         _ => return Vec::new(),
     };
-    joined
-        .split('\0')
-        .map(|s| s.trim_start_matches('\u{FEFF}').trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .collect()
+    joined.split('\0').map(|s| s.trim_start_matches('\u{FEFF}').trim().to_owned()).filter(|s| !s.is_empty()).collect()
 }
 
 #[cfg(test)]

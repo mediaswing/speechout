@@ -206,12 +206,7 @@ fn prepare_image(path: &Path, kind: FileKind) -> anyhow::Result<Vec<u8>> {
 /// Removes markdown that would otherwise be read out as symbols, and control
 /// characters, since what a model says is influenced by what is in the image.
 fn plain_text(text: &str) -> String {
-    clean_lines(text)
-        .lines()
-        .map(without_markdown)
-        .filter(|l| !l.trim().is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n")
+    clean_lines(text).lines().map(without_markdown).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n\n")
 }
 
 /// A line without markdown's headings, quotes, list markers and emphasis. Only
@@ -279,10 +274,10 @@ fn pick_models(ai: &LocalAi, address: &str, on_starting: &dyn Fn()) -> anyhow::R
     if !ai.model.is_empty() {
         return Ok(models_to_try(ai.model.clone(), &models));
     }
-    let first = preferred_model(&models).cloned().context(t(
-        "the local AI system has no models. Install one that understands images, such as with \
-         \"ollama pull moondream\", then choose it on the Settings tab",
-    ))?;
+    let first = preferred_model(&models)
+        .cloned()
+        .context(t("the local AI system has no models. Install one that understands images, such as with \
+         \"ollama pull moondream\", then choose it on the Settings tab"))?;
     Ok(models_to_try(first, &models))
 }
 
@@ -345,10 +340,9 @@ fn start_and_wait(kind: AiKind, address: &str, start: impl FnOnce() -> bool, wai
 
 fn ask(kind: AiKind, address: &str, model: &str, prompt: &str, image: &str) -> anyhow::Result<String> {
     let (path, request) = match kind {
-        AiKind::Ollama => (
-            "/api/generate",
-            json!({ "model": model, "prompt": prompt, "images": [image], "stream": false }),
-        ),
+        AiKind::Ollama => {
+            ("/api/generate", json!({ "model": model, "prompt": prompt, "images": [image], "stream": false }))
+        }
         AiKind::OpenAiCompatible => (
             "/v1/chat/completions",
             json!({
@@ -391,7 +385,6 @@ fn ask(kind: AiKind, address: &str, model: &str, prompt: &str, image: &str) -> a
             &[("model", &model)],
         ))
         .into());
-
     }
     Ok(description)
 }
@@ -579,7 +572,8 @@ fn mock_server_on(listener: std::net::TcpListener, reply: &'static str) -> (Stri
                     .and_then(|l| l.trim().parse::<usize>().ok())
                     .unwrap_or(0);
                 let chunked = text[..header_end].to_ascii_lowercase().contains("transfer-encoding: chunked");
-                let complete = if chunked { text.ends_with("0\r\n\r\n") } else { request.len() >= header_end + 4 + length };
+                let complete =
+                    if chunked { text.ends_with("0\r\n\r\n") } else { request.len() >= header_end + 4 + length };
                 if n == 0 || complete {
                     break;
                 }
@@ -641,7 +635,13 @@ mod tests {
 
     #[test]
     fn only_addresses_on_this_computer_are_allowed() {
-        for good in ["http://127.0.0.1:11434", "http://127.0.0.1:11434/", "http://localhost:1234", "http://[::1]:8080", "https://LOCALHOST"] {
+        for good in [
+            "http://127.0.0.1:11434",
+            "http://127.0.0.1:11434/",
+            "http://localhost:1234",
+            "http://[::1]:8080",
+            "https://LOCALHOST",
+        ] {
             assert!(check_local_address(good).is_ok(), "{good}");
         }
         for bad in [
@@ -806,7 +806,8 @@ mod tests {
 
     #[test]
     fn builds_place_names() {
-        let address = json!({"suburb": "Digbeth", "city": "Birmingham", "state": "England", "country": "United Kingdom\u{202E}"});
+        let address =
+            json!({"suburb": "Digbeth", "city": "Birmingham", "state": "England", "country": "United Kingdom\u{202E}"});
         assert_eq!(place_name(&address), "Digbeth, Birmingham, England, United Kingdom");
     }
 
@@ -827,9 +828,8 @@ mod tests {
 
     #[test]
     fn describes_with_an_openai_compatible_server() {
-        let (address, requests) = mock_server(
-            r#"{"data":[{"id":"qwen-vl"}],"choices":[{"message":{"content":"A red square."}}]}"#,
-        );
+        let (address, requests) =
+            mock_server(r#"{"data":[{"id":"qwen-vl"}],"choices":[{"message":{"content":"A red square."}}]}"#);
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.jpg");
         std::fs::write(&path, geotagged_jpeg(None, (8, 8))).unwrap();

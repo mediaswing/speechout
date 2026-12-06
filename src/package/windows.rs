@@ -93,7 +93,9 @@ fn wxs(exe: &Path, dlls: &[PathBuf], licence: &Path, licence_rtf: &Path) -> Stri
     let program_files = if wix_arch() == "x86" { "ProgramFilesFolder" } else { "ProgramFiles64Folder" };
     let dll_components: String = dlls
         .iter()
-        .map(|dll| format!("        <Component><File Source=\"{}\" /></Component>\n", xml_escape(&dll.display().to_string())))
+        .map(|dll| {
+            format!("        <Component><File Source=\"{}\" /></Component>\n", xml_escape(&dll.display().to_string()))
+        })
         .collect();
     // The shortcut isn't advertised, because an advertised one must name an icon
     // from the Icon table, which would store a second, uncompressed copy of the
@@ -186,12 +188,7 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
     let source = work.join("commonspeech.wxs");
     std::fs::write(&source, wxs(&exe, &dlls_beside(&exe)?, &licence, &licence_rtf))?;
 
-    let name = format!(
-        "{}-{}-windows-{}.msi",
-        crate::BIN_NAME,
-        env!("CARGO_PKG_VERSION"),
-        std::env::consts::ARCH
-    );
+    let name = format!("{}-{}-windows-{}.msi", crate::BIN_NAME, env!("CARGO_PKG_VERSION"), std::env::consts::ARCH);
     let built = work.join(&name);
     let status = Command::new("wix")
         .args(["build", "-arch", wix_arch(), "-pdbtype", "none"])
@@ -199,7 +196,9 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
         .arg(&built)
         .arg(&source)
         .status()
-        .context("could not run wix; install the WiX Toolset with `dotnet tool install --global wix --version 6.0.2`")?;
+        .context(
+            "could not run wix; install the WiX Toolset with `dotnet tool install --global wix --version 6.0.2`",
+        )?;
     if !status.success() {
         bail!(
             "wix build exited with {status}; it needs `wix extension add --global WixToolset.UI.wixext/6.0.2 \

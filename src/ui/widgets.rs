@@ -76,7 +76,8 @@ pub fn button_row<A: Copy>(ui: &mut Ui, buttons: &[RowButton<'_, A>]) -> Option<
         job.halign = egui::Align::Center;
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    let natural: Vec<f32> = buttons.iter().map(|b| layout(ui, b.text, f32::INFINITY).size().x + 2.0 * padding.x).collect();
+    let natural: Vec<f32> =
+        buttons.iter().map(|b| layout(ui, b.text, f32::INFINITY).size().x + 2.0 * padding.x).collect();
     let longest_word = buttons
         .iter()
         .flat_map(|b| b.text.split_whitespace())
@@ -105,7 +106,13 @@ pub fn button_row<A: Copy>(ui: &mut Ui, buttons: &[RowButton<'_, A>]) -> Option<
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), button.text));
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().interact(&resp);
-            ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
+            ui.painter().rect(
+                rect,
+                visuals.corner_radius,
+                visuals.weak_bg_fill,
+                visuals.bg_stroke,
+                egui::StrokeKind::Inside,
+            );
             // A centred galley's lines are laid out around x = 0.
             let position = egui::pos2(rect.center().x, rect.center().y - galley.size().y / 2.0);
             ui.painter().galley(position, galley, visuals.text_color());
@@ -146,7 +153,11 @@ fn field_frame(ui: &Ui) -> egui::Frame {
 
 fn single_line_field(ui: &mut Ui, label: &str, salt: &str, value: &mut String, password: bool) -> Response {
     let label = ui.label(label);
-    let edit = egui::TextEdit::singleline(value).id_salt(salt).password(password).frame(field_frame(ui)).desired_width(f32::INFINITY);
+    let edit = egui::TextEdit::singleline(value)
+        .id_salt(salt)
+        .password(password)
+        .frame(field_frame(ui))
+        .desired_width(f32::INFINITY);
     ui.add_sized([ui.available_width(), CONTROL_HEIGHT], edit).labelled_by(label.id)
 }
 
@@ -194,7 +205,8 @@ pub fn path_field(
             })
             .inner
         } else {
-            let field = ui.add_sized([ui.available_width(), CONTROL_HEIGHT], edit(value, salt, frame)).labelled_by(label.id);
+            let field =
+                ui.add_sized([ui.available_width(), CONTROL_HEIGHT], edit(value, salt, frame)).labelled_by(label.id);
             (field, full_button(ui, "choose", button, shortcut).clicked())
         };
         PathField { field, choose }
@@ -224,8 +236,12 @@ pub fn progress_bar(ui: &mut Ui, salt: &str, label: &str, fraction: Option<f32>,
         .animate(fraction.is_none());
     let resp = stable_scope(ui, salt, |ui| ui.add(bar));
     if ui.is_rect_visible(resp.rect) {
-        let galley =
-            egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Truncate), resp.rect.width() - 8.0, egui::TextStyle::Button);
+        let galley = egui::WidgetText::from(text).into_galley(
+            ui,
+            Some(egui::TextWrapMode::Truncate),
+            resp.rect.width() - 8.0,
+            egui::TextStyle::Button,
+        );
         let position = resp.rect.center() - galley.size() / 2.0;
         // The colour egui gives a progress bar's own text, which shows on both
         // the filled and the empty part.
@@ -281,7 +297,8 @@ pub fn full_checkbox(ui: &mut Ui, salt: &str, checked: &mut bool, text: &str) ->
     let box_size = ui.spacing().icon_width;
     let gap = ui.spacing().icon_spacing;
     let wrap = (width - box_size - gap * 2.0).max(1.0);
-    let galley = egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Wrap), wrap, egui::TextStyle::Body);
+    let galley =
+        egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Wrap), wrap, egui::TextStyle::Body);
     let height = (galley.size().y + 12.0).max(CONTROL_HEIGHT);
     let id = ui.scope_id().with(salt);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
@@ -294,14 +311,24 @@ pub fn full_checkbox(ui: &mut Ui, salt: &str, checked: &mut bool, text: &str) ->
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), state, text));
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&resp);
-        ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
+        ui.painter().rect(
+            rect,
+            visuals.corner_radius,
+            visuals.weak_bg_fill,
+            visuals.bg_stroke,
+            egui::StrokeKind::Inside,
+        );
         let square = egui::Rect::from_center_size(
             egui::pos2(rect.left() + gap + box_size / 2.0, rect.center().y),
             egui::vec2(box_size, box_size),
         );
         ui.painter().rect(square, 2.0, visuals.bg_fill, visuals.fg_stroke, egui::StrokeKind::Inside);
         if state {
-            let (l, c, r) = (square.left_center() + egui::vec2(3.0, 0.0), square.center_bottom() - egui::vec2(1.0, 3.0), square.right_top() + egui::vec2(-3.0, 3.0));
+            let (l, c, r) = (
+                square.left_center() + egui::vec2(3.0, 0.0),
+                square.center_bottom() - egui::vec2(1.0, 3.0),
+                square.right_top() + egui::vec2(-3.0, 3.0),
+            );
             ui.painter().line(vec![l, c, r], egui::Stroke::new(2.0, visuals.fg_stroke.color));
         }
         let position = egui::pos2(square.right() + gap, rect.center().y - galley.size().y / 2.0);
@@ -349,7 +376,9 @@ pub fn dropdown_with_button(
         let mut combo = |ui: &mut Ui, width: f32| {
             fixed_scope(ui, here.with("dropdown"), |ui| combo_box(ui, salt, label.id, options, selected, width))
         };
-        let press = |ui: &mut Ui| fixed_scope(ui, here.with(button_salt), |ui| full_button(ui, "button", button, None)).clicked();
+        let press = |ui: &mut Ui| {
+            fixed_scope(ui, here.with(button_salt), |ui| full_button(ui, "button", button, None)).clicked()
+        };
         let width = beside_button_width(ui, button);
         if width >= MIN_BESIDE_BUTTON {
             ui.horizontal(|ui| {
@@ -373,13 +402,13 @@ fn fixed_scope<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> 
 fn combo_box(ui: &mut Ui, salt: &str, label: egui::Id, options: &[String], selected: &mut usize, width: f32) -> bool {
     let mut changed = false;
     let current = options.get(*selected).cloned().unwrap_or_default();
-    let combo = egui::ComboBox::from_id_salt(salt)
-        .width(width)
-        .height(400.0)
-        .selected_text(current)
-        .show_ui(ui, |ui| {
+    let combo =
+        egui::ComboBox::from_id_salt(salt).width(width).height(400.0).selected_text(current).show_ui(ui, |ui| {
             for (i, option) in options.iter().enumerate() {
-                let resp = ui.add_sized([ui.available_width(), CONTROL_HEIGHT], Button::selectable(i == *selected, option.as_str()));
+                let resp = ui.add_sized(
+                    [ui.available_width(), CONTROL_HEIGHT],
+                    Button::selectable(i == *selected, option.as_str()),
+                );
                 if resp.clicked() {
                     *selected = i;
                     changed = true;
@@ -405,7 +434,9 @@ fn combo_box(ui: &mut Ui, salt: &str, label: egui::Id, options: &[String], selec
         egui::Popup::close_id(ui.ctx(), popup_id);
     }
     if resp.has_focus() && !popup_open && !options.is_empty() {
-        ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, EventFilter { vertical_arrows: true, ..Default::default() }));
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(resp.id, EventFilter { vertical_arrows: true, ..Default::default() })
+        });
         if ui.input_mut(|i| consume_exact(i, Modifiers::ALT, Key::ArrowDown)) {
             egui::Popup::open_id(ui.ctx(), popup_id);
         }

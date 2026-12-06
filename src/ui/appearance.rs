@@ -26,7 +26,6 @@ impl Appearance {
         match self {
             Appearance::Standard => crate::i18n::t("Light colours, medium-weight text"),
             Appearance::HighContrast => crate::i18n::t("White and yellow on black, bold text"),
-
         }
     }
 }

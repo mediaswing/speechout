@@ -131,9 +131,8 @@ fn languages(folder: &Path) -> Vec<Language> {
             Err(e) => log::error!("The built-in {code} translation can't be read: {e:#}"),
         }
     }
-    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
-        .map(|dir| dir.flatten().map(|e| e.path()).collect())
-        .unwrap_or_default();
+    let mut files: Vec<PathBuf> =
+        std::fs::read_dir(folder).map(|dir| dir.flatten().map(|e| e.path()).collect()).unwrap_or_default();
     files.retain(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")));
     files.sort();
     for path in files {
@@ -205,8 +204,9 @@ fn load(language: &Language) -> anyhow::Result<Option<Catalogue>> {
     let xml = match &language.from {
         From::English => return Ok(None),
         From::BuiltIn(xml) => (*xml).to_owned(),
-        From::File(path) => std::fs::read_to_string(path)
-            .with_context(|| tf("could not read {path}", &[("path", &path.display())]))?,
+        From::File(path) => {
+            std::fs::read_to_string(path).with_context(|| tf("could not read {path}", &[("path", &path.display())]))?
+        }
     };
     let parsed = parse(&xml)?;
     let mut entries = HashMap::new();
@@ -215,7 +215,10 @@ fn load(language: &Language) -> anyhow::Result<Option<Catalogue>> {
             continue;
         }
         if placeholders(&english) != placeholders(&translated) {
-            log::warn!("The {} translation of {english:?} has different {{placeholders}}, so it isn't used", parsed.code);
+            log::warn!(
+                "The {} translation of {english:?} has different {{placeholders}}, so it isn't used",
+                parsed.code
+            );
             continue;
         }
         entries.insert(english, &*Box::leak(translated.into_boxed_str()));
@@ -274,7 +277,8 @@ fn parse(xml: &str) -> anyhow::Result<Parsed> {
             Event::DocType(_) => bail!(t("it has a DOCTYPE, which translations can't have")),
             Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "translation" => {
                 let code = attribute(&e, "language").unwrap_or_default();
-                let valid = !code.is_empty() && code.len() <= 20 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+                let valid =
+                    !code.is_empty() && code.len() <= 20 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
                 if !valid {
                     bail!(t("its <translation> needs a language code, such as language=\"cy\""));
                 }
@@ -394,15 +398,12 @@ mod tests {
 
     #[test]
     fn fills_in_values() {
-
-
         assert_eq!(fill("Yn agor {name} ({name}).", &[("name", &"a.pdf")]), "Yn agor a.pdf (a.pdf).");
         assert_eq!(fill("{count} of {total}", &[("count", &3), ("total", &10)]), "3 of 10");
         // A value is never filled in itself, and unknown braces stay.
         let values: &[(&str, &dyn Display)] = &[("name", &"{words}.pdf"), ("words", &5)];
         assert_eq!(fill("{name}: {words} words {other}", values), "{words}.pdf: 5 words {other}");
         assert_eq!(fill("{name", &[("name", &"x")]), "{name");
-
     }
 
     #[test]
@@ -427,7 +428,10 @@ mod tests {
     #[test]
     fn matches_locales_to_languages() {
         let langs = |codes: &[&str]| -> Vec<Language> {
-            codes.iter().map(|c| Language { code: (*c).to_owned(), name: (*c).to_owned(), from: From::English }).collect()
+            codes
+                .iter()
+                .map(|c| Language { code: (*c).to_owned(), name: (*c).to_owned(), from: From::English })
+                .collect()
         };
         let available = langs(&["en", "cy", "pt-BR", "fr"]);
         let code = |locale| best_match(&available, locale).map(|l| l.code.as_str());
@@ -535,7 +539,10 @@ mod tests {
              <translation language=\"xx\" name=\"Language name\">\n",
         );
         for text in texts {
-            xml.push_str(&format!("  <message>\n    <english>{}</english>\n    <translated></translated>\n  </message>\n", escape(text)));
+            xml.push_str(&format!(
+                "  <message>\n    <english>{}</english>\n    <translated></translated>\n  </message>\n",
+                escape(text)
+            ));
         }
         xml.push_str("</translation>\n");
         xml

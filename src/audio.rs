@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
+
 use crate::i18n::{t, tf};
 
 /// Decoded mono audio.
@@ -32,9 +33,8 @@ pub fn decode(bytes: Vec<u8>) -> anyhow::Result<Pcm> {
 }
 
 /// Every ASF file, and so every WMA file, starts with this GUID.
-const ASF_HEADER: [u8; 16] = [
-    0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
-];
+const ASF_HEADER: [u8; 16] =
+    [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
 
 const CANT_DECODE: &str = "this isn't audio that can be played, or it is damaged";
 
@@ -79,7 +79,9 @@ impl WmaSource {
         // Its own errors are in French, so they go to the log, not the user.
         let decoder = open_audio_decoder_from(source, DecoderOptions::default()).map_err(|e| {
             log::warn!("WMA decoder: {e}");
-            anyhow::anyhow!(t("this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged"))
+            anyhow::anyhow!(t(
+                "this WMA file can't be played: it may use a kind of WMA that isn't supported, or be damaged"
+            ))
         })?;
         let spec = decoder.spec();
         if matches!(spec.format, SampleFormat::Dsd) {

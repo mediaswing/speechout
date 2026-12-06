@@ -282,7 +282,15 @@ pub fn check_for_update(rep: &Reporter, requested: bool) {
 /// Reads a document's text, or describes an image. `models_id` is the latest
 /// request for the local AI server's models, which this answers again if it
 /// has to start Ollama.
-pub fn load_file(rep: &Reporter, id: u64, path: PathBuf, kind: FileKind, ai: LocalAi, resolve_gps: bool, models_id: u64) {
+pub fn load_file(
+    rep: &Reporter,
+    id: u64,
+    path: PathBuf,
+    kind: FileKind,
+    ai: LocalAi,
+    resolve_gps: bool,
+    models_id: u64,
+) {
     let job = move |rep: &Reporter| {
         log::info!("Opening a {kind:?} file");
         let started = AtomicBool::new(false);
@@ -505,7 +513,8 @@ fn chapter_path(path: &Path, number: usize, count: usize, title: &str) -> PathBu
     let width = count.to_string().len().max(2);
     let cleaned: String =
         title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
-    let mut title: String = cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE_CHARS).collect();
+    let mut title: String =
+        cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE_CHARS).collect();
     let name = |stem: &str, title: &mut String| {
         // Windows doesn't allow a name to end with a full stop or a space.
         title.truncate(title.trim_end_matches(['.', ' ']).len());
@@ -655,7 +664,12 @@ pub fn transcribe(rep: &Reporter, id: u64, control: Arc<Control>, job: Transcrib
     );
 }
 
-fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob) -> anyhow::Result<Option<Transcript>> {
+fn run_transcribe(
+    rep: &Reporter,
+    id: u64,
+    control: &Control,
+    job: TranscribeJob,
+) -> anyhow::Result<Option<Transcript>> {
     // Whole percentages only, so the window isn't woken thousands of times.
     let last = AtomicU32::new(u32::MAX);
     let progress = |p: f32| {
@@ -722,7 +736,6 @@ fn run_transcribe(rep: &Reporter, id: u64, control: &Control, job: TranscribeJob
                 if shortened {
                     text.push_str("\n\n");
                     text.push_str(t("(Only its first two hours were transcribed.)"));
-
                 }
                 transcribe::add_section(&mut out.text, &name, Ok(&text));
                 out.tracks += 1;
@@ -764,7 +777,9 @@ mod tests {
 
     #[test]
     fn wordlists_change_what_is_spoken_but_not_the_text() {
-        let list = crate::wordlist::parse(r#"<wordlist name="t"><entry match="Leicester" replace="Lester"/></wordlist>"#).unwrap();
+        let list =
+            crate::wordlist::parse(r#"<wordlist name="t"><entry match="Leicester" replace="Lester"/></wordlist>"#)
+                .unwrap();
         let job = SpeechJob {
             text: Arc::new("Leicester city.".to_owned()),
             provider: Provider::System,
@@ -780,12 +795,18 @@ mod tests {
             Chapter { title: "Two".into(), text: "Leicester again.".into() },
         ];
         let book = SpeechJob { chapters: Arc::new(chapters), ..job };
-        assert_eq!(book.parts().unwrap(), [["Lester."], ["Lester again."]], "a part for each chapter, with the wordlists");
+        assert_eq!(
+            book.parts().unwrap(),
+            [["Lester."], ["Lester again."]],
+            "a part for each chapter, with the wordlists"
+        );
 
         // A chapter the wordlists leave nothing of has no file, and the others
         // keep their own names.
-        let blank = crate::wordlist::parse(r#"<wordlist name="b"><entry match="Gone." replace=" "/></wordlist>"#).unwrap();
-        let chapters = ["One", "Two", "Three"].map(|t| Chapter { title: t.into(), text: if t == "Two" { "Gone.".into() } else { format!("{t}.") } });
+        let blank =
+            crate::wordlist::parse(r#"<wordlist name="b"><entry match="Gone." replace=" "/></wordlist>"#).unwrap();
+        let chapters = ["One", "Two", "Three"]
+            .map(|t| Chapter { title: t.into(), text: if t == "Two" { "Gone.".into() } else { format!("{t}.") } });
         let book = SpeechJob { chapters: Arc::new(chapters.to_vec()), wordlists: vec![blank], ..book };
         assert_eq!(book.parts().unwrap(), [["One."], ["Three."]]);
         let names = book.output_paths(Path::new("b.mp3"), false).unwrap();
@@ -963,7 +984,10 @@ mod tests {
         let outputs = outputs(path, parts.len(), stitch, &[]);
         save_parts(&rep, &Control::default(), &parts, &outputs, |piece| {
             let seconds: usize = piece.parse().map_err(|_| anyhow::anyhow!("the voice failed"))?;
-            Ok(audio::Pcm { samples: (0..22050 * seconds).map(|i| (i as f32 * 0.05).sin() * 0.5).collect(), rate: 22050 })
+            Ok(audio::Pcm {
+                samples: (0..22050 * seconds).map(|i| (i as f32 * 0.05).sin() * 0.5).collect(),
+                rate: 22050,
+            })
         })
     }
 
