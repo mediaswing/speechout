@@ -19,7 +19,7 @@ use crate::i18n::{t, tf};
 use crate::playlist::{self, Track};
 use crate::text::{capitalise, display_name, without_extension};
 use crate::transcribe::{Heard, Summary, Transcript, clock, sarcastic, speaker_label, whisper};
-use crate::worker::{self, Control, ToTranscribe, TranscribeJob};
+use crate::worker::{self, Control, ToTranscribe, TranscribeJob, Whisper};
 
 /// What the file dialog offers: audio, and zips of it.
 const PICK_EXTENSIONS: &[&str] = &["mp3", "wav", "wma", "zip"];
@@ -265,75 +265,92 @@ impl App {
         if self.audio.transcribing.is_some() {
             return self.set_info(t("It is already being transcribed."));
         }
-        let audio = match (&self.audio.file, self.audio.hearing) {
-            (None, _) => return self.set_error(t("Choose an audio file first.")),
-            (Some(_), true) => {
-                return self
-                    .set_info(tf("Still listening to {name}. Try again in a moment.", &[("name", &self.audio.name)]));
-            }
-            (Some(_), false) if self.audio.playlist => match self.tracks_to_transcribe() {
-                Some(tracks) => ToTranscribe::Tracks(tracks),
-                None => {
-                    return self
-                        .set_error(sarcastic(t("none of the tracks could be read, so there's nothing to transcribe")));
-                }
-            },
-            (Some(_), false) => match self.audio.heard.clone() {
-                Some(heard) => ToTranscribe::One(heard),
-                None => {
-                    return self
-                        .set_error(sarcastic(t("the audio couldn't be read, so there's nothing to transcribe")));
-                }
-            },
-        };
-        let program = whisper::find_program(self.settings.whisper_program.as_deref());
-        let mut install = None;
-        if program.is_none() {
-            if let Some(chosen) = &self.settings.whisper_program {
-                return self.set_error(sarcastic(&tf(
-                    "the whisper.cpp program chosen on the Settings tab, {path}, isn't there any more",
-                    &[("path", &chosen.display())],
-                )));
-            }
-            let Some(installer) = crate::platform::whisper_installer() else {
-                return self.set_error(sarcastic(crate::platform::whisper_help()));
-            };
-            let question = tf(
-                "Transcribing needs whisper.cpp, which isn't installed. Install it now by running \"{command}\"? This \
-                 installs a program on your computer and can take a few minutes.",
-                &[("command", &installer.command)],
-            );
-            if !self.ask().confirm(t("Install whisper.cpp?"), &question) {
-                return self.set_error(sarcastic(t(
-                    "you said no to installing whisper.cpp. Fair enough, but I can't transcribe by guessing",
-                )));
-            }
-            install = Some(installer);
-        }
-        let model = self.audio.model.clone().unwrap_or_else(whisper::model_path);
-        let download = !model.is_file();
-        if download {
-            let question = tf(
-                "Transcribing needs a speech recognition model, which is downloaded once from Hugging Face: about \
-                 {size} MB, saved in {folder}. Your audio is never sent anywhere. Download it now?",
-                &[
-                    ("size", &(whisper::MODEL_BYTES / 1_000_000)),
-                    ("folder", &model.parent().map_or_else(String::new, |d| d.display().to_string())),
-                ],
-            );
-            if !self.ask().confirm(t("Download the speech recognition model?"), &question) {
-                return self.set_error(sarcastic(t(
-                    "you said no to downloading the speech recognition model, and without it I'm just guessing",
-                )));
-            }
-        }
+        let Some(audio) = self.audio_to_transcribe() else { return };
+        let Some(whisper) = self.whisper_or_agree_to_install() else { return };
+        let Some((model, download)) = self.model_or_agree_to_download() else { return };
         let control = Arc::new(Control::default());
         self.audio.transcribe_id += 1;
         self.audio.transcribing = Some(control.clone());
         self.audio.progress = 0.0;
         self.audio.transcript.clear();
-        let job = TranscribeJob { audio, program, install, model, download };
+        let job = TranscribeJob { audio, whisper, model, download };
         worker::transcribe(&self.rep, self.audio.transcribe_id, control, job);
+    }
+
+    /// What there is to transcribe: the file heard, or a playlist's tracks.
+    /// `None`, having said why, if there's nothing yet.
+    fn audio_to_transcribe(&mut self) -> Option<ToTranscribe> {
+        let problem = match (&self.audio.file, self.audio.hearing) {
+            (None, _) => t("Choose an audio file first.").to_owned(),
+            (Some(_), true) => {
+                self.set_info(tf("Still listening to {name}. Try again in a moment.", &[("name", &self.audio.name)]));
+                return None;
+            }
+            (Some(_), false) if self.audio.playlist => match self.tracks_to_transcribe() {
+                Some(tracks) => return Some(ToTranscribe::Tracks(tracks)),
+                None => sarcastic(t("none of the tracks could be read, so there's nothing to transcribe")),
+            },
+            (Some(_), false) => match self.audio.heard.clone() {
+                Some(heard) => return Some(ToTranscribe::One(heard)),
+                None => sarcastic(t("the audio couldn't be read, so there's nothing to transcribe")),
+            },
+        };
+        self.set_error(problem);
+        None
+    }
+
+    /// whisper.cpp, or if it isn't installed, how to install it, once the user
+    /// has agreed. `None`, having said why, if it can't be had.
+    fn whisper_or_agree_to_install(&mut self) -> Option<Whisper> {
+        if let Some(program) = whisper::find_program(self.settings.whisper_program.as_deref()) {
+            return Some(Whisper::Installed(program));
+        }
+        if let Some(chosen) = &self.settings.whisper_program {
+            let missing = tf(
+                "the whisper.cpp program chosen on the Settings tab, {path}, isn't there any more",
+                &[("path", &chosen.display())],
+            );
+            self.set_error(sarcastic(&missing));
+            return None;
+        }
+        let Some(installer) = crate::platform::whisper_installer() else {
+            self.set_error(sarcastic(crate::platform::whisper_help()));
+            return None;
+        };
+        let question = tf(
+            "Transcribing needs whisper.cpp, which isn't installed. Install it now by running \"{command}\"? This \
+             installs a program on your computer and can take a few minutes.",
+            &[("command", &installer.command)],
+        );
+        if !self.ask().confirm(t("Install whisper.cpp?"), &question) {
+            let no = t("you said no to installing whisper.cpp. Fair enough, but I can't transcribe by guessing");
+            self.set_error(sarcastic(no));
+            return None;
+        }
+        Some(Whisper::ToInstall(installer))
+    }
+
+    /// The speech recognition model, and whether it has to be downloaded
+    /// first, which the user has agreed to. `None`, having said why, if not.
+    fn model_or_agree_to_download(&mut self) -> Option<(PathBuf, bool)> {
+        let model = self.audio.model.clone().unwrap_or_else(whisper::model_path);
+        if model.is_file() {
+            return Some((model, false));
+        }
+        let question = tf(
+            "Transcribing needs a speech recognition model, which is downloaded once from Hugging Face: about \
+             {size} MB, saved in {folder}. Your audio is never sent anywhere. Download it now?",
+            &[
+                ("size", &(whisper::MODEL_BYTES / 1_000_000)),
+                ("folder", &model.parent().map_or_else(String::new, |d| d.display().to_string())),
+            ],
+        );
+        if !self.ask().confirm(t("Download the speech recognition model?"), &question) {
+            let no = t("you said no to downloading the speech recognition model, and without it I'm just guessing");
+            self.set_error(sarcastic(no));
+            return None;
+        }
+        Some((model, true))
     }
 
     /// A playlist's tracks that sound like speech, or if none do, every one

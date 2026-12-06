@@ -1845,10 +1845,6 @@ Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
     <translated>torrodd rhywbeth y tu mewn i mi. Mae'r manylion yn y log dadfygio</translated>
   </message>
   <message>
-    <english>whisper.cpp isn't installed</english>
-    <translated>nid yw whisper.cpp wedi'i osod</translated>
-  </message>
-  <message>
     <english>Installing whisper.cpp. This can take a few minutes.</english>
     <translated>Yn gosod whisper.cpp. Gall hyn gymryd ychydig funudau.</translated>
   </message>

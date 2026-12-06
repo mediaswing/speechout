@@ -452,12 +452,17 @@ pub enum ToTranscribe {
 /// What transcribing needs, decided on with the user beforehand.
 pub struct TranscribeJob {
     pub audio: ToTranscribe,
-    /// The whisper.cpp program, or `None` to install it first with `install`.
-    pub program: Option<PathBuf>,
-    pub install: Option<whisper::Installer>,
+    pub whisper: Whisper,
     pub model: PathBuf,
     /// The user agreed to download the model, which isn't there yet.
     pub download: bool,
+}
+
+/// The whisper.cpp program, or how to install it.
+pub enum Whisper {
+    Installed(PathBuf),
+    /// It isn't installed, and the user agreed to install it this way.
+    ToInstall(whisper::Installer),
 }
 
 pub fn transcribe(rep: &Reporter, id: u64, control: Arc<Control>, job: TranscribeJob) {
@@ -514,10 +519,9 @@ fn run_transcribe(
     job: TranscribeJob,
 ) -> anyhow::Result<Option<Transcript>> {
     let progress = TranscribeProgress::new(rep, id);
-    let program = match job.program {
-        Some(program) => program,
-        None => {
-            let installer = job.install.context(t("whisper.cpp isn't installed"))?;
+    let program = match job.whisper {
+        Whisper::Installed(program) => program,
+        Whisper::ToInstall(installer) => {
             progress.stage(t("Installing whisper.cpp. This can take a few minutes.").to_owned());
             if !whisper::install(&installer, control)? {
                 return Ok(None);
