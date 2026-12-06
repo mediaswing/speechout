@@ -96,7 +96,7 @@ pub fn save(
     progress: &dyn Fn(f32),
 ) -> anyhow::Result<Option<Vec<PathBuf>>> {
     let total: usize = parts.iter().map(Vec::len).sum();
-    anyhow::ensure!(total > 0, "there was nothing to save");
+    anyhow::ensure!(total > 0, t("there was nothing to save"));
     let stitch = outputs.len() == 1;
     let mut staged = Vec::with_capacity(outputs.len());
     let mut encoder: Option<audio::Mp3Encoder> = None;
@@ -123,7 +123,7 @@ pub fn save(
             staged.push((audio::stage(&bytes, &out.path)?, out.path.clone()));
         }
     }
-    anyhow::ensure!(staged.len() == outputs.len(), "there was nothing to save");
+    anyhow::ensure!(staged.len() == outputs.len(), t("there was nothing to save"));
     let mut saved = Vec::with_capacity(staged.len());
     // Files being replaced are moved aside first, so that if one part can't be
     // saved, the files that were there before can all be put back.
