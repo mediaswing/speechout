@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reads OpenDocument spreadsheets (ODS), as LibreOffice Calc saves them, in the
   same way as Excel workbooks.
 
+### Security
+
+- Updated `serde_json` to 1.0.157, which fixes a stack overflow when reading
+  JSON from an untrusted source, such as a cloud voice's reply
+  (RUSTSEC-2026-0650), and a skipped check in `RawValue` (RUSTSEC-2026-0649).
+
 ## [5.6.0] - 2026-12-05
 
 ### Added
