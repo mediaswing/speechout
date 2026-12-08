@@ -1,4 +1,4 @@
-//! CSV files, turned into sentences that make sense when heard. A table read out
+//! CSV files and spreadsheets' sheets, turned into sentences that make sense when heard. A table read out
 //! cell by cell is hard to follow by ear, as nobody can see which column a value
 //! is in, so:
 //!
@@ -19,6 +19,11 @@ use anyhow::bail;
 
 use crate::text::capitalise;
 
+/// The most text a table may be read as. Each row's sentence names its
+/// columns again, so a table with long column names can be read as far more
+/// text than the file holds.
+const MAX_SPOKEN_BYTES: usize = 256 * 1024 * 1024;
+
 /// Months, for saying dates.
 const MONTHS: [&str; 12] = [
     "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
@@ -27,7 +32,15 @@ const MONTHS: [&str; 12] = [
 
 /// Turns a CSV file's text into sentences to read aloud.
 pub fn speakable(text: &str) -> anyhow::Result<String> {
-    let mut rows = parse(text);
+    speak(parse(text))
+}
+
+/// Turns a table's cells, a row at a time, into sentences to read aloud.
+pub fn speakable_rows(rows: Vec<Vec<String>>) -> anyhow::Result<String> {
+    speak(clean(rows))
+}
+
+fn speak(mut rows: Vec<Vec<String>>) -> anyhow::Result<String> {
     if rows.is_empty() {
         bail!(crate::i18n::t("no text was found in this file"));
     }
@@ -47,6 +60,9 @@ pub fn speakable(text: &str) -> anyhow::Result<String> {
     for (number, row) in rows.iter().enumerate() {
         out.push('\n');
         out.push_str(&row_sentence(number, row, &names, &columns, currency, label_column));
+        if out.len() > MAX_SPOKEN_BYTES {
+            bail!(crate::i18n::t("this table is too large to read"));
+        }
     }
     Ok(out)
 }
@@ -90,6 +106,12 @@ fn parse(text: &str) -> Vec<Vec<String>> {
     }
     row.push(cell);
     rows.push(row);
+    clean(rows)
+}
+
+/// Runs of spaces and line breaks in a cell become one space, and rows with
+/// nothing in them are dropped.
+fn clean(rows: Vec<Vec<String>>) -> Vec<Vec<String>> {
     rows.into_iter()
         .map(|row| {
             row.into_iter().map(|cell| cell.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()

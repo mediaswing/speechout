@@ -97,6 +97,54 @@
     <translated>mae'r ffeil PPTX hon yn rhy fawr i'w darllen</translated>
   </message>
   <message>
+    <english>this ODT file is damaged</english>
+    <translated>mae'r ffeil ODT hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this ODT file has no document in it</english>
+    <translated>does dim dogfen yn y ffeil ODT hon</translated>
+  </message>
+  <message>
+    <english>this ODT file is too large to read</english>
+    <translated>mae'r ffeil ODT hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>this ODT file is protected with a password, so its text can't be read</english>
+    <translated>mae'r ffeil ODT hon wedi'i diogelu gan gyfrinair, felly does dim modd darllen ei thestun</translated>
+  </message>
+  <message>
+    <english>this XLSX file is damaged</english>
+    <translated>mae'r ffeil XLSX hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this XLSX file has no sheets in it</english>
+    <translated>does dim taflenni yn y ffeil XLSX hon</translated>
+  </message>
+  <message>
+    <english>this XLSX file is too large to read</english>
+    <translated>mae'r ffeil XLSX hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>this ODS file is damaged</english>
+    <translated>mae'r ffeil ODS hon wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>this ODS file has no sheets in it</english>
+    <translated>does dim taflenni yn y ffeil ODS hon</translated>
+  </message>
+  <message>
+    <english>this ODS file is too large to read</english>
+    <translated>mae'r ffeil ODS hon yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>this ODS file is protected with a password, so its text can't be read</english>
+    <translated>mae'r ffeil ODS hon wedi'i diogelu gan gyfrinair, felly does dim modd darllen ei thestun</translated>
+  </message>
+  <message>
+    <english>this table is too large to read</english>
+    <translated>mae'r tabl hwn yn rhy fawr i'w ddarllen</translated>
+  </message>
+  <message>
     <english>this EPUB file is damaged</english>
     <translated>mae'r ffeil EPUB hon wedi'i difrodi</translated>
   </message>
@@ -917,8 +965,8 @@ Rhoi hon yn ei lle?</translated>
     <translated>Dogfennau a delweddau</translated>
   </message>
   <message>
-    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
-    <translated>Does dim modd darllen y math hwn o ffeil. Dewiswch ffeil PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF neu HEIC.</translated>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <translated>Does dim modd darllen y math hwn o ffeil. Dewiswch ffeil PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF neu HEIC.</translated>
   </message>
   <message>
     <english>Describing {name}.</english>
@@ -1081,8 +1129,8 @@ Rhoi'r rhain yn eu lle?</translated>
     <translated>Llais rhagosodedig y cyfrifiadur</translated>
   </message>
   <message>
-    <english>File to read (PDF, TXT, DOCX, PPTX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
-    <translated>Ffeil i'w darllen (PDF, TXT, DOCX, PPTX, EPUB neu CSV) neu ddelwedd i'w disgrifio (JPEG, JPEG XL, HEIF neu HEIC). Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
+    <english>File to read (PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX or ODS) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Ffeil i'w darllen (PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX neu ODS) neu ddelwedd i'w disgrifio (JPEG, JPEG XL, HEIF neu HEIC). Teipiwch ei llwybr a phwyso Enter, neu defnyddiwch y botwm i'w dewis.</translated>
   </message>
   <message>
     <english>Choose a file</english>

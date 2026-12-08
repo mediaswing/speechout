@@ -10,7 +10,7 @@ terminal, and the name of the file that is installed.
 
 ## What it does
 
-- **Reads PDF, TXT, DOCX, PPTX, EPUB and CSV files aloud**, in a voice built into your computer or
+- **Reads PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS files aloud**, in a voice built into your computer or
   a cloud voice from ElevenLabs, OpenAI TTS, Deepgram Aura or Speechify.
 - **Saves the speech as an MP3 file.**
 - **Describes JPEG, JPEG XL and HEIF/HEIC photos** using an AI model on your own computer,
@@ -313,8 +313,8 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/platform/` | Code that differs by system, one file per system |
 | `src/package/` | Release packaging, one file per system |
 | `src/speech/` | System and cloud voices |
-| `src/document.rs` | Text from PDF, TXT, DOCX, PPTX, EPUB and CSV |
-| `src/table.rs` | CSV tables as sentences to read aloud |
+| `src/document.rs` | Text from PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS |
+| `src/table.rs` | CSV tables and spreadsheet sheets as sentences to read aloud |
 | `src/id3.rs` | The ID3 tags on saved MP3s, and spotting the app's own |
 | `src/vision.rs` | Image descriptions and GPS |
 | `src/transcribe/` | Telling speech from music, whisper.cpp, and telling speakers apart |

@@ -54,6 +54,34 @@
     <translated></translated>
   </message>
   <message>
+    <english>this ODS file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODS file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODS file is protected with a password, so its text can't be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODS file has no sheets in it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this XLSX file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this XLSX file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this XLSX file has no sheets in it</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>the file is larger than 200 MB</english>
     <translated></translated>
   </message>
@@ -83,6 +111,22 @@
   </message>
   <message>
     <english>this DOCX file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODT file is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODT file is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODT file is protected with a password, so its text can't be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this ODT file has no document in it</english>
     <translated></translated>
   </message>
   <message>
@@ -427,6 +471,10 @@
   </message>
   <message>
     <english>no text was found in this file</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this table is too large to read</english>
     <translated></translated>
   </message>
   <message>
@@ -976,7 +1024,7 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
-    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, PPTX, EPUB, CSV, JPEG, JPEG XL, HEIF or HEIC file.</english>
+    <english>This kind of file can't be read. Choose a PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF or HEIC file.</english>
     <translated></translated>
   </message>
   <message>
@@ -1132,7 +1180,7 @@ Replace them?</english>
     <translated></translated>
   </message>
   <message>
-    <english>File to read (PDF, TXT, DOCX, PPTX, EPUB or CSV) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
+    <english>File to read (PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX or ODS) or image to describe (JPEG, JPEG XL, HEIF or HEIC). Type its path and press Enter, or use the button to choose it.</english>
     <translated></translated>
   </message>
   <message>

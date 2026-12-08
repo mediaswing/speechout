@@ -22,7 +22,7 @@ Exec=speechout
 Icon=commonspeech
 Terminal=false
 Categories=Utility;Accessibility;AudioVideo;Audio;
-Keywords=speech;tts;screen reader;accessibility;pdf;docx;pptx;epub;ebook;csv;mp3;
+Keywords=speech;tts;screen reader;accessibility;pdf;docx;odt;pptx;epub;ebook;csv;xlsx;ods;mp3;
 StartupWMClass=speechout
 ";
 
@@ -164,9 +164,10 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
          Priority: optional\n\
          Homepage: https://github.com/mediaswing/speechout\n\
          Description: Common Speech Output, an accessible text-to-speech reader\n \
-         Reads PDF, TXT, DOCX, PPTX, EPUB and CSV files aloud with system or cloud voices,\n \
-         saves the speech as MP3, describes photos with a local AI model and applies XML\n \
-         pronunciation wordlists. Fully usable by keyboard and screen reader.\n",
+         Reads PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS files aloud with system\n \
+         or cloud voices, saves the speech as MP3, describes photos with a local AI model\n \
+         and applies XML pronunciation wordlists. Fully usable by keyboard and screen\n \
+         reader.\n",
         arch = deb_arch()
     );
 

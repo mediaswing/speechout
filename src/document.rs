@@ -1,4 +1,4 @@
-//! Getting the text out of PDF, TXT, DOCX, PPTX, EPUB and CSV files. Files are untrusted: sizes
+//! Getting the text out of PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS files. Files are untrusted: sizes
 //! are limited before anything is read or unpacked, so a small file can't
 //! expand to fill the memory, and a crash in the PDF parser is contained.
 
@@ -11,6 +11,9 @@ use quick_xml::events::Event;
 
 use crate::i18n::t;
 
+mod ods;
+mod xlsx;
+
 const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 /// The most a DOCX's main part may unpack to, and so the size of the largest
 /// zip bomb that can do any harm.
@@ -19,6 +22,8 @@ const MAX_DOCX_XML_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_EPUB_XML_BYTES: u64 = 256 * 1024 * 1024;
 /// The most a PPTX's parts may unpack to, all together.
 const MAX_PPTX_XML_BYTES: u64 = 256 * 1024 * 1024;
+/// The most an ODT's or ODS's parts may unpack to, all together.
+const MAX_ODF_XML_BYTES: u64 = 256 * 1024 * 1024;
 
 /// What a chosen file holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,12 +31,19 @@ pub enum FileKind {
     Pdf,
     Txt,
     Docx,
+    /// An OpenDocument text document, as LibreOffice Writer saves.
+    Odt,
     /// A presentation: its slides' text, in the order they are shown.
     Pptx,
     /// An ebook: XHTML chapters in a zip, read in the book's order.
     Epub,
     /// A table, read a row at a time by `crate::table`.
     Csv,
+    /// A workbook: each sheet read as a CSV file's table is.
+    Xlsx,
+    /// An OpenDocument spreadsheet, as LibreOffice Calc saves, read as a
+    /// workbook is.
+    Ods,
     Jpeg,
     Heif,
     JpegXl,
@@ -45,9 +57,12 @@ impl FileKind {
             "pdf" => Some(FileKind::Pdf),
             "txt" => Some(FileKind::Txt),
             "docx" => Some(FileKind::Docx),
+            "odt" => Some(FileKind::Odt),
             "pptx" => Some(FileKind::Pptx),
             "epub" => Some(FileKind::Epub),
             "csv" => Some(FileKind::Csv),
+            "xlsx" => Some(FileKind::Xlsx),
+            "ods" => Some(FileKind::Ods),
             "jpg" | "jpeg" => Some(FileKind::Jpeg),
             "heic" | "heif" => Some(FileKind::Heif),
             "jxl" => Some(FileKind::JpegXl),
@@ -61,7 +76,8 @@ impl FileKind {
 }
 
 /// The extensions offered in the file picker.
-pub const EXTENSIONS: &[&str] = &["pdf", "txt", "docx", "pptx", "epub", "csv", "jpg", "jpeg", "heic", "heif", "jxl"];
+pub const EXTENSIONS: &[&str] =
+    &["pdf", "txt", "docx", "odt", "pptx", "epub", "csv", "xlsx", "ods", "jpg", "jpeg", "heic", "heif", "jxl"];
 
 /// A document's text, and its chapters if it is a book that has them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -86,14 +102,15 @@ pub struct Chapter {
     pub text: String,
 }
 
-/// Reads the text of a PDF, TXT, DOCX, PPTX or EPUB file, or a CSV file's table as
-/// sentences to read aloud.
+/// Reads the text of a PDF, TXT, DOCX, ODT, PPTX or EPUB file, or a CSV file's or
+/// workbook's tables as sentences to read aloud.
 #[cfg(test)]
 pub fn read_text(path: &Path, kind: FileKind) -> anyhow::Result<String> {
     Ok(read(path, kind)?.text)
 }
 
-/// Reads a document's text, and an EPUB book's chapters.
+/// Reads a document's text, and an EPUB book's chapters or a workbook's
+/// sheets.
 pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
     if std::fs::metadata(path).context(t("the file could not be opened"))?.len() > MAX_FILE_BYTES {
         bail!(t("the file is larger than 200 MB"));
@@ -102,18 +119,22 @@ pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
         FileKind::Pdf => Document::plain(read_pdf(path)?),
         FileKind::Txt => Document::plain(decode_text(&std::fs::read(path).context(t("the file could not be read"))?)),
         FileKind::Docx => Document::plain(read_docx(path)?),
+        FileKind::Odt => Document::plain(read_odt(path)?),
         FileKind::Pptx => Document::plain(read_pptx(path)?),
         FileKind::Epub => read_epub(path)?,
         FileKind::Csv => Document::plain(crate::table::speakable(&decode_text(
             &std::fs::read(path).context(t("the file could not be read"))?,
         ))?),
+        FileKind::Xlsx => xlsx::read(path)?,
+        FileKind::Ods => ods::read(path)?,
         FileKind::Jpeg | FileKind::Heif | FileKind::JpegXl => bail!(t("this is an image, not a document")),
     };
     let text = tidy(&document.text);
     if text.is_empty() {
         bail!(t("no text was found in this file. If it is a scanned document, it holds only pictures of text"));
     }
-    Ok(Document { text, chapters: document.chapters })
+    let chapters = document.chapters.into_iter().map(|c| Chapter { text: tidy(&c.text), ..c }).collect();
+    Ok(Document { text, chapters })
 }
 
 fn read_pdf(path: &Path) -> anyhow::Result<String> {
@@ -194,6 +215,139 @@ fn xml_entity(r: &quick_xml::events::BytesRef) -> Option<char> {
         "quot" => Some('"'),
         _ => r.resolve_char_ref().ok().flatten(),
     }
+}
+
+fn read_odt(path: &Path) -> anyhow::Result<String> {
+    let content = odf_content(
+        path,
+        OdfMessages {
+            damaged: t("this ODT file is damaged"),
+            too_large: t("this ODT file is too large to read"),
+            protected: t("this ODT file is protected with a password, so its text can't be read"),
+            empty: t("this ODT file has no document in it"),
+        },
+    )?;
+    odt_text(&content).context(t("this ODT file is damaged"))
+}
+
+/// What to say when an OpenDocument file can't be read.
+struct OdfMessages {
+    damaged: &'static str,
+    too_large: &'static str,
+    protected: &'static str,
+    /// It has no content.
+    empty: &'static str,
+}
+
+/// An OpenDocument file's `content.xml`, which holds all its text.
+fn odf_content(path: &Path, messages: OdfMessages) -> anyhow::Result<String> {
+    let file = std::fs::File::open(path).context(t("the file could not be opened"))?;
+    let archive = zip::ZipArchive::new(file).context(messages.damaged)?;
+    let mut odf =
+        Parts { archive, budget: MAX_ODF_XML_BYTES, damaged: messages.damaged, too_large: messages.too_large };
+    // A document saved with a password has its parts encrypted, and says so
+    // in its manifest.
+    if let Some(manifest) = odf.part("META-INF/manifest.xml")?
+        && manifest.contains("encryption-data")
+    {
+        bail!(messages.protected);
+    }
+    odf.part("content.xml")?.context(messages.empty)
+}
+
+/// The document's words, with a line for each paragraph, heading, list item
+/// and table cell. Spaces are collapsed, as the OpenDocument standard says,
+/// and `text:s` stands for those that aren't. Footnotes, comments, words
+/// deleted with tracked changes, and text, paragraphs and sections the author
+/// hid aren't read, nor are pictures' titles and descriptions, which DOCX and
+/// PPTX files' aren't either.
+fn odt_text(xml: &str) -> anyhow::Result<String> {
+    const HIDDEN: &[&str] = &["tracked-changes", "note", "annotation", "ruby-text", "hidden-text"];
+    // A picture's title and description, but not `text:title`, a field that
+    // shows the document's title.
+    const HIDDEN_SVG: &[&str] = &["svg:title", "svg:desc"];
+    let is_hidden = |local_name: &str, name: &str| HIDDEN.contains(&local_name) || HIDDEN_SVG.contains(&name);
+    let mut reader = quick_xml::Reader::from_str(xml);
+    let mut out = String::new();
+    let (mut paragraphs, mut hidden) = (0usize, 0usize);
+    // Whether each section the reading is in is hidden.
+    let mut sections: Vec<bool> = Vec::new();
+    // Where the paragraph being read starts in `out`, and whether a field in
+    // it hides it.
+    let (mut paragraph_start, mut paragraph_hidden) = (0usize, false);
+    let new_line = |out: &mut String| {
+        let trimmed = out.trim_end_matches(' ').len();
+        out.truncate(trimmed);
+        out.push('\n');
+    };
+    loop {
+        let event = reader.read_event()?;
+        let shown = paragraphs > 0 && hidden == 0;
+        match event {
+            Event::DocType(_) => bail!("a DOCTYPE in an Office file"),
+            Event::Start(e) if is_hidden(e.local_name().as_ref(), e.name().as_ref()) => hidden += 1,
+            Event::End(e) if is_hidden(e.local_name().as_ref(), e.name().as_ref()) => hidden = hidden.saturating_sub(1),
+            Event::Start(e) => match e.local_name().as_ref() {
+                "p" | "h" => {
+                    if paragraphs == 0 {
+                        (paragraph_start, paragraph_hidden) = (out.len(), false);
+                    }
+                    paragraphs += 1;
+                }
+                "section" => {
+                    let section_hidden = attribute(&e, "display").as_deref() == Some("none");
+                    sections.push(section_hidden);
+                    hidden += usize::from(section_hidden);
+                }
+                "hidden-paragraph" if shown => paragraph_hidden |= is_set(&e, "is-hidden"),
+                _ => {}
+            },
+            Event::End(e) => match e.local_name().as_ref() {
+                "p" | "h" => {
+                    paragraphs = paragraphs.saturating_sub(1);
+                    if hidden == 0 {
+                        new_line(&mut out);
+                    }
+                    if paragraphs == 0 && paragraph_hidden {
+                        out.truncate(paragraph_start);
+                    }
+                }
+                "section" => hidden = hidden.saturating_sub(usize::from(sections.pop() == Some(true))),
+                _ => {}
+            },
+            Event::Empty(e) if hidden == 0 => match e.local_name().as_ref() {
+                "hidden-paragraph" if shown => paragraph_hidden |= is_set(&e, "is-hidden"),
+                "p" | "h" => new_line(&mut out),
+                "line-break" if shown => new_line(&mut out),
+                "tab" if shown => out.push(' '),
+                "s" if shown => {
+                    let count = attribute(&e, "c").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1);
+                    // A space for each, but not so many that a bad count fills the memory.
+                    out.extend(std::iter::repeat_n(' ', count.clamp(1, 100)));
+                }
+                _ => {}
+            },
+            Event::Text(text) if shown => {
+                for c in text.xml10_content().chars() {
+                    if c.is_whitespace() && c != '\u{a0}' {
+                        if !out.is_empty() && !out.ends_with([' ', '\n']) {
+                            out.push(' ');
+                        }
+                    } else {
+                        out.push(c);
+                    }
+                }
+            }
+            Event::GeneralRef(r) if shown => out.extend(xml_entity(&r)),
+            Event::Eof => return Ok(out),
+            _ => {}
+        }
+    }
+}
+
+/// Whether an attribute is "true".
+fn is_set(e: &quick_xml::events::BytesStart, name: &str) -> bool {
+    attribute(e, name).as_deref() == Some("true")
 }
 
 /// A presentation's slides in the order they are shown, a blank line between
@@ -858,6 +1012,9 @@ pub(crate) mod tests {
         assert_eq!(FileKind::of(Path::new("a.Csv")), Some(FileKind::Csv));
         assert_eq!(FileKind::of(Path::new("a.EPUB")), Some(FileKind::Epub));
         assert_eq!(FileKind::of(Path::new("a.Pptx")), Some(FileKind::Pptx));
+        assert_eq!(FileKind::of(Path::new("a.ODT")), Some(FileKind::Odt));
+        assert_eq!(FileKind::of(Path::new("a.XlSx")), Some(FileKind::Xlsx));
+        assert_eq!(FileKind::of(Path::new("a.Ods")), Some(FileKind::Ods));
         assert_eq!(FileKind::of(Path::new("a.exe")), None);
         assert_eq!(FileKind::of(Path::new("noextension")), None);
         for ext in EXTENSIONS {
@@ -871,6 +1028,72 @@ pub(crate) mod tests {
         let path = dir.path().join("a.docx");
         docx(&path, DOCX_XML);
         assert_eq!(read_text(&path, FileKind::Docx).unwrap(), "Hello & welcome to Leicester.\nSecond\u{2019}s line.");
+    }
+
+    /// A small ODT file holding `parts`, named as they are in the zip.
+    pub(crate) fn odt(path: &Path, parts: &[(&str, &str)]) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("mimetype", stored).unwrap();
+        zip.write_all(b"application/vnd.oasis.opendocument.text").unwrap();
+        for (name, content) in parts {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn reads_odt() {
+        let content = r#"<?xml version="1.0" encoding="UTF-8"?>
+            <office:document-content xmlns:office="o" xmlns:text="t" xmlns:table="tb" xmlns:dc="dc">
+            <office:automatic-styles><style:style xmlns:style="s" style:name="P1"/></office:automatic-styles>
+            <office:body><office:text>
+              <text:tracked-changes><text:changed-region><text:deletion><text:p>Deleted words.</text:p></text:deletion></text:changed-region></text:tracked-changes>
+              <text:sequence-decls><text:sequence-decl text:name="Table"/></text:sequence-decls>
+              <text:h text:outline-level="1">Fish &amp; Chips</text:h>
+              <text:p>Cod   and
+                 haddock<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation>
+                 <text:note-body><text:p>A footnote.</text:p></text:note-body></text:note>,<text:s text:c="2"/>salt<text:tab/>and<text:line-break/>vinegar&#8217;s next.</text:p>
+              <text:p/>
+              <text:list><text:list-item><text:p>Mushy peas<office:annotation><dc:creator>Jo</dc:creator><text:p>A comment.</text:p></office:annotation></text:p></text:list-item></text:list>
+              <table:table><table:table-row><table:table-cell><text:p>Tea</text:p></table:table-cell>
+                <table:table-cell><text:p>1.50</text:p></table:table-cell></table:table-row></table:table>
+            </office:text></office:body></office:document-content>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.odt");
+        odt(&path, &[("content.xml", content)]);
+        assert_eq!(
+            read_text(&path, FileKind::Odt).unwrap(),
+            "Fish & Chips\nCod and haddock,  salt and\nvinegar\u{2019}s next.\n\nMushy peas\nTea\n1.50"
+        );
+    }
+
+    #[test]
+    fn odt_hidden_text_and_pictures_titles_are_not_read() {
+        let content = r#"<office:document-content xmlns:office="o" xmlns:text="t" xmlns:draw="d" xmlns:svg="s"><office:body><office:text>
+            <text:p>Logo<draw:frame><svg:title>Company logo</svg:title><svg:desc>A fish.</svg:desc><draw:image/></draw:frame> here.</text:p>
+            <text:p>Shown<text:hidden-text text:condition="ooow:1" text:string-value="secret">secret</text:hidden-text>.</text:p>
+            <text:p>Not this<text:hidden-paragraph text:condition="ooow:1" text:is-hidden="true"/> paragraph.</text:p>
+            <text:p>Nor <text:span>this</text:span><text:hidden-paragraph text:is-hidden="true">one</text:hidden-paragraph>.</text:p>
+            <text:p>Title: <text:title>Fish Report</text:title></text:p>
+            <text:section text:name="Hidden" text:display="none"><text:p>Hidden section.</text:p>
+              <text:section text:name="Inner"><text:p>Inner section.</text:p></text:section></text:section>
+            <text:section text:name="Shown"><text:p>Last.</text:p></text:section>
+            </office:text></office:body></office:document-content>"#;
+        assert_eq!(tidy(&odt_text(content).unwrap()), "Logo here.\nShown.\nTitle: Fish Report\nLast.");
+    }
+
+    #[test]
+    fn odt_without_a_document_or_with_a_password_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.odt");
+        odt(&path, &[("styles.xml", "<office:document-styles/>")]);
+        assert!(read_text(&path, FileKind::Odt).unwrap_err().to_string().contains("no document"));
+        let manifest = r#"<manifest:manifest xmlns:manifest="m"><manifest:file-entry manifest:full-path="content.xml">
+            <manifest:encryption-data manifest:checksum-type="SHA1/1K"/></manifest:file-entry></manifest:manifest>"#;
+        odt(&path, &[("META-INF/manifest.xml", manifest), ("content.xml", "\u{1}\u{2}not XML")]);
+        assert!(read_text(&path, FileKind::Odt).unwrap_err().to_string().contains("password"));
     }
 
     /// A small PPTX file holding `slides`, named as they are in the zip, and
@@ -1209,6 +1432,15 @@ pub(crate) mod tests {
         println!("{}", document.text);
     }
 
+    /// Prints the text of a real ODT document:
+    /// `E2E_ODT=letter.odt cargo test real_odt -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_odt() {
+        let path = std::env::var("E2E_ODT").expect("set E2E_ODT to an ODT file");
+        println!("{}", read_text(Path::new(&path), FileKind::Odt).unwrap());
+    }
+
     /// Prints what a real CSV file sounds like:
     /// `E2E_CSV=table.csv cargo test real_csv -- --ignored --nocapture`.
     #[test]
@@ -1246,8 +1478,11 @@ pub(crate) mod tests {
         for (name, kind) in [
             ("a.pdf", FileKind::Pdf),
             ("a.docx", FileKind::Docx),
+            ("a.odt", FileKind::Odt),
             ("a.pptx", FileKind::Pptx),
             ("a.epub", FileKind::Epub),
+            ("a.xlsx", FileKind::Xlsx),
+            ("a.ods", FileKind::Ods),
         ] {
             let path = dir.path().join(name);
             std::fs::write(&path, b"this is not what it says it is").unwrap();
