@@ -4,7 +4,7 @@ version = "5.9.0"
 edition = "2024"
 # The newest that any dependency needs.
 rust-version = "1.95"
-description = "Common Speech Output: an accessible text-to-speech reader for documents and images"
+description = "Common Speech Output: an accessible text-to-speech reader for documents, web pages and images"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/mediaswing/speechout"

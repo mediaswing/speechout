@@ -1,9 +1,9 @@
 # Common Speech Output
 
-Common Speech Output reads documents aloud and describes photos. It is written
-in Rust, and accessibility is its guiding principle: everything can be done from
-the keyboard, and every control can be used with a screen reader (NVDA, JAWS and
-Narrator on Windows, VoiceOver on macOS, Orca on Linux).
+Common Speech Output reads documents and web pages aloud and describes photos.
+It is written in Rust, and accessibility is its guiding principle: everything
+can be done from the keyboard, and every control can be used with a screen
+reader (NVDA, JAWS and Narrator on Windows, VoiceOver on macOS, Orca on Linux).
 
 The program is called `speechout`: that is what to type to start it from a
 terminal, and the name of the file that is installed.
@@ -12,6 +12,8 @@ terminal, and the name of the file that is installed.
 
 - **Reads PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS files aloud**, in a voice built into your computer or
   a cloud voice from ElevenLabs, OpenAI TTS, Deepgram Aura or Speechify.
+- **Reads web pages aloud**, such as news articles: just the article, without the
+  menus, adverts and links around it.
 - **Saves the speech as an MP3 file.**
 - **Describes JPEG, JPEG XL and HEIF/HEIC photos** using an AI model on your own computer,
   through Ollama or an OpenAI-compatible server such as LM Studio.
