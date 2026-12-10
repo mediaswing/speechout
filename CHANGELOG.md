@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-10
+
 ### Added
 
 - **Web Reader**, a new choice in **What to read**: type or paste the address of
