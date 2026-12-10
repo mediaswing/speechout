@@ -1016,6 +1016,10 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
+    <english>Web Reader</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>Choose a file to read or an image to describe</english>
     <translated></translated>
   </message>
@@ -1033,6 +1037,18 @@ Replace it?</english>
   </message>
   <message>
     <english>Opening {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Type or paste the address of a web page first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opening the web page from {name}.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The web page can't be read</english>
     <translated></translated>
   </message>
   <message>
@@ -1177,6 +1193,14 @@ Replace them?</english>
   </message>
   <message>
     <english>The computer's default voice</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Web address of the page to read, such as a news article. Type or paste it and press Enter, or use the button to open it.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Open Page</english>
     <translated></translated>
   </message>
   <message>
@@ -1819,6 +1843,74 @@ Open the download page in your web browser?</english>
   </message>
   <message>
     <english>the EXIF box is cut short</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>"{address}" isn't a web address. Type one such as https://www.example.com/news/story</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>only web pages, whose addresses start with https:// or http://, can be read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website could not be found. Check the address, and that this computer is online</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website took too long to answer. Try again later</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website kept sending the page on to other addresses</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website could not be reached. Check that this computer is online</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website wouldn't show the page. It may be only for subscribers or people signed in, or not let apps read it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>there is no page at this address. Check that it was typed or pasted in full</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website is too busy to answer. Try again later</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website had a problem showing the page. Try again later</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website answered with error {code}</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this address is a PDF file, not a web page. Download it, then read it with Read a File</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this address isn't a web page</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the page is larger than 20 MB</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the page could not be downloaded in full. Check that this computer is online</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no article could be found on this page. It may be only for subscribers or people signed in, or made by scripts this app can't run</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>this web page could not be read</english>
     <translated></translated>
   </message>
   <message>

@@ -20,6 +20,19 @@ pub fn without_extension(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(stem, _)| stem)
 }
 
+/// A title, such as a web page's, made fit to name a file after on any
+/// computer: without the characters file names can't have, and not too long.
+pub fn file_name_from_title(title: &str) -> String {
+    const MAX_CHARS: usize = 100;
+    let cleaned: String =
+        title.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let words = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let short: String = words.chars().take(MAX_CHARS).collect();
+    // Windows drops dots and spaces at the end of a name.
+    let name = short.trim_end_matches(['.', ' ']);
+    if name.is_empty() { "web page".to_owned() } else { name.to_owned() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +49,13 @@ mod tests {
         assert_eq!(display_name(&Path::new("dir").join("a b.mp3")), "a b.mp3");
         assert_eq!(without_extension("my.talk.wma"), "my.talk");
         assert_eq!(without_extension("README"), "README");
+    }
+
+    #[test]
+    fn titles_become_file_names() {
+        assert_eq!(file_name_from_title("Q&A: Is AI safe? Yes/No..."), "Q&A Is AI safe Yes No");
+        assert_eq!(file_name_from_title("Version 5.8 released"), "Version 5.8 released");
+        assert_eq!(file_name_from_title(" ?? "), "web page");
+        assert_eq!(file_name_from_title(&"word ".repeat(50)).chars().count(), 99);
     }
 }

@@ -58,11 +58,18 @@ moving.
 
 ### General
 
-**What to read** chooses between **Read a File** and **Free Text**. With
-**Read a File**, type the path of a file and press Enter, or use **Choose a file**.
-With **Free Text**, type or paste the text into the box that appears across the
-pane. Choosing a file, with Ctrl+O or by dropping one on the window, goes back to
-**Read a File** and keeps what you typed. Then choose a
+**What to read** chooses between **Read a File**, **Free Text** and
+**Web Reader**. With **Read a File**, type the path of a file and press Enter, or
+use **Choose a file**. With **Free Text**, type or paste the text into the box
+that appears across the pane. With **Web Reader**, type or paste the address of
+a web page, such as a news article, and press Enter or use **Open Page**; or just
+press **Read Aloud** or **Save as MP3**, which open it first. Only the article is
+read, starting with its headline, as a browser's reader view shows it: menus,
+adverts and links to other stories are left out. Saved MP3 files are named after
+the headline. If the page can't be read (it can't be reached, needs you to
+subscribe or sign in, or has no article), a message box says why. Choosing a
+file, with Ctrl+O or by dropping one on the window, goes back to **Read a File**
+and keeps what you typed and the web page. Then choose a
 **Speech Service** and a **Voice**, and use **Read Aloud**, **Pause**, **Stop** or
 **Save as MP3**. Cloud services appear once you've saved a key for them.
 
@@ -257,6 +264,7 @@ other tools. Anyone who can read the file can use them. See [SECURITY.md](SECURI
 | Read a document with system voices | Nothing |
 | Read a document with a cloud voice | The text (with wordlists applied), to that service |
 | Describe a photo | Nothing: the photo only goes to the AI system on this computer |
+| Read a web page with **Web Reader** | A request for that page to its website, as a browser makes, without cookies |
 | Play or transcribe an audio file | Nothing: whisper.cpp runs on this computer |
 | Transcribe for the first time, and agree to the download | A request to Hugging Face for the speech recognition model |
 | Turn on location lookup and describe a geotagged photo | The photo's coordinates, rounded to about 100 metres, to [OpenStreetMap Nominatim](https://nominatim.org/) |
@@ -287,6 +295,7 @@ cargo test real_read_aloud -- --ignored                # plays through your spea
 E2E_IMAGE=photo.jpg cargo test real_description -- --ignored --nocapture   # needs Ollama and the internet
 E2E_AUDIO=talk.mp3 cargo test real_transcription -- --ignored --nocapture   # needs whisper.cpp and its model
 E2E_CSV=table.csv cargo test real_csv -- --ignored --nocapture              # prints how a CSV file is read
+E2E_URL=https://example.com/news/story cargo test real_web_page -- --ignored --nocapture   # prints the article read from a page
 ```
 
 Text the app shows is written in English inside `t("…")`, or

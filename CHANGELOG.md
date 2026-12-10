@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Web Reader**, a new choice in **What to read**: type or paste the address of
+  a web page, such as a news article, to read it aloud or save it as MP3. Only
+  the article is read, headline first, as a browser's reader view finds it;
+  menus, adverts, cookie notices, links to other stories and the newsletter and
+  Google News promotions some papers put among the paragraphs are left out. Saved
+  files are named after the headline. A page that can't be read, because the
+  website can't be reached, refuses the app, needs a subscription or sign-in,
+  or has no article, is explained in a message box as well as the status bar.
+
 ## [5.8.0] - 2026-12-08
 
 ### Added

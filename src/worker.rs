@@ -307,6 +307,15 @@ pub fn load_file(
     rep.spawn_or(job, move || Msg::Loaded(id, Err(panic_message())));
 }
 
+/// Fetches a web page and finds its article. Answers like [`load_file`].
+pub fn load_web_page(rep: &Reporter, id: u64, url: url::Url) {
+    let job = move |rep: &Reporter| {
+        log::info!("Opening a web page");
+        rep.send(Msg::Loaded(id, logged(Level::Info, "Opening the web page", crate::web::read(&url))));
+    };
+    rep.spawn_or(job, move || Msg::Loaded(id, Err(panic_message())));
+}
+
 /// How many pieces of speech may wait to be played. More would waste requests
 /// to a paid service if the user stops early.
 const QUEUE_AHEAD: usize = 2;

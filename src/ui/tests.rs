@@ -43,6 +43,9 @@ impl Dialogs for Script {
         self.asked.borrow_mut().push(title.to_owned());
         *self.confirm.borrow()
     }
+    fn tell_error(&self, title: &str, message: &str) {
+        self.asked.borrow_mut().push(format!("{title}: {message}"));
+    }
     fn play(&self, sound: Sound) {
         self.sounds.borrow_mut().push(sound);
     }
@@ -289,6 +292,117 @@ fn free_text_is_what_gets_read_and_saved() {
     assert_eq!(script.asked.borrow().last().unwrap(), "Save the speech as an MP3 file: speech.mp3");
     let job = app_mut(&mut h).speech_job();
     assert_eq!(job.map(|j| j.text.as_str().to_owned()).ok().as_deref(), Some("Hello from the keyboard."));
+}
+
+/// Serves `html` as a web page on this computer, and gives its address.
+fn web_server(html: &'static str) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/news/story", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let _ = stream.read(&mut [0u8; 8192]);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+                html.len()
+            );
+        }
+    });
+    address
+}
+
+/// A news page, with a menu and an advert that aren't read.
+const NEWS_PAGE: &str = r#"<!DOCTYPE html><html><head><title>Harbour wall: to be rebuilt | Town News</title></head>
+    <body><nav><a href="/">Home</a> <a href="/sport">Sport</a></nav><article><h1>Harbour wall: to be rebuilt</h1>
+    <p>The council agreed on Tuesday to rebuild the harbour wall after the winter storms damaged it, and work
+    will start in the spring if the money arrives in time from the government.</p><div>Advertisement</div>
+    <p>Fishermen said they were glad the wall would be mended before the next winter, because the storms
+    had kept their boats in the harbour for weeks at a time.</p></article></body></html>"#;
+
+fn choose_web_reader(h: &mut Window) {
+    focus_on(h, "What to read");
+    press(h, Key::ArrowDown);
+    press(h, Key::ArrowDown);
+    assert_eq!(app(h).general.source, general::Source::Web);
+    assert!(node_by_label(h, "What to read").accesskit_node().value().unwrap().contains("Web Reader"));
+}
+
+#[test]
+fn the_web_reader_reads_a_news_article() {
+    let address = web_server(NEWS_PAGE);
+    let (mut h, script) = window();
+    choose_web_reader(&mut h);
+    let labels: Vec<String> = h.root().children_recursive().filter_map(|n| n.accesskit_node().label()).collect();
+    assert!(!labels.iter().any(|l| l.contains("File to read")), "{labels:?}");
+    command(&mut h, Key::R);
+    assert_eq!(status(&h), "Type or paste the address of a web page first.");
+    focus_on(&mut h, "Web address of the page to read");
+    type_text(&mut h, &address);
+    press(&mut h, Key::Enter);
+    wait_for_status(&mut h, "Harbour wall: to be rebuilt is ready to read aloud");
+    let text = app(&h).general.page.as_ref().unwrap().text.clone();
+    assert!(text.starts_with("Harbour wall: to be rebuilt\n\nThe council agreed"), "{text}");
+    assert!(!text.contains("Sport") && !text.contains("Advertisement"), "{text}");
+    assert!(node_by_label(&h, "Text that will be read aloud").accesskit_node().value().unwrap().contains("Fishermen"));
+    assert_eq!(app_mut(&mut h).speech_job().map(|j| j.text.as_str().to_owned()).ok().as_deref(), Some(text.as_str()));
+    // Named after the headline, without the colon file names can't have.
+    command(&mut h, Key::S);
+    assert_eq!(script.asked.borrow().last().unwrap(), "Save the speech as an MP3 file: Harbour wall to be rebuilt.mp3");
+    // The page is kept apart from a file, so going back to files loses neither.
+    focus_on(&mut h, "What to read");
+    press(&mut h, Key::ArrowUp);
+    press(&mut h, Key::ArrowUp);
+    assert_eq!(app(&h).general.source, general::Source::File);
+    command(&mut h, Key::R);
+    assert_eq!(status(&h), "Choose a file first.");
+    assert!(app(&h).general.page.is_some());
+    h.check_accessibility();
+}
+
+#[test]
+fn read_aloud_opens_a_typed_web_address_first() {
+    let address = web_server(NEWS_PAGE);
+    let (mut h, _) = window();
+    choose_web_reader(&mut h);
+    focus_on(&mut h, "Web address of the page to read");
+    type_text(&mut h, &address);
+    let a = app_mut(&mut h);
+    a.read_aloud();
+    assert_eq!(a.status.text, "127.0.0.1 will be read aloud when it is ready. Press Escape to stop.");
+    a.stop();
+    assert!(a.general.loading.is_none() && a.general.after_loading.is_none());
+}
+
+#[test]
+fn a_web_page_that_cant_be_read_says_so_in_a_message_box() {
+    let (mut h, script) = window();
+    choose_web_reader(&mut h);
+    focus_on(&mut h, "Web address of the page to read");
+    type_text(&mut h, "news");
+    press(&mut h, Key::Enter);
+    assert!(app(&h).status.error);
+    assert_eq!(
+        script.asked.borrow().last().unwrap(),
+        "The web page can't be read: \"news\" isn't a web address. Type one such as https://www.example.com/news/story."
+    );
+    // Read Aloud says the same, rather than asking for an address.
+    script.asked.borrow_mut().clear();
+    command(&mut h, Key::R);
+    assert!(status(&h).contains("\"news\" isn't a web address"), "{}", status(&h));
+    assert_eq!(script.asked.borrow().len(), 1, "{:?}", script.asked.borrow());
+    // Nothing answers at this address.
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    app_mut(&mut h).general.web_input = format!("http://{closed}/story");
+    command(&mut h, Key::R);
+    wait_for_status(&mut h, "could not be reached");
+    assert!(app(&h).status.error);
+    assert_eq!(
+        script.asked.borrow().last().unwrap(),
+        "The web page can't be read: 127.0.0.1: The website could not be reached. Check that this computer is online."
+    );
+    assert!(app(&h).general.after_loading.is_none() && app(&h).general.job.is_none());
 }
 
 #[test]

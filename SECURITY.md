@@ -66,6 +66,12 @@ spoken, and the model has no way to act on anything.
   number is accepted from the reply, and the download link the app shows is built
   into it, never taken from the reply. The app never downloads or installs updates
   itself. The check when the app starts can be turned off on the Settings tab.
+- Web Reader asks only for the page whose address you type, and only when you open or
+  read it. It sends no cookies, keys or text, runs none of the page's scripts and
+  loads nothing else the page links to, such as pictures or adverts. Addresses must
+  start with `https://` or `http://` (one typed without either is given `https://`),
+  so it can't read files on the computer. Pages over 20 MB are refused, and the
+  article is read as text only.
 - Location lookup is off by default. It sends only coordinates rounded to about 100
   metres, and only when you describe a geotagged photo.
 

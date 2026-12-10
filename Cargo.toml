@@ -20,6 +20,8 @@ path = "src/main.rs"
 anyhow = "1"
 base64 = "0.23"
 dirs = "6"
+dom_query = "0.30"
+dom_smoothie = "0.20"
 eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
 # The emoji font has the icons on the tabs, whatever fonts the computer has.
 egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }

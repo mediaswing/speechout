@@ -86,12 +86,14 @@ pub struct Document {
     /// The text again, a chapter at a time. Empty unless there are at least
     /// two.
     pub chapters: Vec<Chapter>,
+    /// A web page's title, to name it by. Files are named by their file name.
+    pub title: Option<String>,
 }
 
 impl Document {
     /// Text with no chapters.
     pub fn plain(text: String) -> Self {
-        Document { text, chapters: Vec::new() }
+        Document { text, chapters: Vec::new(), title: None }
     }
 }
 
@@ -134,7 +136,7 @@ pub fn read(path: &Path, kind: FileKind) -> anyhow::Result<Document> {
         bail!(t("no text was found in this file. If it is a scanned document, it holds only pictures of text"));
     }
     let chapters = document.chapters.into_iter().map(|c| Chapter { text: tidy(&c.text), ..c }).collect();
-    Ok(Document { text, chapters })
+    Ok(Document { text, chapters, title: document.title })
 }
 
 fn read_pdf(path: &Path) -> anyhow::Result<String> {
@@ -546,7 +548,7 @@ fn read_epub(path: &Path) -> anyhow::Result<Document> {
         book.push_str("\n\n");
     }
     let chapters = split_chapters(&book, marks);
-    Ok(Document { text: book, chapters })
+    Ok(Document { text: book, chapters, title: None })
 }
 
 /// The fewest characters a chapter may have. A shorter one, such as "Chapter
@@ -979,7 +981,7 @@ fn entity(r: &quick_xml::events::BytesRef) -> String {
 }
 
 /// Normalises line endings, removes control characters and trims.
-fn tidy(text: &str) -> String {
+pub(crate) fn tidy(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let cleaned: String = text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
     cleaned.trim().to_owned()

@@ -1964,4 +1964,96 @@ Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
     <english>there is no {language} translation</english>
     <translated>does dim cyfieithiad {language}</translated>
   </message>
+  <message>
+    <english>Web Reader</english>
+    <translated>Darllenydd Gwe</translated>
+  </message>
+  <message>
+    <english>Type or paste the address of a web page first.</english>
+    <translated>Teipiwch neu gludwch gyfeiriad tudalen we yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Opening the web page from {name}.</english>
+    <translated>Yn agor y dudalen we o {name}.</translated>
+  </message>
+  <message>
+    <english>The web page can't be read</english>
+    <translated>Does dim modd darllen y dudalen we</translated>
+  </message>
+  <message>
+    <english>Web address of the page to read, such as a news article. Type or paste it and press Enter, or use the button to open it.</english>
+    <translated>Cyfeiriad gwe'r dudalen i'w darllen, fel erthygl newyddion. Teipiwch neu gludwch ef a phwyswch Enter, neu defnyddiwch y botwm i'w hagor.</translated>
+  </message>
+  <message>
+    <english>Open Page</english>
+    <translated>Agor Tudalen</translated>
+  </message>
+  <message>
+    <english>"{address}" isn't a web address. Type one such as https://www.example.com/news/story</english>
+    <translated>Nid yw "{address}" yn gyfeiriad gwe. Teipiwch un fel https://www.example.com/news/story</translated>
+  </message>
+  <message>
+    <english>only web pages, whose addresses start with https:// or http://, can be read</english>
+    <translated>dim ond tudalennau gwe, y mae eu cyfeiriadau'n dechrau gyda https:// neu http://, y mae modd eu darllen</translated>
+  </message>
+  <message>
+    <english>the website could not be found. Check the address, and that this computer is online</english>
+    <translated>nid oedd modd dod o hyd i'r wefan. Gwiriwch y cyfeiriad, a bod y cyfrifiadur hwn ar-lein</translated>
+  </message>
+  <message>
+    <english>the website took too long to answer. Try again later</english>
+    <translated>cymerodd y wefan ormod o amser i ateb. Rhowch gynnig arall arni yn nes ymlaen</translated>
+  </message>
+  <message>
+    <english>the website kept sending the page on to other addresses</english>
+    <translated>roedd y wefan yn dal i anfon y dudalen ymlaen i gyfeiriadau eraill</translated>
+  </message>
+  <message>
+    <english>the website could not be reached. Check that this computer is online</english>
+    <translated>nid oedd modd cyrraedd y wefan. Gwiriwch fod y cyfrifiadur hwn ar-lein</translated>
+  </message>
+  <message>
+    <english>the website wouldn't show the page. It may be only for subscribers or people signed in, or not let apps read it</english>
+    <translated>ni fyddai'r wefan yn dangos y dudalen. Efallai ei bod ar gyfer tanysgrifwyr neu bobl sydd wedi mewngofnodi yn unig, neu nad yw'n gadael i apiau ei darllen</translated>
+  </message>
+  <message>
+    <english>there is no page at this address. Check that it was typed or pasted in full</english>
+    <translated>does dim tudalen yn y cyfeiriad hwn. Gwiriwch iddo gael ei deipio neu ei gludo yn llawn</translated>
+  </message>
+  <message>
+    <english>the website is too busy to answer. Try again later</english>
+    <translated>mae'r wefan yn rhy brysur i ateb. Rhowch gynnig arall arni yn nes ymlaen</translated>
+  </message>
+  <message>
+    <english>the website had a problem showing the page. Try again later</english>
+    <translated>cafodd y wefan broblem wrth ddangos y dudalen. Rhowch gynnig arall arni yn nes ymlaen</translated>
+  </message>
+  <message>
+    <english>the website answered with error {code}</english>
+    <translated>atebodd y wefan gyda gwall {code}</translated>
+  </message>
+  <message>
+    <english>this address is a PDF file, not a web page. Download it, then read it with Read a File</english>
+    <translated>ffeil PDF yw'r cyfeiriad hwn, nid tudalen we. Lawrlwythwch hi, yna darllenwch hi gyda Darllen Ffeil</translated>
+  </message>
+  <message>
+    <english>this address isn't a web page</english>
+    <translated>nid tudalen we yw'r cyfeiriad hwn</translated>
+  </message>
+  <message>
+    <english>the page is larger than 20 MB</english>
+    <translated>mae'r dudalen yn fwy na 20 MB</translated>
+  </message>
+  <message>
+    <english>the page could not be downloaded in full. Check that this computer is online</english>
+    <translated>nid oedd modd lawrlwytho'r dudalen yn llawn. Gwiriwch fod y cyfrifiadur hwn ar-lein</translated>
+  </message>
+  <message>
+    <english>no article could be found on this page. It may be only for subscribers or people signed in, or made by scripts this app can't run</english>
+    <translated>nid oedd modd dod o hyd i erthygl ar y dudalen hon. Efallai ei bod ar gyfer tanysgrifwyr neu bobl sydd wedi mewngofnodi yn unig, neu wedi'i gwneud gan sgriptiau na all yr ap hwn eu rhedeg</translated>
+  </message>
+  <message>
+    <english>this web page could not be read</english>
+    <translated>nid oedd modd darllen y dudalen we hon</translated>
+  </message>
 </translation>

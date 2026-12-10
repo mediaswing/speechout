@@ -110,7 +110,7 @@ pub(super) fn workbook(sheets: Vec<(String, Vec<Vec<String>>)>) -> Document {
         table.text = format!("{}{stop}\n{}", table.title, table.text);
     }
     let text = tables.iter().map(|t| t.text.as_str()).collect::<Vec<_>>().join("\n\n");
-    Document { text, chapters: tables }
+    Document { text, chapters: tables, title: None }
 }
 
 struct Sheet {

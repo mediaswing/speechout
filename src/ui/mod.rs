@@ -86,6 +86,8 @@ pub trait Dialogs {
     fn pick_folder(&self, title: &str) -> Option<PathBuf>;
     fn save_file(&self, title: &str, name: &str, kinds: &str, extensions: &[&str]) -> Option<PathBuf>;
     fn confirm(&self, title: &str, question: &str) -> bool;
+    /// Says something that went wrong, with an OK button.
+    fn tell_error(&self, title: &str, message: &str);
     fn play(&self, sound: Sound);
 }
 
@@ -118,6 +120,15 @@ impl Dialogs for NativeDialogs {
             .set_buttons(rfd::MessageButtons::YesNo)
             .show()
             == rfd::MessageDialogResult::Yes
+    }
+
+    fn tell_error(&self, title: &str, message: &str) {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title(title)
+            .set_description(message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
     }
 }
 
