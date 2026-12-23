@@ -68,7 +68,7 @@ spoken, and the model has no way to act on anything.
   itself. The check when the app starts can be turned off on the Settings tab.
 - The Web Reader fetches only the page at the address you give, and any it redirects to.
   It runs no scripts and loads nothing else from the page, sends no cookies, and only
-  uses the page's words. A page's size and number of elements are limited. An address
+  uses the page's words. A page's size, number of elements and depth of nesting are limited. An address
   starting `http://` isn't encrypted, as in a browser. Addresses aren't logged, but
   headlines can be, as file names are.
 - Location lookup is off by default. It sends only coordinates rounded to about 100

@@ -5,9 +5,10 @@
 //! loaded. The article is then picked out from the menus and adverts around it
 //! in the same way as Firefox's Reader View does.
 //!
-//! Pages are untrusted: their size and how many elements they have are
-//! limited, and only their words are used.
+//! Pages are untrusted: their size, how many elements they have and how deeply
+//! those are nested are limited, and only their words are used.
 
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -22,6 +23,10 @@ use crate::wordlist::clean_display_text;
 const MAX_PAGE_BYTES: u64 = 10 * 1024 * 1024;
 /// Working through more than this could take minutes.
 const MAX_ELEMENTS: usize = 50_000;
+/// The time a page takes grows with the square of how deeply its elements are
+/// nested. Real pages have a few dozen levels, or hundreds if they forget to
+/// close things.
+const MAX_DEPTH: usize = 5_000;
 /// How much of a page is searched for the encoding it says it is in. Browsers
 /// look at the first 1024 bytes.
 const ENCODING_BYTES: usize = 1024;
@@ -42,10 +47,12 @@ pub fn address(typed: &str) -> anyhow::Result<Url> {
     if typed.is_empty() || typed.contains(char::is_whitespace) {
         bail!(wrong);
     }
-    let url = if typed.contains("://") { Url::parse(typed) } else { Url::parse(&format!("https://{typed}")) };
+    // An address can have another inside it, as in "example.com/?to=https://…".
+    let has_scheme = typed.split_once("://").is_some_and(|(scheme, _)| !scheme.contains(['/', '?', '#']));
+    let url = if has_scheme { Url::parse(typed) } else { Url::parse(&format!("https://{typed}")) };
     let url = url.context(wrong)?;
     // Without its scheme, "localhost" or a stray word would look like a site.
-    let has_site = url.host_str().is_some_and(|h| typed.contains("://") || h.contains('.'));
+    let has_site = url.host_str().is_some_and(|h| has_scheme || h.contains('.'));
     if !matches!(url.scheme(), "http" | "https") || !has_site {
         bail!(wrong);
     }
@@ -122,16 +129,65 @@ fn page_text(body: &[u8], content_type: &str) -> String {
     };
     let start = String::from_utf8_lossy(&body[..body.len().min(ENCODING_BYTES)]).to_ascii_lowercase();
     if encoding_rs::Encoding::for_bom(body).is_none()
-        && let Some(encoding) = named(content_type).or_else(|| named(&start))
+        && let Some(encoding) = named(content_type)
+            // A page whose label could be read can't be in UTF-16, whatever it
+            // says. Browsers take it to be UTF-8, as this does.
+            .or_else(|| named(&start).map(encoding_rs::Encoding::output_encoding))
     {
         return encoding.decode_without_bom_handling(body).0.into_owned();
     }
     decode_text(body)
 }
 
+/// Whether a page has so many elements, or so deeply nested, that working
+/// through it could take minutes. This is a rough count of its tags, made
+/// before the page is parsed because parsing can be the slow part.
+fn too_complex(html: &str) -> bool {
+    /// Elements that hold nothing, or that end by themselves when the next
+    /// one starts, so many can be open without being nested.
+    const NOT_NESTED: &[&str] = &[
+        "area", "base", "body", "br", "col", "colgroup", "dd", "dt", "embed", "head", "hr", "html", "img", "input",
+        "li", "link", "meta", "optgroup", "option", "p", "param", "rp", "rt", "source", "tbody", "td", "tfoot", "th",
+        "thead", "tr", "track", "wbr",
+    ];
+    let mut elements = 0;
+    let mut depth = 0;
+    let mut open: HashMap<String, usize> = HashMap::new();
+    for tag in html.split('<').skip(1) {
+        let (closing, tag) = tag.strip_prefix('/').map_or((false, tag), |tag| (true, tag));
+        if !tag.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let name = tag.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>')).next().unwrap_or_default();
+        let name = name.to_ascii_lowercase();
+        if closing {
+            if let Some(count) = open.get_mut(&name).filter(|count| **count > 0) {
+                *count -= 1;
+                depth -= 1;
+            }
+            continue;
+        }
+        elements += 1;
+        // Only drawings can have elements that close themselves with "/>".
+        let closes_itself = tag.split('>').next().is_some_and(|t| t.ends_with('/'))
+            && ["svg", "math"].iter().any(|drawing| open.get(*drawing).is_some_and(|count| *count > 0));
+        if !closes_itself && !NOT_NESTED.contains(&name.as_str()) {
+            *open.entry(name).or_default() += 1;
+            depth += 1;
+        }
+        if elements > MAX_ELEMENTS || depth > MAX_DEPTH {
+            return true;
+        }
+    }
+    false
+}
+
 /// Finds the article in a page's HTML.
 fn article(html: &str, site: &str) -> anyhow::Result<Article> {
     use dom_smoothie::{Config, Readability, TextMode};
+    if too_complex(html) {
+        bail!(t("the page is too large to read"));
+    }
     let config = Config { text_mode: TextMode::Formatted, max_elements_to_parse: MAX_ELEMENTS, ..Config::default() };
     let found = Readability::new(html, None, Some(config)).and_then(|mut page| page.parse()).map_err(|e| {
         log::warn!("No article was found: {e}");
@@ -143,16 +199,24 @@ fn article(html: &str, site: &str) -> anyhow::Result<Article> {
     if body.is_empty() {
         bail!(t("no article was found on that page. It may need you to sign in, or only work in a web browser"));
     }
-    let title = clean_display_text(&found.title).split_whitespace().collect::<Vec<_>>().join(" ");
-    // Some pages have the headline inside the article too.
-    let text = if title.is_empty() || body.starts_with(&title) { body } else { format!("{title}\n{body}") };
+    let title = clean_display_text(&without_invisible(&found.title)).split_whitespace().collect::<Vec<_>>().join(" ");
+    // Some pages have the headline inside the article too. A first sentence
+    // that only starts with the same words isn't it.
+    let text =
+        if title.is_empty() || body.lines().next() == Some(title.as_str()) { body } else { format!("{title}\n{body}") };
     Ok(Article { title: if title.is_empty() { site.to_owned() } else { title }, text })
+}
+
+/// Without the characters that only say where a word may or may not be split
+/// at the end of a line. Voices and wordlists wouldn't know the word.
+fn without_invisible(text: &str) -> String {
+    text.replace(['\u{AD}', '\u{200B}', '\u{2060}', '\u{FEFF}'], "")
 }
 
 /// The lines with something to say in them. Pages have empty ones, some
 /// holding only characters that can't be seen, where adverts would go.
 fn paragraphs(text: &str) -> String {
-    tidy(text)
+    tidy(&without_invisible(text))
         .lines()
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|line| line.chars().any(char::is_alphanumeric))
@@ -212,6 +276,8 @@ mod tests {
             assert!(address(wrong).is_err(), "{wrong:?}");
         }
         assert!(address("https://me:secret@example.com/").is_err());
+        let inside = "www.example.com/go?to=https://other.example/a";
+        assert_eq!(of(inside).unwrap(), format!("https://{inside}"));
         assert_eq!(site(&address("https://www.example.com/a").unwrap()), "www.example.com");
     }
 
@@ -268,6 +334,44 @@ mod tests {
         let (russian, ..) = encoding_rs::WINDOWS_1251.encode("<meta charset='windows-1251'><p>Привет");
         assert!(page_text(&russian, "text/html").ends_with("Привет"));
         assert_eq!(page_text(b"\xEF\xBB\xBFcaf\xC3\xA9", "text/html; charset=iso-8859-1"), "café");
+    }
+
+    #[test]
+    fn a_page_that_wrongly_says_it_is_utf_16_is_still_read() {
+        let page = "<meta charset=\"utf-16\"><p>café";
+        assert_eq!(page_text(page.as_bytes(), "text/html"), page);
+    }
+
+    /// A page with this title, whose article starts with `first`.
+    fn page(title: &str, first: &str) -> String {
+        let more = "The club has given a new contract to the young defender, who was delighted to sign it. ".repeat(3);
+        format!(
+            "<html><head><title>{title}</title></head><body><article><p>{first} {more}</p><p>{more}</p></article></body></html>"
+        )
+    }
+
+    #[test]
+    fn a_headline_is_read_even_if_the_story_starts_with_the_same_words() {
+        let found = article(&page("Coventry", "Coventry City won."), "example.com").unwrap();
+        assert!(found.text.starts_with("Coventry\nCoventry City won."), "{}", found.text);
+    }
+
+    #[test]
+    fn invisible_characters_inside_words_are_removed() {
+        let found = article(&page("Head\u{AD}line", "Un\u{AD}believ\u{200B}able."), "example.com").unwrap();
+        assert!(found.text.starts_with("Headline\nUnbelievable."), "{}", found.text);
+    }
+
+    #[test]
+    fn pages_made_to_waste_time_are_refused_before_they_are_parsed() {
+        for html in ["<div>".repeat(60_000), "<div></b>".repeat(6_000), "<b/>".repeat(6_000), "<p>".repeat(60_000)] {
+            assert!(too_complex(&html), "{}", &html[..9]);
+            assert!(article(&html, "example.com").unwrap_err().to_string().contains("too large"));
+        }
+        let drawing = format!("<svg>{}</svg>", "<path d='M0 0'/>".repeat(6_000));
+        for html in ["<p>One<br>".repeat(6_000), "<div><b>One</b></div>".repeat(6_000), drawing] {
+            assert!(!too_complex(&html), "{}", &html[..9]);
+        }
     }
 
     /// `E2E_URL=https://… cargo test real_web_page -- --ignored --nocapture`

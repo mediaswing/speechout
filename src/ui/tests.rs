@@ -2130,3 +2130,17 @@ fn a_web_page_that_was_stopped_is_ignored_when_it_arrives() {
     assert!(a.general.chosen().is_none());
     assert!(a.status.text.starts_with("Stopped opening"), "{}", a.status.text);
 }
+
+#[test]
+fn typing_another_address_while_a_page_opens_does_not_change_what_was_asked_for() {
+    let (mut h, script) = window();
+    choose_web_reader(&mut h);
+    let a = app_mut(&mut h);
+    a.general.web_input = crate::web::mock_site(crate::web::mock_story());
+    a.save_as_mp3();
+    let id = a.general.load_id;
+    a.general.web_input = "https://half-typed.invalid/ne".to_owned();
+    a.page_loaded(id, Ok(crate::web::Article { title: "Asked for".to_owned(), text: "Asked for.".to_owned() }));
+    assert_eq!(a.general.loading, None, "the half-typed address isn't opened");
+    assert_eq!(script.asked.borrow().as_slice(), ["Save the speech as an MP3 file: Asked for.mp3"]);
+}

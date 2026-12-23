@@ -326,8 +326,8 @@ impl App {
                     _ => self.general.opened = opened,
                 }
                 match after {
-                    Some(JobKind::Speaking) => self.read_aloud(),
-                    Some(JobKind::Saving) => self.save_as_mp3(),
+                    Some(JobKind::Speaking) => self.start_reading(),
+                    Some(JobKind::Saving) => self.start_saving(),
                     None if chapter_count > 1 => self.set_success(tf(
                         "{name} is ready to read aloud: {words} words in {chapters} chapters.",
                         &[("name", &name), ("words", &words), ("chapters", &chapter_count)],
@@ -420,9 +420,14 @@ impl App {
     }
 
     pub(super) fn read_aloud(&mut self) {
-        if self.open_page_first() || self.wait_for_loading(JobKind::Speaking) {
-            return;
+        if !self.open_page_first() && !self.wait_for_loading(JobKind::Speaking) {
+            self.start_reading();
         }
+    }
+
+    /// Reads what is open, whatever has been typed in the address box since it
+    /// was asked for.
+    fn start_reading(&mut self) {
         let job = match self.speech_job() {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
@@ -435,9 +440,13 @@ impl App {
     }
 
     pub(super) fn save_as_mp3(&mut self) {
-        if self.open_page_first() || self.wait_for_loading(JobKind::Saving) {
-            return;
+        if !self.open_page_first() && !self.wait_for_loading(JobKind::Saving) {
+            self.start_saving();
         }
+    }
+
+    /// Saves what is open, as `start_reading` reads it.
+    fn start_saving(&mut self) {
         let job = match self.speech_job() {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
