@@ -292,6 +292,11 @@ impl Store {
     /// added again, so one the user removed stays removed.
     pub fn install_examples(&self) -> anyhow::Result<()> {
         if self.get("examples_installed")?.is_some() {
+            // Versions up to 5.8.0 installed a place name list that got Slough wrong.
+            self.conn.execute(
+                "UPDATE wordlists SET xml = replace(xml, ?1, ?2) WHERE name = 'UK place names' AND instr(xml, ?1) > 0",
+                params![r#"<entry match="Slough" replace="Slow""#, r#"<entry match="Slough" replace="Slau""#],
+            )?;
             return Ok(());
         }
         let tx = self.conn.unchecked_transaction()?;
@@ -327,7 +332,7 @@ impl Store {
 
     /// Checks the XML is a wordlist and stores it, turned on. Returns its name.
     pub fn import_wordlist(&self, xml: &str) -> anyhow::Result<String> {
-        let list = wordlist::parse(xml)?;
+        let list = wordlist::parse_new(xml)?;
         let changed = self.conn.execute(
             "INSERT OR IGNORE INTO wordlists (name, xml, enabled) VALUES (?1, ?2, 1)",
             params![list.name, xml],
@@ -451,5 +456,21 @@ mod tests {
         assert!(!store.wordlists().unwrap()[0].enabled);
         store.remove_wordlist(id).unwrap();
         assert!(store.wordlists().unwrap().is_empty());
+    }
+
+    #[test]
+    fn slough_is_put_right_in_a_list_already_installed() {
+        let store = Store::in_memory().unwrap();
+        store.install_examples().unwrap();
+        let says = |store: &Store| {
+            let list = store.wordlists().unwrap().into_iter().find(|w| w.list.name == "UK place names").unwrap();
+            assert!(list.enabled);
+            list.list.entries.iter().find(|e| e.pattern == "Slough").unwrap().replacement.clone()
+        };
+        assert_eq!(says(&store), "Slau");
+        store.conn.execute("UPDATE wordlists SET xml = replace(xml, 'Slau', 'Slow')", []).unwrap();
+        assert_eq!(says(&store), "Slow");
+        store.install_examples().unwrap();
+        assert_eq!(says(&store), "Slau");
     }
 }

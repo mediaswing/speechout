@@ -52,8 +52,14 @@ fn speak(mut rows: Vec<Vec<String>>) -> anyhow::Result<String> {
             _ => format!("column {}", c + 1),
         })
         .collect();
-    let columns: Vec<Column> = (0..width).map(|c| Column::of(c, &rows, header.as_ref())).collect();
+    let mut columns: Vec<Column> = (0..width).map(|c| Column::of(c, &rows, header.as_ref())).collect();
     let currency = currency_column(&columns, &rows);
+    // The same amount in different currencies isn't the same in every row.
+    if currency.is_some_and(|c| columns[c].same_everywhere.is_none()) {
+        for column in columns.iter_mut().filter(|c| c.kind == Kind::Money) {
+            column.same_everywhere.take_if(|v| amount(v).is_some_and(|a| a.symbol.is_none()));
+        }
+    }
 
     let mut out = introduction(&rows, header.is_some(), &names, &columns, currency);
     let label_column = label_column(&rows, &columns, header.is_some());
@@ -69,8 +75,8 @@ fn speak(mut rows: Vec<Vec<String>>) -> anyhow::Result<String> {
 
 /// The cells of each line, as RFC 4180 has them: values in double quotes can
 /// hold the separator, line breaks and doubled quotes. The separator is a
-/// comma, unless the first line has more semicolons or tabs, as files from
-/// spreadsheets in much of Europe do. Lines with nothing in them are dropped.
+/// comma, unless the first line with anything in it has more semicolons or tabs
+/// outside quotes, as files from spreadsheets in much of Europe do. Lines with nothing in them are dropped.
 fn parse(text: &str) -> Vec<Vec<String>> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let separator = separator(text);
@@ -121,9 +127,30 @@ fn clean(rows: Vec<Vec<String>>) -> Vec<Vec<String>> {
 }
 
 fn separator(text: &str) -> char {
-    let first = text.lines().next().unwrap_or("");
-    let count = |c| first.chars().filter(|x| *x == c).count();
-    [',', ';', '\t'].into_iter().max_by_key(|c| (count(*c), *c == ',')).unwrap_or(',')
+    const SEPARATORS: [char; 3] = [',', ';', '\t'];
+    let mut counts = [0usize; SEPARATORS.len()];
+    // Quotes only open at the start of a cell, as `parse` has it.
+    let (mut quoted, mut cell_empty, mut line_empty) = (false, true, true);
+    for c in text.chars() {
+        if quoted {
+            quoted = c != '"';
+        } else if c == '"' && cell_empty {
+            (quoted, cell_empty, line_empty) = (true, false, false);
+        } else if let Some(i) = SEPARATORS.iter().position(|s| *s == c) {
+            counts[i] += 1;
+            cell_empty = true;
+        } else if matches!(c, '\n' | '\r') {
+            if !line_empty {
+                break;
+            }
+            counts = [0; SEPARATORS.len()];
+            cell_empty = true;
+        } else if !c.is_whitespace() {
+            (cell_empty, line_empty) = (false, false);
+        }
+    }
+    let count = |c| SEPARATORS.iter().position(|s| *s == c).map_or(0, |i| counts[i]);
+    SEPARATORS.into_iter().max_by_key(|c| (count(*c), *c == ',')).unwrap_or(',')
 }
 
 /// Whether the first line names the columns: each of its cells has words in,
@@ -647,5 +674,27 @@ TXN-0004,2026-01-07,Electricity,Utilities,Expense,-68.24,GBP,4831.76
             speakable("Hello,world").unwrap(),
             "This table has 1 row, each with 2 columns.\nRow 1: column 1 Hello and column 2 world."
         );
+    }
+
+    #[test]
+    fn the_same_amount_in_different_currencies_is_said_in_each_row() {
+        let spoken = speakable("Name,Fee,Currency\nAnn,10.00,GBP\nBob,10.00,USD\nCat,10.00,EUR\n").unwrap();
+        assert!(!spoken.contains("In every row"), "{spoken}");
+        for amount in ["10 pounds", "10 dollars", "10 euros"] {
+            assert_eq!(spoken.matches(amount).count(), 1, "{amount}: {spoken}");
+        }
+        // With one currency, it is still said once for the whole table.
+        let spoken = speakable("Name,Fee,Currency\nAnn,10.00,GBP\nBob,10.00,GBP\nCat,10.00,GBP\n").unwrap();
+        assert!(spoken.contains("In every row, the fee is 10 pounds."), "{spoken}");
+    }
+
+    #[test]
+    fn the_separator_is_found_past_blank_lines_and_quotes() {
+        assert_eq!(separator("\r\n \nName;Fee\nAnn;1\n"), ';');
+        assert_eq!(separator("\"Smith, J, K\";Fee\nAnn;1\n"), ';');
+        assert_eq!(separator("\"Two,\nlines, \"\"quoted\"\"\";Fee\nAnn;1\n"), ';');
+        assert_eq!(separator("5\" pipe;Fee;Size\na,b,c,d\n"), ';');
+        assert_eq!(separator("Name\tFee\nAnn\t1,5,5\n"), '\t');
+        assert_eq!(separator(""), ',');
     }
 }

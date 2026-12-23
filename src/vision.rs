@@ -64,10 +64,10 @@ pub struct LocalAi {
 /// Checks that an address is a web address on this computer, because images
 /// must not leave it, and returns it without any trailing slash.
 pub fn check_local_address(address: &str) -> anyhow::Result<String> {
-    const WRONG: &str = "the local AI address must be on this computer, such as http://127.0.0.1:11434";
-    let url = Url::parse(address.trim()).context(WRONG)?;
+    let wrong = t("the local AI address must be on this computer, such as http://127.0.0.1:11434");
+    let url = Url::parse(address.trim()).context(wrong)?;
     if !matches!(url.scheme(), "http" | "https") || !url.username().is_empty() || url.password().is_some() {
-        bail!(WRONG);
+        bail!(wrong);
     }
     let local = match url.host() {
         Some(Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
@@ -76,7 +76,7 @@ pub fn check_local_address(address: &str) -> anyhow::Result<String> {
         None => false,
     };
     if !local || url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-        bail!(WRONG);
+        bail!(wrong);
     }
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
@@ -110,6 +110,18 @@ fn unreachable_message(kind: AiKind, address: &str) -> String {
     )
 }
 
+/// The local server is running, but wouldn't list its models.
+#[derive(Debug)]
+struct ListRefused(String);
+
+impl std::fmt::Display for ListRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ListRefused {}
+
 /// Lists the local server's models, sorted by name.
 pub fn list_models(kind: AiKind, address: &str) -> anyhow::Result<Vec<String>> {
     let address = check_local_address(address)?;
@@ -117,10 +129,16 @@ pub fn list_models(kind: AiKind, address: &str) -> anyhow::Result<Vec<String>> {
         AiKind::Ollama => "/api/tags",
         AiKind::OpenAiCompatible => "/v1/models",
     };
-    let body: Value = local_agent()
-        .get(&format!("{address}{path}"))
-        .call()
-        .with_context(|| unreachable_message(kind, &address))?
+    let mut response =
+        local_agent().get(&format!("{address}{path}")).call().with_context(|| unreachable_message(kind, &address))?;
+    if !response.status().is_success() {
+        return Err(ListRefused(tf(
+            "the local AI system would not list its models (HTTP error {status})",
+            &[("status", &response.status().as_u16())],
+        ))
+        .into());
+    }
+    let body: Value = response
         .body_mut()
         .with_config()
         .limit(MAX_REPLY_BYTES)
@@ -270,7 +288,15 @@ pub fn describe(
 /// guess, then the others that understand images. If the server isn't running,
 /// tries to start it.
 fn pick_models(ai: &LocalAi, address: &str, on_starting: &dyn Fn()) -> anyhow::Result<Vec<String>> {
-    let models = models_starting_ollama(ai.kind, address, crate::platform::start_ollama, on_starting, MAX_START_WAIT)?;
+    let models =
+        match models_starting_ollama(ai.kind, address, crate::platform::start_ollama, on_starting, MAX_START_WAIT) {
+            // Some servers can't list their models, but the one chosen may still work.
+            Err(e) if e.is::<ListRefused>() && !ai.model.is_empty() => {
+                log::warn!("{e:#}");
+                Vec::new()
+            }
+            listed => listed?,
+        };
     if !ai.model.is_empty() {
         return Ok(models_to_try(ai.model.clone(), &models));
     }
@@ -315,7 +341,8 @@ fn models_starting_ollama(
         Ok(models) => return Ok(models),
         Err(e) => e,
     };
-    if kind != AiKind::Ollama || !address.ends_with(":11434") {
+    // One that answers, if only with an error, is already running.
+    if kind != AiKind::Ollama || !address.ends_with(":11434") || first.is::<ListRefused>() {
         return Err(first);
     }
     on_starting();
@@ -941,6 +968,30 @@ mod tests {
         assert!(wait_after_start(&address, || false, Duration::from_secs(1)).is_err());
         let error = wait_after_start(&address, || true, Duration::from_millis(300)).unwrap_err().to_string();
         assert!(error.contains("no local AI system answered"), "{error}");
+    }
+
+    #[test]
+    fn a_server_that_will_not_list_its_models_is_not_taken_to_have_none() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut stream = stream;
+                let _ = stream.read(&mut [0u8; 4096]);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}",
+                );
+            }
+        });
+        let error = list_models(AiKind::Ollama, &address).unwrap_err();
+        assert!(error.to_string().contains("HTTP error 500"), "{error}");
+        assert!(error.is::<ListRefused>(), "so Ollama isn't started again");
+        // A model already chosen is still tried.
+        let mut ai = LocalAi { kind: AiKind::OpenAiCompatible, address: address.clone(), model: "mine".to_owned() };
+        assert_eq!(pick_models(&ai, &address, &|| panic!("it is running")).unwrap(), ["mine"]);
+        ai.model.clear();
+        assert!(pick_models(&ai, &address, &|| panic!("it is running")).is_err());
     }
 
     #[test]

@@ -2,14 +2,13 @@
 //! packages and which is what Orca users usually have. HEIC conversion uses
 //! `heif-convert` from libheif.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, bail};
 
-use super::unix::without_embedded_commands;
 pub use super::unix::{create_private_file, restrict_dir_to_owner};
+use super::unix::{send_text, without_embedded_commands};
 use crate::speech::Voice;
 
 /// Only look in the system's own folders, so a writable folder early in PATH
@@ -63,14 +62,10 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         command.arg("-v").arg(voice_id);
     }
     command.arg("-w").arg(out.path()).arg("--stdin").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
-    let mut child = command.spawn().context(crate::i18n::t("could not run eSpeak NG"))?;
+    let child = command.spawn().context(crate::i18n::t("could not run eSpeak NG"))?;
     // Without -m, eSpeak NG reads no SSML, but it still takes [[phonemes]].
-    child
-        .stdin
-        .take()
-        .context(crate::i18n::t("could not send text to eSpeak NG"))?
-        .write_all(without_embedded_commands(text).as_bytes())?;
-    let result = child.wait_with_output()?;
+    let result = send_text(child, &without_embedded_commands(text))
+        .context(crate::i18n::t("could not send text to eSpeak NG"))?;
     if !result.status.success() {
         log::warn!("espeak-ng failed: {}", String::from_utf8_lossy(&result.stderr).trim());
         bail!(crate::i18n::t("eSpeak NG could not speak the text"));

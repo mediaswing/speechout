@@ -26,7 +26,7 @@ use crate::vision::{self, LocalAi};
 use crate::wordlist::{Substitutions, Wordlist};
 
 pub enum Msg {
-    Voices(Provider, Result<Vec<Voice>, String>),
+    Voices(u64, Provider, Result<Vec<Voice>, String>),
     /// The models on the local AI server, and whether the user asked for them.
     /// The number says which request it answers.
     Models(u64, Result<Vec<String>, String>, bool),
@@ -239,14 +239,14 @@ impl SpeechJob {
     }
 }
 
-pub fn load_voices(rep: &Reporter, provider: Provider, key: String) {
+pub fn load_voices(rep: &Reporter, id: u64, provider: Provider, key: String) {
     rep.spawn_or(
         move |rep| {
             let what = format!("Listing {} voices", provider.label());
             let voices = logged(Level::Warn, &what, speech::list_voices(provider, &key));
-            rep.send(Msg::Voices(provider, voices));
+            rep.send(Msg::Voices(id, provider, voices));
         },
-        move || Msg::Voices(provider, Err(panic_message())),
+        move || Msg::Voices(id, provider, Err(panic_message())),
     );
 }
 

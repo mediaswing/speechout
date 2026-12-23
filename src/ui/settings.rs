@@ -82,7 +82,7 @@ impl App {
         self.settings_tab.key_input.clear();
         self.settings_tab.saved_keys.insert(provider, true);
         // A new key can see different voices.
-        self.general.voices.remove(&provider);
+        self.forget_voices(provider);
         self.set_success(tf(
             "Saved the API key for {service}, without encryption. Its voices are on the General tab.",
             &[("service", &provider.label())],
@@ -96,7 +96,7 @@ impl App {
                 .set_error(tf("The {service} API key could not be removed.", &[("service", &provider.label())]));
         }
         self.settings_tab.saved_keys.insert(provider, false);
-        self.general.voices.remove(&provider);
+        self.forget_voices(provider);
         if self.settings.provider == provider {
             self.settings.provider = Provider::System;
             self.ensure_voices(Provider::System);

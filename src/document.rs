@@ -175,14 +175,21 @@ fn read_docx(path: &Path) -> anyhow::Result<String> {
 }
 
 /// The document's words, with a line for each paragraph. Words deleted with
-/// tracked changes are in `delText` elements, so they aren't read.
+/// tracked changes are in `delText` elements, so they aren't read. Nor are
+/// `Fallback` elements, which repeat what is beside them, such as a text box,
+/// for older programs.
 fn docx_text(xml: &str) -> anyhow::Result<String> {
     let mut reader = quick_xml::Reader::from_str(xml);
     let mut out = String::new();
     let mut in_text = false;
+    let mut fallbacks = 0usize;
     loop {
         match reader.read_event().context(t("this DOCX file is damaged"))? {
             Event::DocType(_) => bail!(t("this DOCX file is damaged")),
+            Event::Start(e) if e.local_name().as_ref() == "Fallback" => fallbacks += 1,
+            Event::End(e) if e.local_name().as_ref() == "Fallback" => fallbacks = fallbacks.saturating_sub(1),
+            Event::Eof => break,
+            _ if fallbacks > 0 => {}
             Event::Start(e) if e.local_name().as_ref() == "t" => in_text = true,
             Event::End(e) => match e.local_name().as_ref() {
                 "t" => in_text = false,
@@ -192,11 +199,11 @@ fn docx_text(xml: &str) -> anyhow::Result<String> {
             Event::Empty(e) => match e.local_name().as_ref() {
                 "tab" => out.push(' '),
                 "br" | "p" => out.push('\n'),
+                "noBreakHyphen" => out.push('-'),
                 _ => {}
             },
             Event::Text(t) if in_text => out.push_str(&t.xml10_content()),
             Event::GeneralRef(r) if in_text => out.extend(xml_entity(&r)),
-            Event::Eof => break,
             _ => {}
         }
     }
@@ -425,21 +432,28 @@ fn relationships(xml: &str) -> anyhow::Result<HashMap<String, String>> {
 
 /// A slide's words, a line for each paragraph, in the order its shapes are
 /// drawn; a table is read a cell at a time. The slide number, date and footer
-/// aren't read, as they would be the same on every slide. `None` if the slide
-/// is hidden.
+/// aren't read, as they would be the same on every slide, and nor are
+/// `Fallback` elements, as in DOCX files. `None` if the slide is hidden.
 fn slide_text(xml: &str) -> anyhow::Result<Option<String>> {
     const REPEATED: &[&str] = &["sldNum", "dt", "ftr"];
     let mut reader = quick_xml::Reader::from_str(xml);
     let mut out = String::new();
     let (mut in_text, mut skip) = (false, false);
+    let mut fallbacks = 0usize;
     loop {
         match reader.read_event()? {
             Event::DocType(_) => bail!("a DOCTYPE in an Office file"),
+            Event::Start(e) if e.local_name().as_ref() == "Fallback" => fallbacks += 1,
+            Event::End(e) if e.local_name().as_ref() == "Fallback" => fallbacks = fallbacks.saturating_sub(1),
+            Event::Eof => break,
+            _ if fallbacks > 0 => {}
             Event::Start(e) => match e.local_name().as_ref() {
                 "sld" if attribute(&e, "show").is_some_and(|s| s == "0" || s == "false") => return Ok(None),
                 "sp" => skip = false,
                 "ph" => skip = attribute(&e, "type").is_some_and(|t| REPEATED.contains(&t.as_str())),
                 "t" => in_text = true,
+                // A line break that says how its text would look isn't empty.
+                "br" if !skip => out.push('\n'),
                 _ => {}
             },
             Event::Empty(e) => match e.local_name().as_ref() {
@@ -455,7 +469,6 @@ fn slide_text(xml: &str) -> anyhow::Result<Option<String>> {
             },
             Event::Text(text) if in_text && !skip => out.push_str(&text.xml10_content()),
             Event::GeneralRef(r) if in_text && !skip => out.extend(xml_entity(&r)),
-            Event::Eof => break,
             _ => {}
         }
     }
@@ -574,7 +587,7 @@ fn split_chapters(book: &str, mut marks: Vec<(usize, String)>) -> Vec<Chapter> {
         text.push_str(&book[*start..end]);
         let tidied = tidy(&text);
         if tidied.chars().count() >= MIN_CHAPTER_CHARS {
-            let title = if titles.is_empty() { "Opening pages".to_owned() } else { join_titles(&titles) };
+            let title = if titles.is_empty() { t("Opening pages").to_owned() } else { join_titles(&titles) };
             chapters.push(Chapter { title, text: tidied });
             titles.clear();
             text.clear();
@@ -927,7 +940,7 @@ fn xhtml_text(xhtml: &str, ids: &HashSet<&str>) -> (String, HashMap<String, usiz
                 let name = e.local_name();
                 if HIDDEN.contains(&name.as_ref()) {
                     hidden += 1;
-                } else if BLOCKS.contains(&name.as_ref()) {
+                } else if BLOCKS.contains(&name.as_ref()) || name.as_ref() == "br" {
                     new_line(&mut out);
                 }
                 anchor(&e, out.len());
@@ -1502,5 +1515,44 @@ pub(crate) mod tests {
         zip.start_file("other.txt", zip::write::SimpleFileOptions::default()).unwrap();
         zip.finish().unwrap();
         assert!(read_text(&path, FileKind::Docx).is_err());
+    }
+
+    #[test]
+    fn pptx_line_breaks_with_formatting_keep_words_apart() {
+        let xml = slide(&shape(
+            "",
+            r#"<a:p><a:r><a:t>Hello</a:t></a:r><a:br><a:rPr lang="en-GB"/></a:br><a:r><a:t>World</a:t></a:r></a:p>"#,
+        ));
+        assert_eq!(slide_text(&xml).unwrap().unwrap(), "Hello\nWorld");
+    }
+
+    #[test]
+    fn text_kept_twice_for_older_programs_is_read_once() {
+        let twice = |content: &str| {
+            format!(
+                "<mc:AlternateContent><mc:Choice>{content}</mc:Choice><mc:Fallback>{content}</mc:Fallback></mc:AlternateContent>"
+            )
+        };
+        let text_box = twice("<w:txbxContent><w:p><w:r><w:t>In the box</w:t></w:r></w:p></w:txbxContent>");
+        let docx = format!(
+            r#"<w:document xmlns:w="w" xmlns:mc="mc"><w:p><w:r>{text_box}</w:r><w:r><w:t>After it</w:t></w:r></w:p></w:document>"#
+        );
+        assert_eq!(tidy(&docx_text(&docx).unwrap()), "In the box\nAfter it");
+        let shapes = twice(&shape("", "<a:p><a:r><a:t>In the shape</a:t></a:r></a:p>"));
+        assert_eq!(slide_text(&slide(&shapes)).unwrap().unwrap(), "In the shape");
+    }
+
+    #[test]
+    fn docx_hyphens_that_do_not_break_are_read() {
+        let xml = r#"<w:document xmlns:w="w"><w:p><w:r><w:t>1999</w:t><w:noBreakHyphen/><w:t>2000</w:t></w:r></w:p></w:document>"#;
+        assert_eq!(docx_text(xml).unwrap(), "1999-2000\n");
+    }
+
+    #[test]
+    fn epub_line_breaks_keep_words_apart_however_they_are_written() {
+        for br in ["<br/>", "<br></br>", "<br>"] {
+            let xhtml = format!("<html><body><p>one{br}two</p></body></html>");
+            assert_eq!(xhtml_text(&xhtml, &HashSet::new()).0, "one\ntwo", "{br}");
+        }
     }
 }

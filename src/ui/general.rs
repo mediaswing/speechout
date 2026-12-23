@@ -42,6 +42,9 @@ pub(super) struct GeneralState {
     pub(super) progress: f32,
     /// Each speech service's voices, once asked for.
     pub(super) voices: HashMap<Provider, Loadable<Vec<Voice>>>,
+    /// Which request for each service's voices is the latest. Answers to others
+    /// are ignored, as they may be for an API key that has been replaced.
+    pub(super) voices_ids: HashMap<Provider, u64>,
 }
 
 impl GeneralState {
@@ -116,10 +119,22 @@ impl App {
             _ => self.store.api_key(provider).ok().flatten().unwrap_or_default(),
         };
         self.general.voices.insert(provider, Loadable::Loading);
-        worker::load_voices(&self.rep, provider, key);
+        let id = self.general.voices_ids.entry(provider).or_default();
+        *id += 1;
+        worker::load_voices(&self.rep, *id, provider, key);
     }
 
-    pub(super) fn voices_loaded(&mut self, provider: Provider, result: Result<Vec<Voice>, String>) {
+    /// Forgets a service's voices, and any answer about them still to come,
+    /// because its API key has changed.
+    pub(super) fn forget_voices(&mut self, provider: Provider) {
+        self.general.voices.remove(&provider);
+        *self.general.voices_ids.entry(provider).or_default() += 1;
+    }
+
+    pub(super) fn voices_loaded(&mut self, id: u64, provider: Provider, result: Result<Vec<Voice>, String>) {
+        if self.general.voices_ids.get(&provider) != Some(&id) {
+            return;
+        }
         match result {
             Ok(voices) => {
                 self.general.voices.insert(provider, Loadable::Ready(voices));
@@ -166,14 +181,17 @@ impl App {
         // Choosing or dropping a file means reading a file.
         self.general.source = Source::File;
         self.general.path_input = path.display().to_string();
+        // Whatever was open is finished with, even if this can't be read, so that
+        // what is read aloud is never a file other than the one in the box.
+        self.general.load_id += 1;
+        self.general.opened = None;
+        self.general.loading = None;
+        self.general.after_loading = None;
         let Some(kind) = FileKind::of(&path) else {
             self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
         };
         let name = display_name(&path);
-        self.general.load_id += 1;
-        self.general.opened = None;
-        self.general.after_loading = None;
         self.set_info(if kind.is_image() {
             tf("Describing {name}.", &[("name", &name)])
         } else {

@@ -234,12 +234,18 @@ pub(super) enum Format {
         time: bool,
     },
     Time,
+    /// Minutes and seconds past the hour, as `mm:ss` shows them.
+    Minutes,
     /// Hours, minutes or seconds that don't wrap at a day, as `[h]:mm` shows them.
     Duration,
     Number {
         decimals: usize,
         percent: bool,
         symbol: Option<char>,
+    },
+    /// A power of ten, such as 1.20E-06, with this many decimal places.
+    Scientific {
+        decimals: usize,
     },
 }
 
@@ -294,7 +300,9 @@ fn built_in_format(id: u32) -> &'static str {
         10 => "0.00%",
         14 => "yyyy-mm-dd",
         15..=17 => "d-mmm-yy",
-        18..=21 | 45..=47 => "h:mm",
+        18..=21 => "h:mm",
+        45 | 47 => "mm:ss",
+        46 => "[h]:mm:ss",
         22 => "yyyy-mm-dd h:mm",
         _ => "General",
     }
@@ -341,8 +349,11 @@ fn format_of(code: &str) -> Format {
     if elapsed {
         return Format::Duration;
     }
-    if plain.contains(['h', 's']) {
+    if plain.contains('h') {
         return Format::Time;
+    }
+    if plain.contains('s') {
+        return if plain.contains('m') { Format::Minutes } else { Format::Time };
     }
     // `mmm` alone is a month: with no hours or seconds it can't be minutes.
     if plain.contains('m') && !plain.contains(['0', '#', '?']) {
@@ -354,6 +365,9 @@ fn format_of(code: &str) -> Format {
     }
     let decimals =
         plain.split_once('.').map_or(0, |(_, after)| after.chars().take_while(|c| "0#?".contains(*c)).count());
+    if plain.contains("e+") || plain.contains("e-") {
+        return Format::Scientific { decimals };
+    }
     Format::Number { decimals, percent: plain.contains('%'), symbol }
 }
 
@@ -504,6 +518,16 @@ pub(super) fn show_number(number: f64, format: Format, date1904: bool) -> String
         Format::Time => match date_time(number.rem_euclid(1.0), false) {
             Some((_, clock)) => clock,
             None => general(number),
+        },
+        Format::Minutes => {
+            let seconds = (number.rem_euclid(1.0) * 86_400.0).round() as u64;
+            format!("{:02}:{:02}", seconds / 60 % 60, seconds % 60)
+        }
+        // Written out in full, as "E-06" makes no sense when heard, but with
+        // only the digits Excel shows.
+        Format::Scientific { decimals } => match format!("{number:.decimals$e}").parse::<f64>() {
+            Ok(shown) if shown != 0.0 => format!("{shown}"),
+            _ => general(number),
         },
         Format::Duration => duration(number * 86_400.0).unwrap_or_else(|| general(number)),
         Format::Number { decimals, percent, symbol } => {
@@ -829,5 +853,25 @@ pub(crate) mod tests {
     fn real_xlsx() {
         let path = std::env::var("E2E_XLSX").expect("set E2E_XLSX to an XLSX file");
         println!("{}", read(Path::new(&path), FileKind::Xlsx).unwrap().text);
+    }
+
+    #[test]
+    fn built_in_durations_do_not_wrap_at_a_day_or_lose_their_seconds() {
+        let shown = |number, id| show_number(number, format_of(built_in_format(id)), false);
+        assert_eq!(shown(1.5, 46), "36:00");
+        let ninety_seconds = 90.0 / 86_400.0;
+        assert_eq!(shown(ninety_seconds, 45), "01:30");
+        assert_eq!(shown(ninety_seconds, 47), "01:30");
+        assert_eq!(shown(0.75, 20), "18:00");
+        assert_eq!(show_number(ninety_seconds, format_of("mm:ss"), false), "01:30");
+    }
+
+    #[test]
+    fn scientific_numbers_are_not_rounded_to_nothing() {
+        let shown = |number, code| show_number(number, format_of(code), false);
+        assert_eq!(shown(0.0000012, "0.00E+00"), "0.0000012");
+        assert_eq!(shown(-0.00000123456, "0.00E+00"), "-0.00000123");
+        assert_eq!(shown(1_234_567.0, "0.00E+00"), "1230000");
+        assert_eq!(shown(0.0, "0.00E+00"), "0");
     }
 }

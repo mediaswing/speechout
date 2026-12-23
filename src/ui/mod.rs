@@ -267,7 +267,7 @@ impl App {
     fn handle_messages(&mut self) {
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
-                Msg::Voices(provider, result) => self.voices_loaded(provider, result),
+                Msg::Voices(id, provider, result) => self.voices_loaded(id, provider, result),
                 Msg::Models(id, result, requested) => self.models_listed(id, result, requested),
                 Msg::Loaded(id, result) => self.file_loaded(id, result),
                 Msg::LoadStatus(id, text) => {

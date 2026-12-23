@@ -1964,4 +1964,24 @@ Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
     <english>there is no {language} translation</english>
     <translated>does dim cyfieithiad {language}</translated>
   </message>
+  <message>
+    <english>this isn't audio that can be played, or it is damaged</english>
+    <translated>nid sain y gellir ei chwarae yw hon, neu mae wedi'i difrodi</translated>
+  </message>
+  <message>
+    <english>the local AI address must be on this computer, such as http://127.0.0.1:11434</english>
+    <translated>rhaid i gyfeiriad yr AI lleol fod ar y cyfrifiadur hwn, megis http://127.0.0.1:11434</translated>
+  </message>
+  <message>
+    <english>the local AI system would not list its models (HTTP error {status})</english>
+    <translated>gwrthododd y system AI leol restru ei modelau (gwall HTTP {status})</translated>
+  </message>
+  <message>
+    <english>Opening pages</english>
+    <translated>Tudalennau agoriadol</translated>
+  </message>
+  <message>
+    <english>the file ends before the wordlist does, so some of it may be missing</english>
+    <translated>mae'r ffeil yn gorffen cyn i'r rhestr eiriau orffen, felly gall rhan ohoni fod ar goll</translated>
+  </message>
 </translation>

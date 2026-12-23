@@ -36,7 +36,9 @@ pub fn decode(bytes: Vec<u8>) -> anyhow::Result<Pcm> {
 const ASF_HEADER: [u8; 16] =
     [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
 
-const CANT_DECODE: &str = "this isn't audio that can be played, or it is damaged";
+fn cant_decode() -> &'static str {
+    t("this isn't audio that can be played, or it is damaged")
+}
 
 /// Opens an audio file to be decoded as it is read: WMA with karbon-audio,
 /// anything else (MP3, WAV) with rodio. What it holds decides, not its name.
@@ -49,7 +51,7 @@ pub fn open_file(path: &Path) -> anyhow::Result<Box<dyn rodio::Source + Send>> {
     if is_asf {
         return Ok(Box::new(WmaSource::open(Box::new(file))?));
     }
-    Ok(Box::new(rodio::Decoder::try_from(file).context(CANT_DECODE)?))
+    Ok(Box::new(rodio::Decoder::try_from(file).context(cant_decode())?))
 }
 
 /// The same as [`open_file`], for audio already in memory, such as from a zip.
@@ -59,7 +61,7 @@ pub fn open_bytes(bytes: Vec<u8>) -> anyhow::Result<Box<dyn rodio::Source + Send
     }
     let len = bytes.len() as u64;
     let decoder = rodio::Decoder::builder().with_data(Cursor::new(bytes)).with_byte_len(len).build();
-    Ok(Box::new(decoder.context(CANT_DECODE)?))
+    Ok(Box::new(decoder.context(cant_decode())?))
 }
 
 /// WMA, decoded a block at a time into interleaved samples for rodio.
@@ -85,10 +87,10 @@ impl WmaSource {
         })?;
         let spec = decoder.spec();
         if matches!(spec.format, SampleFormat::Dsd) {
-            anyhow::bail!(CANT_DECODE);
+            anyhow::bail!(cant_decode());
         }
-        let channels = NonZero::new(spec.channels).context(CANT_DECODE)?;
-        let rate = NonZero::new(spec.sample_rate).context(CANT_DECODE)?;
+        let channels = NonZero::new(spec.channels).context(cant_decode())?;
+        let rate = NonZero::new(spec.sample_rate).context(cant_decode())?;
         let total = decoder
             .total_frames()
             .map(|frames| std::time::Duration::from_secs_f64(frames as f64 / f64::from(spec.sample_rate)));
@@ -233,7 +235,9 @@ impl Mp3Encoder {
 
     pub fn finish(mut self) -> anyhow::Result<Vec<u8>> {
         self.out.reserve(7200);
-        self.encoder.flush_to_vec::<mp3lame_encoder::FlushNoGap>(&mut self.out).map_err(|e| lame_err(&e))?;
+        // Not `FlushNoGap`, which leaves out the sound LAME is still holding:
+        // the last tenth of a second or so.
+        self.encoder.flush_to_vec::<mp3lame_encoder::FlushGap>(&mut self.out).map_err(|e| lame_err(&e))?;
         // LAME starts the audio with an empty frame, filled in here now the
         // length is known, so that players show the right duration.
         let mut info = Vec::with_capacity(self.encoder.lame_tag_size());
@@ -253,14 +257,28 @@ pub fn encode_mp3(pcm: &Pcm) -> anyhow::Result<Vec<u8>> {
 }
 
 /// Writes MP3 bytes to a temporary file beside `path`, ready to be moved into
-/// place with [`persist`]. Dropped instead, the temporary file is deleted.
+/// place with [`persist`]. Dropped instead, the temporary file is deleted. Who
+/// can read it is as for any new file, or as it was for a file it replaces;
+/// temporary files are otherwise private to their owner.
 pub fn stage(bytes: &[u8], path: &Path) -> anyhow::Result<tempfile::NamedTempFile> {
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let mut file = tempfile::Builder::new()
-        .prefix(".commonspeech-")
-        .suffix(".tmp")
-        .tempfile_in(dir)
-        .with_context(|| tf("could not write to {path}", &[("path", &dir.display())]))?;
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".commonspeech-").suffix(".tmp");
+    #[cfg(unix)]
+    {
+        // The system takes away what the user's umask says to.
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut file =
+        builder.tempfile_in(dir).with_context(|| tf("could not write to {path}", &[("path", &dir.display())]))?;
+    #[cfg(unix)]
+    if let Ok(existing) = std::fs::metadata(path)
+        && existing.is_file()
+        && let Err(e) = file.as_file().set_permissions(existing.permissions())
+    {
+        log::warn!("Could not keep the permissions of {}: {e}", path.display());
+    }
     file.write_all(bytes).context(t("could not write the MP3 file"))?;
     file.flush().context(t("could not write the MP3 file"))?;
     Ok(file)
@@ -450,5 +468,35 @@ mod tests {
         std::fs::write(&path, &std::fs::read(WMA_TONE).unwrap()[..40]).unwrap();
         let e = open_file(&path).err().unwrap().to_string();
         assert!(e.contains("WMA file can't be played"), "{e}");
+    }
+
+    #[test]
+    fn the_end_of_the_sound_is_saved() {
+        for rate in [22050, 24000, 44100] {
+            // Silence, then a tone for only the last 40 ms.
+            let mut pcm = tone(rate, 1.0);
+            let quiet = pcm.samples.len() - rate as usize / 25;
+            pcm.samples[..quiet].fill(0.0);
+            let energy = |samples: &[f32]| samples.iter().map(|s| s * s).sum::<f32>();
+            let decoded = decode(encode_mp3(&pcm).unwrap()).unwrap();
+            let (before, after) = (energy(&pcm.samples), energy(&decoded.samples));
+            assert!(after > before * 0.7, "at {rate} Hz, {before} became {after}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_files_can_be_read_by_whoever_new_files_can() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let dir = tempfile::tempdir().unwrap();
+        let (ordinary, path) = (dir.path().join("ordinary.txt"), dir.path().join("out.mp3"));
+        std::fs::write(&ordinary, b"x").unwrap();
+        save_mp3(&tone(22050, 0.1), &path).unwrap();
+        assert_eq!(mode(&path), mode(&ordinary));
+        // A file that was private stays private when it is replaced.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        save_mp3(&tone(22050, 0.1), &path).unwrap();
+        assert_eq!(mode(&path), 0o600);
     }
 }

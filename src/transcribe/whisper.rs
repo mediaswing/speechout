@@ -79,6 +79,25 @@ pub fn install(installer: &Installer, control: &Control) -> anyhow::Result<bool>
     }
 }
 
+/// How long the download may go without anything arriving before it is given up.
+const DOWNLOAD_STALL: Duration = Duration::from_secs(60);
+
+/// What the model is downloaded with. The time limit is on each wait for more
+/// to arrive, not on the whole download, which can take many minutes on a slow
+/// connection.
+fn download_agent(https_only: bool, stall: Duration) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .https_only(https_only)
+        // Hugging Face sends the file from its download network. The checksum
+        // is what makes it safe to follow.
+        .max_redirects(5)
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_per_read(Some(stall))
+        .user_agent(concat!("commonspeech/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into()
+}
+
 /// Downloads the model, calling `progress` with the share done. Returns
 /// `Ok(false)` if stopped. Nothing is left behind unless the whole file arrives
 /// and is exactly what it should be.
@@ -88,16 +107,7 @@ pub fn download_model(dest: &Path, control: &Control, progress: &dyn Fn(f32)) ->
     }
     let dir = dest.parent().context(t("the model has nowhere to go"))?;
     std::fs::create_dir_all(dir).with_context(|| tf("could not create {path}", &[("path", &dir.display())]))?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .https_only(true)
-        // Hugging Face sends the file from its download network. The checksum
-        // below is what makes it safe to follow.
-        .max_redirects(5)
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_recv_body(Some(Duration::from_secs(60)))
-        .user_agent(concat!("commonspeech/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into();
+    let agent = download_agent(true, DOWNLOAD_STALL);
     let mut response =
         agent.get(MODEL_URL).call().context(t("the speech recognition model could not be downloaded"))?;
     let mut reader = response.body_mut().with_config().limit(MODEL_BYTES + 1).reader();
@@ -315,5 +325,35 @@ mod tests {
         let dest = dir.join(MODEL_FILE);
         assert!(download_model(&dest, &Control::default(), &|_| {}).unwrap());
         assert_eq!(std::fs::metadata(&dest).unwrap().len(), MODEL_BYTES);
+    }
+
+    /// Serves 20 bytes, one every 100 ms, then nothing for a while if `stall`,
+    /// and returns what a download that may wait a second each time got.
+    fn slow_download(stall: bool) -> std::io::Result<usize> {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0u8; 2048]);
+            let length = if stall { 21 } else { 20 };
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n");
+            for _ in 0..20 {
+                let _ = stream.write_all(b"x");
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            if stall {
+                std::thread::sleep(Duration::from_secs(5));
+            }
+        });
+        let agent = download_agent(false, Duration::from_secs(1));
+        let mut response = agent.get(format!("http://{address}/")).call().unwrap();
+        let mut body = Vec::new();
+        response.body_mut().as_reader().read_to_end(&mut body)
+    }
+
+    #[test]
+    fn a_slow_download_carries_on_but_a_stalled_one_is_given_up() {
+        assert_eq!(slow_download(false).unwrap(), 20, "two seconds in all, but never a second's wait");
+        assert!(slow_download(true).is_err());
     }
 }

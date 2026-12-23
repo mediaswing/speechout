@@ -92,11 +92,9 @@ impl App {
     pub(super) fn open_audio(&mut self, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         self.audio.path_input = path.display().to_string();
-        if !is_audio(&path) {
-            return self
-                .set_error(t("This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them."));
-        }
-        // A new file means the old one's playing and transcript are finished with.
+        // A new file means the old one's playing and transcript are finished
+        // with, even if the new one can't be played, so that what plays is
+        // never a file other than the one in the box.
         let old = [self.audio.playing.take(), self.audio.transcribing.take(), self.audio.hear_control.take()];
         for control in old.into_iter().flatten() {
             control.request_stop();
@@ -115,6 +113,13 @@ impl App {
         // Only a playlist once its tracks are known, so a zip that can't be
         // opened leaves no Previous and Next behind.
         self.audio.playlist = false;
+        self.audio.file = None;
+        self.audio.tracks.clear();
+        self.audio.hearing = false;
+        if !is_audio(&path) {
+            return self
+                .set_error(t("This kind of file can't be played. Choose an MP3, WAV or WMA file, or a zip of them."));
+        }
         if !playlist::is_zip(&path) {
             self.audio.file = Some(path.clone());
             self.audio.tracks = vec![Track::File(path.clone())];
@@ -122,9 +127,6 @@ impl App {
             self.set_info(tf("Opened {name}. Listening to it, to tell whether it is speech.", &[("name", &name)]));
             return worker::hear(&self.rep, self.audio.hear_id, path);
         }
-        self.audio.file = None;
-        self.audio.tracks.clear();
-        self.audio.hearing = false;
         let tracks = match playlist::tracks_in(&path) {
             Ok(tracks) if tracks.is_empty() => {
                 return self.set_error(tf(

@@ -35,7 +35,7 @@
   <entry match="Salisbury" replace="Sawlz-bree"/>
   <entry match="Shrewsbury" replace="Shrowz-bree"/>
   <entry match="Southwark" replace="Suthuck"/>
-  <entry match="Slough" replace="Slow" case-sensitive="true"/>
+  <entry match="Slough" replace="Slau" case-sensitive="true"/>
   <entry match="Warwick" replace="Worrick"/>
   <entry match="Wednesbury" replace="Wenz-bree"/>
   <entry match="Woolfardisworthy" replace="Woolsery"/>

@@ -122,17 +122,23 @@ fn split_at_most(text: &str, limit: usize) -> Vec<String> {
     pieces
 }
 
-/// Where the last sentence or line in `text` ends, if there is one.
+/// Where the last sentence or line in `text` ends, if there is one. Chinese and
+/// Japanese have no space after a sentence, so their full stops end one by
+/// themselves, along with any closing quotes and brackets after them.
 fn sentence_end(text: &str) -> Option<usize> {
     let mut last = None;
     let mut previous = '\0';
+    let mut ended = false;
     for (i, c) in text.char_indices() {
-        if c == '\n' || (c.is_whitespace() && matches!(previous, '.' | '!' | '?' | '\u{3002}')) {
+        let stop = matches!(c, '。' | '｡' | '！' | '？');
+        let still_ending = stop || (ended && matches!(c, '」' | '』' | '）' | '】' | '》' | '”' | '’'));
+        if c == '\n' || (ended && !still_ending) || (c.is_whitespace() && matches!(previous, '.' | '!' | '?')) {
             last = Some(i);
         }
+        ended = still_ending;
         previous = c;
     }
-    last
+    if ended { Some(text.len()) } else { last }
 }
 
 /// A string from a JSON value, for reading replies from services.
@@ -194,5 +200,12 @@ mod tests {
         keys.sort();
         keys.dedup();
         assert_eq!(keys.len(), Provider::ALL.len());
+    }
+
+    #[test]
+    fn splits_between_sentences_that_have_no_spaces() {
+        assert_eq!(split_at_most("今日は天気です。明日は雨です。", 10), ["今日は天気です。", "明日は雨です。"]);
+        assert_eq!(split_at_most("「行こう！」と言った。", 8), ["「行こう！」", "と言った。"]);
+        assert_eq!(split_at_most("你好吗？我很好。", 4), ["你好吗？", "我很好。"]);
     }
 }

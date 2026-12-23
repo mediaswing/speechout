@@ -2,14 +2,13 @@
 //! speech synthesiser as VoiceOver, and HEIC conversion uses `sips`. Both ship
 //! with every copy of macOS.
 
-use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, bail};
 
-use super::unix::without_embedded_commands;
 pub use super::unix::{create_private_file, restrict_dir_to_owner};
+use super::unix::{send_text, without_embedded_commands};
 use crate::speech::Voice;
 
 const SAY: &str = "/usr/bin/say";
@@ -65,13 +64,9 @@ pub fn synthesize(text: &str, voice_id: &str) -> anyhow::Result<Vec<u8>> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = command.spawn().context(crate::i18n::t("could not run the macOS speech command"))?;
-    child
-        .stdin
-        .take()
-        .context(crate::i18n::t("could not send text to the speech command"))?
-        .write_all(without_embedded_commands(text).as_bytes())?;
-    let result = child.wait_with_output()?;
+    let child = command.spawn().context(crate::i18n::t("could not run the macOS speech command"))?;
+    let result = send_text(child, &without_embedded_commands(text))
+        .context(crate::i18n::t("could not send text to the speech command"))?;
     if !result.status.success() {
         log::warn!("say failed: {}", String::from_utf8_lossy(&result.stderr).trim());
         bail!(crate::i18n::t("the macOS speech command failed"));

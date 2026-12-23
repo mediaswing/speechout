@@ -1285,7 +1285,8 @@ fn the_title_is_the_full_name() {
 fn not_finding_voices_is_explained() {
     let (mut h, _) = window();
     let provider = crate::speech::Provider::System;
-    app_mut(&mut h).voices_loaded(provider, Err("Install the voices.".to_owned()));
+    let id = app(&h).general.voices_ids[&provider];
+    app_mut(&mut h).voices_loaded(id, provider, Err("Install the voices.".to_owned()));
     h.run_steps(2);
     assert_eq!(status(&h), "Install the voices.");
     assert_eq!(status_live(&h), Live::Assertive);
@@ -1994,4 +1995,49 @@ fn saving_asks_before_replacing_a_file_whose_extension_was_added() {
     assert_eq!(status(&h), "Nothing was saved, so the existing files are as they were.");
     assert!(app(&h).general.job.is_none());
     assert_eq!(std::fs::read(&existing).unwrap(), b"old");
+}
+
+#[test]
+fn an_unsupported_file_does_not_leave_the_last_one_to_be_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("first.txt");
+    std::fs::write(&path, "the first file").unwrap();
+    let (mut h, script) = window();
+    script.files.borrow_mut().push_back(path);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "3 words");
+    script.files.borrow_mut().push_back(PathBuf::from("/tmp/second.doc"));
+    command(&mut h, Key::O);
+    assert!(status(&h).contains("can't be read"), "{}", status(&h));
+    assert_eq!(app_mut(&mut h).speech_job().err().as_deref(), Some("Choose a file first."));
+}
+
+#[test]
+fn an_unsupported_file_does_not_leave_the_last_audio_to_be_played() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("first.wav");
+    std::fs::write(&path, b"not really audio").unwrap();
+    let (mut h, _) = window();
+    command(&mut h, Key::Num4);
+    app_mut(&mut h).open_audio(path);
+    app_mut(&mut h).open_audio(PathBuf::from("/tmp/second.pdf"));
+    h.run_steps(2);
+    assert!(status(&h).contains("can't be played"), "{}", status(&h));
+    command(&mut h, Key::R);
+    assert_eq!(status(&h), "Choose an audio file first.");
+}
+
+#[test]
+fn voices_for_a_replaced_key_are_ignored() {
+    let (mut h, _) = window();
+    let openai = crate::speech::Provider::OpenAi;
+    let voices = |name: &str| Ok(vec![crate::speech::Voice { id: name.to_owned(), name: name.to_owned() }]);
+    let a = app_mut(&mut h);
+    a.general.voices_ids.insert(openai, 1);
+    a.forget_voices(openai);
+    a.voices_loaded(1, openai, Err("The old key was refused.".to_owned()));
+    assert!(!a.general.voices.contains_key(&openai), "nothing has been asked with the new key yet");
+    a.voices_loaded(2, openai, voices("new"));
+    a.voices_loaded(1, openai, voices("old"));
+    assert!(matches!(&a.general.voices[&openai], Loadable::Ready(v) if v[0].id == "new"));
 }

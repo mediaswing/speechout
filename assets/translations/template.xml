@@ -10,6 +10,10 @@
     <translated></translated>
   </message>
   <message>
+    <english>this isn't audio that can be played, or it is damaged</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>the file could not be opened</english>
     <translated></translated>
   </message>
@@ -155,6 +159,10 @@
   </message>
   <message>
     <english>this EPUB file has no book in it</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Opening pages</english>
     <translated></translated>
   </message>
   <message>
@@ -1754,11 +1762,19 @@ Open the download page in your web browser?</english>
     <translated></translated>
   </message>
   <message>
+    <english>the local AI address must be on this computer, such as http://127.0.0.1:11434</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>the server</english>
     <translated></translated>
   </message>
   <message>
     <english>no local AI system answered at {address}. Check that {server} is installed and running, and that this address on the Settings tab is right</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the local AI system would not list its models (HTTP error {status})</english>
     <translated></translated>
   </message>
   <message>
@@ -1835,6 +1851,10 @@ Open the download page in your web browser?</english>
   </message>
   <message>
     <english>{what} is longer than {count} characters</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the file ends before the wordlist does, so some of it may be missing</english>
     <translated></translated>
   </message>
   <message>

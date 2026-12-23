@@ -15,7 +15,7 @@
 //! attacks), matches are literal text rather than regular expressions, and
 //! the text shown from them has anything that could disguise it removed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use anyhow::{Context, bail};
@@ -91,10 +91,27 @@ fn clean(value: String, what: &str) -> anyhow::Result<String> {
     Ok(value.trim().to_owned())
 }
 
-/// Parses a wordlist.
+/// Parses a wordlist that is being added. One that was cut short is refused,
+/// as nobody would know that some of its entries were missing.
+pub fn parse_new(xml: &str) -> anyhow::Result<Wordlist> {
+    let (list, complete) = parse_xml(xml)?;
+    if !complete {
+        bail!(t("the file ends before the wordlist does, so some of it may be missing"));
+    }
+    Ok(list)
+}
+
+/// Parses a wordlist already installed. Earlier versions let in ones that were
+/// cut short, and what there is of those is still used.
 pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
+    Ok(parse_xml(xml)?.0)
+}
+
+/// The wordlist, and whether its closing tag was there.
+fn parse_xml(xml: &str) -> anyhow::Result<(Wordlist, bool)> {
     let mut reader = quick_xml::Reader::from_str(xml);
     let mut list: Option<Wordlist> = None;
+    let mut complete = false;
     loop {
         let event = reader
             .read_event()
@@ -112,6 +129,7 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
                     }
                     let description = clean(attr(e, "description")?.unwrap_or_default(), t("the description"))?;
                     list = Some(Wordlist { name, description, entries: Vec::new() });
+                    complete = matches!(event, Event::Empty(_));
                 }
                 "entry" => {
                     let list = list.as_mut().context(t("entry found outside a wordlist element"))?;
@@ -137,11 +155,13 @@ pub fn parse(xml: &str) -> anyhow::Result<Wordlist> {
                 }
                 _ => {}
             },
+            Event::End(e) if e.local_name().as_ref() == "wordlist" => complete = true,
             Event::Eof => break,
             _ => {}
         }
     }
-    list.context(t("this file has no wordlist element, so it is not a wordlist"))
+    let list = list.context(t("this file has no wordlist element, so it is not a wordlist"))?;
+    Ok((list, complete))
 }
 
 /// Reads a wordlist file's text, ready for `Store::import_wordlist`.
@@ -163,6 +183,10 @@ pub struct Substitutions {
     regex: Option<Regex>,
     exact: HashMap<String, String>,
     folded: HashMap<String, String>,
+    /// Entries that match inside words, where another entry has the same text
+    /// as a whole word: each one's group in `regex`, its replacement, and
+    /// whether it is case-sensitive.
+    inside: Vec<(usize, String, bool)>,
 }
 
 impl Substitutions {
@@ -177,11 +201,15 @@ impl Substitutions {
         if entries.is_empty() {
             return Ok(Self::default());
         }
-        // Longest first, so "New York City" wins over "New York".
-        entries.sort_by_key(|e| std::cmp::Reverse(e.pattern.chars().count()));
+        // Longest first, so "New York City" wins over "New York". Of two with
+        // the same text, the one that is more particular wins.
+        entries.sort_by_key(|e| (std::cmp::Reverse(e.pattern.chars().count()), !e.whole_word, !e.case_sensitive));
+        let whole_words: HashSet<String> =
+            entries.iter().filter(|e| e.whole_word).map(|e| e.pattern.to_lowercase()).collect();
 
         let mut exact = HashMap::new();
         let mut folded = HashMap::new();
+        let mut inside = Vec::new();
         let mut alternatives = Vec::with_capacity(entries.len());
         for e in entries {
             let escaped = regex::escape(&e.pattern);
@@ -193,6 +221,12 @@ impl Substitutions {
                 ("", "")
             };
             let group = if e.case_sensitive { "(?:" } else { "(?i:" };
+            if !e.whole_word && whole_words.contains(&e.pattern.to_lowercase()) {
+                // What was found can't say which entry found it, but its group can.
+                alternatives.push(format!("{group}({escaped}))"));
+                inside.push((inside.len() + 1, e.replacement.clone(), e.case_sensitive));
+                continue;
+            }
             alternatives.push(format!("{group}{pre}{escaped}{post})"));
             if e.case_sensitive {
                 exact.entry(e.pattern.clone()).or_insert_with(|| e.replacement.clone());
@@ -203,7 +237,7 @@ impl Substitutions {
         let regex = RegexBuilder::new(&alternatives.join("|")).size_limit(size_limit).build().context(t(
             "the wordlists that are turned on are too large to use together. Turn some off on the Wordlist tab",
         ))?;
-        Ok(Self { regex: Some(regex), exact, folded })
+        Ok(Self { regex: Some(regex), exact, folded, inside })
     }
 
     pub fn apply(&self, text: &str) -> String {
@@ -211,6 +245,9 @@ impl Substitutions {
         regex
             .replace_all(text, |caps: &regex::Captures| {
                 let found = &caps[0];
+                if let Some((_, r, case_sensitive)) = self.inside.iter().find(|(i, ..)| caps.get(*i).is_some()) {
+                    return if *case_sensitive { r.clone() } else { match_capital(found, r) };
+                }
                 if let Some(r) = self.exact.get(found) {
                     return r.clone();
                 }
@@ -330,6 +367,28 @@ mod tests {
     fn examples_parse() {
         for (xml, _) in EXAMPLES {
             assert!(!parse(xml).unwrap().entries.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_new_file_that_was_cut_short_is_refused() {
+        let cut = r#"<wordlist name="t"><entry match="a" replace="b"/>"#;
+        assert!(parse_new(cut).unwrap_err().to_string().contains("some of it may be missing"));
+        assert_eq!(parse(cut).unwrap().entries.len(), 1, "one already installed still works");
+        assert!(parse_new(&format!("{cut}</wordlist>")).is_ok());
+        assert!(parse_new(r#"<wordlist name="t"/>"#).is_ok());
+        for (xml, _) in EXAMPLES {
+            assert!(parse_new(xml).is_ok());
+        }
+    }
+
+    #[test]
+    fn whole_words_and_parts_of_words_can_be_replaced_differently() {
+        let whole = r#"<entry match="cat" replace="feline"/>"#;
+        let part = r#"<entry match="cat" replace="kat" whole-word="false"/>"#;
+        for entries in [[whole, part].concat(), [part, whole].concat()] {
+            let s = subs(&format!(r#"<wordlist name="t">{entries}<entry match="dog" replace="hound"/></wordlist>"#));
+            assert_eq!(s.apply("Cat, concat, Catalogue, dog."), "Feline, conkat, Katalogue, hound.");
         }
     }
 }
