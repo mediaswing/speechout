@@ -1984,4 +1984,64 @@ Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
     <english>the file ends before the wordlist does, so some of it may be missing</english>
     <translated>mae'r ffeil yn gorffen cyn i'r rhestr eiriau orffen, felly gall rhan ohoni fod ar goll</translated>
   </message>
+  <message>
+    <english>that isn't a web address. It should look like https://www.example.com/news/story</english>
+    <translated>nid cyfeiriad gwe yw hwnnw. Dylai edrych fel https://www.example.com/news/story</translated>
+  </message>
+  <message>
+    <english>web addresses with a user name or password in them can't be used</english>
+    <translated>ni ellir defnyddio cyfeiriadau gwe sydd ag enw defnyddiwr neu gyfrinair ynddynt</translated>
+  </message>
+  <message>
+    <english>the website could not be reached. Check the address and your internet connection</english>
+    <translated>nid oedd modd cyrraedd y wefan. Gwiriwch y cyfeiriad a'ch cysylltiad â'r rhyngrwyd</translated>
+  </message>
+  <message>
+    <english>the website has no page at that address</english>
+    <translated>nid oes gan y wefan dudalen yn y cyfeiriad hwnnw</translated>
+  </message>
+  <message>
+    <english>the website wouldn't let this app read the page (HTTP error {status}). Copying its text into Free Text may work instead</english>
+    <translated>ni wnaeth y wefan adael i'r ap hwn ddarllen y dudalen (gwall HTTP {status}). Efallai y bydd copïo ei thestun i Testun Rhydd yn gweithio yn lle hynny</translated>
+  </message>
+  <message>
+    <english>the website could not send the page (HTTP error {status})</english>
+    <translated>ni allai'r wefan anfon y dudalen (gwall HTTP {status})</translated>
+  </message>
+  <message>
+    <english>that address is a file, not a web page. Download it, then use Read a File</english>
+    <translated>ffeil yw'r cyfeiriad hwnnw, nid tudalen we. Lawrlwythwch hi, yna defnyddiwch Darllen Ffeil</translated>
+  </message>
+  <message>
+    <english>the page is too large to read</english>
+    <translated>mae'r dudalen yn rhy fawr i'w darllen</translated>
+  </message>
+  <message>
+    <english>the page stopped arriving before it was complete</english>
+    <translated>peidiodd y dudalen â chyrraedd cyn iddi fod yn gyflawn</translated>
+  </message>
+  <message>
+    <english>no article was found on that page. It may need you to sign in, or only work in a web browser</english>
+    <translated>ni chafwyd hyd i erthygl ar y dudalen honno. Efallai fod angen i chi fewngofnodi, neu ei bod yn gweithio mewn porwr gwe yn unig</translated>
+  </message>
+  <message>
+    <english>Web Reader</english>
+    <translated>Darllenydd Gwe</translated>
+  </message>
+  <message>
+    <english>Paste the web address of an article first.</english>
+    <translated>Gludwch gyfeiriad gwe erthygl yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>The web page isn't open yet.</english>
+    <translated>Nid yw'r dudalen we ar agor eto.</translated>
+  </message>
+  <message>
+    <english>Web address of the news article to read. Paste it here, then press Read Aloud, or press Enter to open it first.</english>
+    <translated>Cyfeiriad gwe'r erthygl newyddion i'w darllen. Gludwch ef yma, yna pwyswch Darllen yn Uchel, neu pwyswch Enter i'w hagor yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Open the page</english>
+    <translated>Agor y dudalen</translated>
+  </message>
 </translation>

@@ -23,6 +23,7 @@ use crate::text::capitalise;
 use crate::transcribe::{self, Heard, Summary, Transcript, whisper};
 use crate::update::{self, Version};
 use crate::vision::{self, LocalAi};
+use crate::web;
 use crate::wordlist::{Substitutions, Wordlist};
 
 pub enum Msg {
@@ -32,6 +33,8 @@ pub enum Msg {
     Models(u64, Result<Vec<String>, String>, bool),
     /// A file's text or description. The number says which request it answers.
     Loaded(u64, Result<Document, String>),
+    /// A web page's article, numbered in the same way.
+    PageLoaded(u64, Result<web::Article, String>),
     /// What is happening with a file being opened, numbered in the same way.
     LoadStatus(u64, String),
     Progress(f32),
@@ -305,6 +308,18 @@ pub fn load_file(
     };
     // A file that crashes the reader must not end a reading in progress.
     rep.spawn_or(job, move || Msg::Loaded(id, Err(panic_message())));
+}
+
+/// Fetches a web page and finds its article. The address isn't logged, as what
+/// someone reads is their own business.
+pub fn load_page(rep: &Reporter, id: u64, url: url::Url) {
+    rep.spawn_or(
+        move |rep| {
+            log::info!("Opening a web page");
+            rep.send(Msg::PageLoaded(id, logged(Level::Warn, "Opening the web page", web::read(&url))));
+        },
+        move || Msg::PageLoaded(id, Err(panic_message())),
+    );
 }
 
 /// How many pieces of speech may wait to be played. More would waste requests

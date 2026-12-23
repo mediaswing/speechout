@@ -12,6 +12,8 @@ terminal, and the name of the file that is installed.
 
 - **Reads PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS files aloud**, in a voice built into your computer or
   a cloud voice from ElevenLabs, OpenAI TTS, Deepgram Aura or Speechify.
+- **Reads news articles from the web**: paste a web address, and the article is
+  read without the menus and adverts around it.
 - **Saves the speech as an MP3 file.**
 - **Describes JPEG, JPEG XL and HEIF/HEIC photos** using an AI model on your own computer,
   through Ollama or an OpenAI-compatible server such as LM Studio.
@@ -58,13 +60,19 @@ moving.
 
 ### General
 
-**What to read** chooses between **Read a File** and **Free Text**. With
+**What to read** chooses between **Read a File**, **Free Text** and **Web Reader**. With
 **Read a File**, type the path of a file and press Enter, or use **Choose a file**.
 With **Free Text**, type or paste the text into the box that appears across the
 pane. Choosing a file, with Ctrl+O or by dropping one on the window, goes back to
 **Read a File** and keeps what you typed. Then choose a
 **Speech Service** and a **Voice**, and use **Read Aloud**, **Pause**, **Stop** or
 **Save as MP3**. Cloud services appear once you've saved a key for them.
+
+With **Web Reader**, paste the web address of a news article, then press
+**Read Aloud**. To see the text first, press Enter or **Open the page** instead.
+The headline and the article are read, and the menus and most adverts around them
+left out. Pages that need you to sign in, or that only work with scripts running,
+can't be read; copy their text into **Free Text** instead.
 
 Text over 4,500 characters is saved as several MP3 files, named like
 `speech (part 1 of 3).mp3`. If any of those files already exist, the app asks
@@ -256,6 +264,7 @@ other tools. Anyone who can read the file can use them. See [SECURITY.md](SECURI
 | --- | --- |
 | Read a document with system voices | Nothing |
 | Read a document with a cloud voice | The text (with wordlists applied), to that service |
+| Read a web page | A request to the website for the page, as when a browser opens it, but with no scripts, pictures or trackers. With a cloud voice, the article's text also goes to that service |
 | Describe a photo | Nothing: the photo only goes to the AI system on this computer |
 | Play or transcribe an audio file | Nothing: whisper.cpp runs on this computer |
 | Transcribe for the first time, and agree to the download | A request to Hugging Face for the speech recognition model |
@@ -286,6 +295,7 @@ Some tests need something real, so they only run when asked for:
 cargo test real_read_aloud -- --ignored                # plays through your speakers
 E2E_IMAGE=photo.jpg cargo test real_description -- --ignored --nocapture   # needs Ollama and the internet
 E2E_AUDIO=talk.mp3 cargo test real_transcription -- --ignored --nocapture   # needs whisper.cpp and its model
+E2E_URL=https://example.com cargo test real_web_page -- --ignored --nocapture   # needs the internet
 E2E_CSV=table.csv cargo test real_csv -- --ignored --nocapture              # prints how a CSV file is read
 ```
 
@@ -314,6 +324,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/package/` | Release packaging, one file per system |
 | `src/speech/` | System and cloud voices |
 | `src/document.rs` | Text from PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS |
+| `src/web.rs` | Fetching a web page and finding the article in it |
 | `src/table.rs` | CSV tables and spreadsheet sheets as sentences to read aloud |
 | `src/id3.rs` | The ID3 tags on saved MP3s, and spotting the app's own |
 | `src/vision.rs` | Image descriptions and GPS |

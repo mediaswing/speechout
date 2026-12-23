@@ -152,7 +152,7 @@ fn read_pdf(path: &Path) -> anyhow::Result<String> {
 
 /// Text files come in many encodings: a byte order mark settles it, then
 /// UTF-8 if it is valid, and otherwise the usual Windows encoding.
-fn decode_text(bytes: &[u8]) -> String {
+pub(crate) fn decode_text(bytes: &[u8]) -> String {
     if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
         return encoding.decode_without_bom_handling(&bytes[bom..]).0.into_owned();
     }
@@ -992,7 +992,7 @@ fn entity(r: &quick_xml::events::BytesRef) -> String {
 }
 
 /// Normalises line endings, removes control characters and trims.
-fn tidy(text: &str) -> String {
+pub(crate) fn tidy(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let cleaned: String = text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
     cleaned.trim().to_owned()

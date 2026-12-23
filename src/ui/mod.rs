@@ -270,6 +270,7 @@ impl App {
                 Msg::Voices(id, provider, result) => self.voices_loaded(id, provider, result),
                 Msg::Models(id, result, requested) => self.models_listed(id, result, requested),
                 Msg::Loaded(id, result) => self.file_loaded(id, result),
+                Msg::PageLoaded(id, result) => self.page_loaded(id, result),
                 Msg::LoadStatus(id, text) => {
                     if id == self.general.load_id {
                         self.set_info(text);

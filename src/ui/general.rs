@@ -13,8 +13,9 @@ use super::{App, Loadable, shortcuts};
 use crate::document::{self, Document, FileKind};
 use crate::i18n::{t, tf};
 use crate::speech::{Provider, Voice};
-use crate::text::{display_name, without_extension};
+use crate::text::{as_file_name, display_name, without_extension};
 use crate::vision::LocalAi;
+use crate::web;
 use crate::worker::{self, Control, SpeechJob};
 
 /// How much of the text the text box shows. egui lays out the whole of a text
@@ -28,13 +29,21 @@ pub(super) struct GeneralState {
     pub(super) source: Source,
     pub(super) free_text: String,
     path_input: String,
+    /// The file that is open.
     pub(super) opened: Option<Opened>,
-    /// Which request to open a file is the latest. Answers to others are ignored.
+    pub(super) web_input: String,
+    /// The web page that is open, and the address in the box when it, or the
+    /// last page that couldn't be, was asked for.
+    page: Option<Opened>,
+    page_address: String,
+    /// Which request to open a file or page is the latest. Answers to others are ignored.
     pub(super) load_id: u64,
-    /// The name of the file being opened, if one is.
+    /// The name of the file, or the site of the page, being opened, if one is.
     pub(super) loading: Option<String>,
-    /// Read Aloud or Save to MP3 was pressed while the file was still being
-    /// opened, so it is done when the file is ready.
+    /// Which of the two it is.
+    loading_source: Source,
+    /// Read Aloud or Save to MP3 was pressed while the file or page was still
+    /// being opened, so it is done when it is ready.
     pub(super) after_loading: Option<JobKind>,
     /// Reading aloud or saving, and how to pause or stop it.
     pub(super) job: Option<(JobKind, Arc<Control>)>,
@@ -48,6 +57,29 @@ pub(super) struct GeneralState {
 }
 
 impl GeneralState {
+    /// The file or page to read, if that is what is chosen and one is open.
+    pub(super) fn chosen(&self) -> Option<&Opened> {
+        match self.source {
+            Source::File => self.opened.as_ref(),
+            Source::Web => self.page.as_ref(),
+            Source::FreeText => None,
+        }
+    }
+
+    /// The name of what is being opened, if it is what is chosen to be read.
+    fn loading_chosen(&self) -> Option<&String> {
+        self.loading.as_ref().filter(|_| self.source == self.loading_source)
+    }
+
+    /// Starts opening something, or gives up on it, so that answers about
+    /// anything asked for earlier are ignored.
+    fn start_loading(&mut self, source: Source, name: Option<String>) {
+        self.load_id += 1;
+        self.loading = name;
+        self.loading_source = source;
+        self.after_loading = None;
+    }
+
     /// Reading aloud or saving has finished, one way or another.
     pub(super) fn finish_job(&mut self) {
         self.job = None;
@@ -62,7 +94,7 @@ pub(super) enum JobKind {
     Saving,
 }
 
-/// A file that has been opened.
+/// A file or web page that has been opened.
 pub(super) struct Opened {
     /// The whole text, or an image's description.
     pub(super) text: Arc<String>,
@@ -70,6 +102,7 @@ pub(super) struct Opened {
     chapters: Arc<Vec<crate::document::Chapter>>,
     /// What the text box shows: a long document would make it too slow.
     pub(super) preview: String,
+    /// The file's name, or the page's headline.
     name: String,
 }
 
@@ -81,15 +114,18 @@ pub(super) enum Source {
     File,
     /// Text typed or pasted into the window.
     FreeText,
+    /// A news article or other web page, by its address.
+    Web,
 }
 
 impl Source {
-    const ALL: [Source; 2] = [Source::File, Source::FreeText];
+    const ALL: [Source; 3] = [Source::File, Source::FreeText, Source::Web];
 
     fn label(self) -> &'static str {
         match self {
             Source::File => t("Read a File"),
             Source::FreeText => t("Free Text"),
+            Source::Web => t("Web Reader"),
         }
     }
 }
@@ -183,10 +219,8 @@ impl App {
         self.general.path_input = path.display().to_string();
         // Whatever was open is finished with, even if this can't be read, so that
         // what is read aloud is never a file other than the one in the box.
-        self.general.load_id += 1;
         self.general.opened = None;
-        self.general.loading = None;
-        self.general.after_loading = None;
+        self.general.start_loading(Source::File, None);
         let Some(kind) = FileKind::of(&path) else {
             self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
@@ -214,12 +248,67 @@ impl App {
         );
     }
 
+    /// Fetches the page at the address in the box. Returns whether the address
+    /// is one that can be asked for.
+    pub(super) fn open_page(&mut self) -> bool {
+        self.general.source = Source::Web;
+        self.general.page = None;
+        self.general.start_loading(Source::Web, None);
+        let url = match web::address(&self.general.web_input) {
+            Ok(url) => url,
+            Err(e) => {
+                self.set_error(worker::sentence(&e));
+                return false;
+            }
+        };
+        self.general.web_input = url.to_string();
+        self.general.page_address = self.general.web_input.clone();
+        let site = web::site(&url);
+        self.set_info(tf("Opening {name}.", &[("name", &site)]));
+        self.general.loading = Some(site);
+        worker::load_page(&self.rep, self.general.load_id, url);
+        true
+    }
+
+    pub(super) fn page_loaded(&mut self, id: u64, result: Result<web::Article, String>) {
+        if id != self.general.load_id {
+            return;
+        }
+        let result = result.map(|article| {
+            // From here on it is known by its headline.
+            self.general.loading = Some(article.title);
+            Document::plain(article.text)
+        });
+        self.file_loaded(id, result);
+    }
+
+    /// When Read Aloud or Save is pressed with a web address in the box whose
+    /// page isn't open, opens it, so that pasting an address and pressing one
+    /// button is enough. Returns whether there is nothing more to do for now.
+    fn open_page_first(&mut self) -> bool {
+        let general = &mut self.general;
+        if general.source == Source::Web && general.web_input.trim().is_empty() {
+            // The page that was open isn't the one in the box any more.
+            general.page = None;
+        }
+        let typed = general.web_input.trim();
+        let same = typed == general.page_address;
+        if general.source != Source::Web
+            || typed.is_empty()
+            || general.job.is_some()
+            || (same && (general.page.is_some() || general.loading_chosen().is_some()))
+        {
+            return false;
+        }
+        !self.open_page()
+    }
+
     pub(super) fn file_loaded(&mut self, id: u64, result: Result<Document, String>) {
         if id != self.general.load_id {
             return;
         }
         let name = self.general.loading.take().unwrap_or_default();
-        let after = self.general.after_loading.take().filter(|_| self.general.source == Source::File);
+        let after = self.general.after_loading.take().filter(|_| self.general.source == self.general.loading_source);
         match result {
             Ok(Document { text, chapters }) => {
                 let words = text.split_whitespace().count();
@@ -230,8 +319,12 @@ impl App {
                     preview
                         .push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
                 }
-                self.general.opened =
+                let opened =
                     Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
+                match self.general.loading_source {
+                    Source::Web => self.general.page = opened,
+                    _ => self.general.opened = opened,
+                }
                 match after {
                     Some(JobKind::Speaking) => self.read_aloud(),
                     Some(JobKind::Saving) => self.save_as_mp3(),
@@ -252,12 +345,18 @@ impl App {
     /// What's needed to speak, or a message saying what's missing.
     pub(super) fn speech_job(&mut self) -> Result<SpeechJob, String> {
         let (text, chapters) = match self.general.source {
-            Source::File => {
-                if let Some(name) = &self.general.loading {
+            Source::File | Source::Web => {
+                if let Some(name) = self.general.loading_chosen() {
                     return Err(tf("{name} is still being opened.", &[("name", name)]));
                 }
-                let Some(opened) = &self.general.opened else {
-                    return Err(t("Choose a file first.").to_owned());
+                let Some(opened) = self.general.chosen() else {
+                    return Err(match self.general.source {
+                        Source::Web if self.general.web_input.trim().is_empty() => {
+                            t("Paste the web address of an article first.").to_owned()
+                        }
+                        Source::Web => t("The web page isn't open yet.").to_owned(),
+                        _ => t("Choose a file first.").to_owned(),
+                    });
                 };
                 (opened.text.clone(), opened.chapters.clone())
             }
@@ -299,7 +398,7 @@ impl App {
     /// While a file is being opened, notes that `kind` should be done once it
     /// is ready, and says so. Returns whether it did.
     fn wait_for_loading(&mut self, kind: JobKind) -> bool {
-        let Some(name) = self.general.loading.clone().filter(|_| self.general.source == Source::File) else {
+        let Some(name) = self.general.loading_chosen().cloned() else {
             return false;
         };
         // It couldn't go ahead once the file is ready, and Escape would stop
@@ -321,7 +420,7 @@ impl App {
     }
 
     pub(super) fn read_aloud(&mut self) {
-        if self.wait_for_loading(JobKind::Speaking) {
+        if self.open_page_first() || self.wait_for_loading(JobKind::Speaking) {
             return;
         }
         let job = match self.speech_job() {
@@ -336,15 +435,19 @@ impl App {
     }
 
     pub(super) fn save_as_mp3(&mut self) {
-        if self.wait_for_loading(JobKind::Saving) {
+        if self.open_page_first() || self.wait_for_loading(JobKind::Saving) {
             return;
         }
         let job = match self.speech_job() {
             Ok(job) => job,
             Err(e) => return self.set_error(e),
         };
-        let opened = self.general.opened.as_ref().filter(|_| self.general.source == Source::File);
-        let stem = opened.map_or(t("speech"), |o| without_extension(&o.name));
+        let stem = match (self.general.source, self.general.chosen()) {
+            (Source::File, Some(file)) => without_extension(&file.name).to_owned(),
+            (_, Some(page)) => as_file_name(&page.name),
+            (_, None) => String::new(),
+        };
+        let stem = if stem.is_empty() { t("speech") } else { &stem };
         let suggested = format!("{stem}.mp3");
         let Some(mut path) =
             self.ask().save_file(t("Save the speech as an MP3 file"), &suggested, t("MP3 audio"), &["mp3"])
@@ -501,6 +604,27 @@ impl App {
         }
     }
 
+    /// The box for a web address, with the button that opens it.
+    fn web_address(&mut self, ui: &mut Ui) {
+        let field = path_field(
+            ui,
+            t(
+                "Web address of the news article to read. Paste it here, then press Read Aloud, or press Enter to open it first.",
+            ),
+            "web_address",
+            &mut self.general.web_input,
+            t("Open the page"),
+            None,
+        );
+        if field.entered || field.choose {
+            if self.general.web_input.trim().is_empty() {
+                self.set_error(t("Paste the web address of an article first."));
+            } else {
+                self.open_page();
+            }
+        }
+    }
+
     pub(super) fn show_general(&mut self, ui: &mut Ui) {
         heading(ui, t("General"), 2);
 
@@ -519,6 +643,7 @@ impl App {
                     &mut self.general.free_text,
                 );
             }
+            Source::Web => self.web_address(ui),
         }
 
         let providers = self.available_providers();
@@ -582,8 +707,8 @@ impl App {
         self.progress_bar(ui);
 
         // Typed text is already on show in its own box above.
-        if self.general.source == Source::File {
-            let shown = self.general.opened.as_ref().map_or("", |o| o.preview.as_str());
+        if self.general.source != Source::FreeText {
+            let shown = self.general.chosen().map_or("", |o| o.preview.as_str());
             text_area(ui, t("Text that will be read aloud, before wordlists are applied"), shown);
         }
     }

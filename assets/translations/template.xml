@@ -1024,6 +1024,10 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
+    <english>Web Reader</english>
+    <translated></translated>
+  </message>
+  <message>
     <english>Choose a file to read or an image to describe</english>
     <translated></translated>
   </message>
@@ -1057,6 +1061,14 @@ Replace it?</english>
   </message>
   <message>
     <english>{name} is still being opened.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Paste the web address of an article first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>The web page isn't open yet.</english>
     <translated></translated>
   </message>
   <message>
@@ -1197,6 +1209,14 @@ Replace them?</english>
   </message>
   <message>
     <english>Type the path of a file first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Web address of the news article to read. Paste it here, then press Read Aloud, or press Enter to open it first.</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>Open the page</english>
     <translated></translated>
   </message>
   <message>
@@ -1835,6 +1855,46 @@ Open the download page in your web browser?</english>
   </message>
   <message>
     <english>the EXIF box is cut short</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>that isn't a web address. It should look like https://www.example.com/news/story</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>web addresses with a user name or password in them can't be used</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website could not be reached. Check the address and your internet connection</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website has no page at that address</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website wouldn't let this app read the page (HTTP error {status}). Copying its text into Free Text may work instead</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the website could not send the page (HTTP error {status})</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>that address is a file, not a web page. Download it, then use Read a File</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the page is too large to read</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>the page stopped arriving before it was complete</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>no article was found on that page. It may need you to sign in, or only work in a web browser</english>
     <translated></translated>
   </message>
   <message>

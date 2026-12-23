@@ -2041,3 +2041,92 @@ fn voices_for_a_replaced_key_are_ignored() {
     a.voices_loaded(1, openai, voices("old"));
     assert!(matches!(&a.general.voices[&openai], Loadable::Ready(v) if v[0].id == "new"));
 }
+
+fn choose_web_reader(h: &mut Window) {
+    focus_on(h, "What to read");
+    press(h, Key::End);
+    assert_eq!(app(h).general.source, general::Source::Web);
+    assert!(node_by_label(h, "What to read").accesskit_node().value().unwrap().contains("Web Reader"));
+}
+
+#[test]
+fn the_web_reader_opens_an_article_and_offers_its_headline_as_the_file_name() {
+    let (mut h, script) = window();
+    choose_web_reader(&mut h);
+    let stops = tab_stops(&mut h, Modifiers::NONE);
+    let at = stops.iter().position(|s| s.contains("Web address")).expect("the box can be reached");
+    assert_eq!(stops[at + 1], "Open the page", "{stops:?}");
+    h.check_accessibility();
+    focus_on(&mut h, "Web address");
+    type_text(&mut h, &crate::web::mock_site(crate::web::mock_story()));
+    press(&mut h, Key::Enter);
+    wait_for_status(
+        &mut h,
+        "Young defender signs new contract with the club he joined at eight is ready to read aloud",
+    );
+    let text = app_mut(&mut h).speech_job().map(|j| j.text.to_string()).unwrap();
+    assert!(text.starts_with("Young defender signs new contract with the club he joined at eight\nFirst."), "{text}");
+    h.step();
+    assert!(node_by_label(&h, "Text that will be read").accesskit_node().value().unwrap().contains("Second &"));
+    command(&mut h, Key::S);
+    assert_eq!(
+        script.asked.borrow().last().unwrap(),
+        "Save the speech as an MP3 file: Young defender signs new contract with the club he joined at eight.mp3"
+    );
+}
+
+#[test]
+fn one_button_is_enough_after_pasting_a_web_address() {
+    let (mut h, script) = window();
+    choose_web_reader(&mut h);
+    command(&mut h, Key::S);
+    assert_eq!(status(&h), "Paste the web address of an article first.");
+    app_mut(&mut h).general.web_input = crate::web::mock_site(crate::web::mock_story());
+    app_mut(&mut h).save_as_mp3();
+    assert!(app(&h).status.text.contains("will be saved as an MP3 file when it is ready"));
+    let end = Instant::now() + Duration::from_secs(10);
+    while script.asked.borrow().is_empty() {
+        assert!(Instant::now() < end, "it never got as far as saving: {}", status(&h));
+        h.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(script.asked.borrow()[0].contains("Young defender signs"));
+    // A different address is opened, not the page that was open before.
+    app_mut(&mut h).general.web_input = "not an address".to_owned();
+    app_mut(&mut h).save_as_mp3();
+    assert!(app(&h).status.text.contains("isn't a web address"), "{}", app(&h).status.text);
+    assert_eq!(script.asked.borrow().len(), 1);
+    assert_eq!(app_mut(&mut h).speech_job().err().as_deref(), Some("The web page isn't open yet."));
+    app_mut(&mut h).general.web_input.clear();
+    app_mut(&mut h).save_as_mp3();
+    assert_eq!(app(&h).status.text, "Paste the web address of an article first.");
+}
+
+#[test]
+fn a_file_and_a_web_page_are_kept_apart() {
+    let (mut h, _) = window();
+    let a = app_mut(&mut h);
+    a.general.loading = Some("note.txt".to_owned());
+    a.file_loaded(a.general.load_id, Ok(Document::plain("From the file.".to_owned())));
+    a.general.source = general::Source::Web;
+    assert_eq!(a.speech_job().err().as_deref(), Some("Paste the web address of an article first."));
+    a.general.web_input = crate::web::mock_site(crate::web::mock_story());
+    assert!(a.open_page());
+    wait_for_status(&mut h, "is ready to read aloud");
+    let a = app_mut(&mut h);
+    a.general.source = general::Source::File;
+    assert_eq!(a.speech_job().map(|j| j.text.to_string()).ok().as_deref(), Some("From the file."));
+}
+
+#[test]
+fn a_web_page_that_was_stopped_is_ignored_when_it_arrives() {
+    let (mut h, _) = window();
+    let a = app_mut(&mut h);
+    a.general.web_input = crate::web::mock_site(crate::web::mock_story());
+    assert!(a.open_page());
+    let id = a.general.load_id;
+    a.stop();
+    a.page_loaded(id, Ok(crate::web::Article { title: "Late".to_owned(), text: "Late news.".to_owned() }));
+    assert!(a.general.chosen().is_none());
+    assert!(a.status.text.starts_with("Stopped opening"), "{}", a.status.text);
+}

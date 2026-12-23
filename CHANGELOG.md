@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Web Reader, under **What to read** on the General tab, reads news articles
+  aloud from their web address, or saves them as MP3. The article is picked
+  out from the menus and adverts around it.
+
 ### Fixed
 
 - The speech recognition model can be downloaded on slow connections. The

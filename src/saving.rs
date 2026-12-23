@@ -9,7 +9,7 @@ use crate::document::Chapter;
 use crate::i18n::{t, tf};
 use crate::id3;
 use crate::speech;
-use crate::text::display_name;
+use crate::text::{as_file_name, display_name};
 use crate::worker::Control;
 
 /// A file to save, and the ID3 tag to put at its start.
@@ -45,17 +45,13 @@ pub fn outputs(path: &Path, parts: usize, stitch: bool, chapters: &[Chapter]) ->
 /// and the title and then the book's name are shortened further if the
 /// whole name would be too long for the file system.
 fn chapter_path(path: &Path, number: usize, count: usize, title: &str) -> PathBuf {
-    const MAX_TITLE_CHARS: usize = 80;
     // Most file systems allow 255 bytes, or 255 UTF-16 units, which is never
     // more bytes than UTF-8 takes; this leaves room for a temporary suffix.
     const MAX_NAME_BYTES: usize = 240;
     let mut stem = path.file_stem().map_or_else(|| "book".into(), |s| s.to_string_lossy().into_owned());
     let extension = path.extension().map_or_else(|| "mp3".into(), |e| e.to_string_lossy().into_owned());
     let width = count.to_string().len().max(2);
-    let cleaned: String =
-        title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
-    let mut title: String =
-        cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE_CHARS).collect();
+    let mut title = as_file_name(title);
     let name = |stem: &str, title: &mut String| {
         // Windows doesn't allow a name to end with a full stop or a space.
         title.truncate(title.trim_end_matches(['.', ' ']).len());

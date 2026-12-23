@@ -19,6 +19,7 @@ mod transcribe;
 mod ui;
 mod update;
 mod vision;
+mod web;
 mod wordlist;
 mod worker;
 

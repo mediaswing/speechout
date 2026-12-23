@@ -20,6 +20,17 @@ pub fn without_extension(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(stem, _)| stem)
 }
 
+/// A title as part of a file's name: without characters that names can't have,
+/// and not too long. Empty if nothing is left.
+pub fn as_file_name(title: &str) -> String {
+    const MAX_CHARS: usize = 80;
+    let cleaned: String =
+        title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let name: String = cleaned.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_CHARS).collect();
+    // Windows doesn't allow a name to end with a full stop or a space.
+    name.trim_end_matches(['.', ' ']).to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +47,12 @@ mod tests {
         assert_eq!(display_name(&Path::new("dir").join("a b.mp3")), "a b.mp3");
         assert_eq!(without_extension("my.talk.wma"), "my.talk");
         assert_eq!(without_extension("README"), "README");
+    }
+
+    #[test]
+    fn makes_file_names_from_titles() {
+        assert_eq!(as_file_name("City 2/1 Town: \"what a game\"..."), "City 2 1 Town what a game");
+        assert_eq!(as_file_name("???"), "");
+        assert_eq!(as_file_name(&"é".repeat(200)).chars().count(), 80);
     }
 }
