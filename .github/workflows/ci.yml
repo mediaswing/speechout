@@ -1,0 +1,167 @@
+# Builds and tests the app on Windows and Ubuntu for every push to main and every
+# pull request. Each system's own code, in src/platform and src/package, can only
+# be compiled on that system, so without this it would only be built when a
+# release is tagged (see release.yml). The macOS code isn't built here or there,
+# so run cargo clippy and cargo test on a Mac after changing it.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes an older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      # As in release.yml: libheif and libde265 are built into speechout.exe,
+      # which decodes HEIC photos with them.
+      VCPKGRS_TRIPLET: x64-windows-static-md
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: clippy
+      # The prefix keeps these caches apart from the release workflow's, so what
+      # CI saves can never change how a release is built.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: v1-rust-ci
+      # "ci" in the key keeps this cache apart from the release workflow's.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vcpkg-cache
+          key: vcpkg-libheif-ci-${{ env.VCPKGRS_TRIPLET }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: vcpkg-libheif-ci-${{ env.VCPKGRS_TRIPLET }}-
+      # The runner image includes vcpkg. As in release.yml.
+      - name: Install libheif with vcpkg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # libheif 1.23.6 made its HEIC decoder, libde265, a default feature,
+          # which [core] leaves out; older ports always build it.
+          $port = Get-Content "$env:VCPKG_INSTALLATION_ROOT\ports\libheif\vcpkg.json" -Raw | ConvertFrom-Json
+          $features = if ($port.features.PSObject.Properties.Name -contains 'libde265') { 'core,libde265' } else { 'core' }
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install "libheif[$features]:$env:VCPKGRS_TRIPLET" --disable-metrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+      - name: Install the WiX Toolset
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The installer's dialogs, and the action that opens the app at the end.
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add --global WixToolset.UI.wixext/6.0.2 WixToolset.Util.wixext/6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+      # Each system's own code is only linted on that system.
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # Among the tests, builds_msi packages the test build as an .msi.
+      - run: cargo test --locked
+
+
+  ubuntu:
+    name: Ubuntu (${{ matrix.arch }})
+    # As in release.yml: the oldest supported Ubuntu LTS, on both architectures.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # Let both builds finish, so a failure in one doesn't hide the other's.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GitHub's own mirror of Ubuntu's packages can fall behind, listing a
+      # version Ubuntu has already replaced and removed, which then can't be
+      # downloaded. Ubuntu's own servers are always consistent. apt checks
+      # every package's signature, so this doesn't change what is trusted.
+      - name: Use Ubuntu's own package servers
+        run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            echo "http://archive.ubuntu.com/ubuntu/" | sudo tee /etc/apt/apt-mirrors.txt
+          fi
+          sudo find /etc/apt -name '*.list' -o -name '*.sources' | xargs -r sudo sed -i \
+            's|http://azure\.archive\.ubuntu\.com/ubuntu|http://archive.ubuntu.com/ubuntu|g'
+          # The image's package lists can name versions Ubuntu has since
+          # replaced and removed, so fetch current lists from the servers above.
+          sudo apt-get update
+      - uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: >-
+            espeak-ng pkg-config libasound2-dev libxkbcommon-dev libwayland-dev
+            libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
+          # The architecture keeps amd64 and arm64 packages in separate caches.
+          version: 1-${{ matrix.arch }}
+      # The step above carries on, and caches what it got, when a package fails
+      # to download. Stop here and say which, rather than later at the linker.
+      - name: Check the packages are installed
+        run: |
+          command -v espeak-ng
+          pkg-config --exists --print-errors alsa xkbcommon wayland-client gl x11 xcursor xrandr xi
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: v1-rust-ci
+      # Each system's own code is only linted on that system.
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # Among the tests, builds_valid_deb checks a .deb with dpkg-deb.
+      - run: cargo test --locked
+
+  format:
+    name: Formatting
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      # rustfmt reads every file, whichever system its code is for, so one
+      # check covers all three. The settings are in rustfmt.toml.
+      - run: cargo fmt --check
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: v1-rust-ci
+      - run: cargo install cargo-audit --locked
+      # Fails on known vulnerabilities in anything Cargo.lock pulls in.
+      - run: cargo audit
