@@ -1,7 +1,9 @@
-# Builds and tests the app on Windows, Ubuntu and macOS for every push to main and
+# Builds and tests the app on Windows and Ubuntu for every push to main and
 # every pull request. Each system's own code, in src/platform and src/package, can
 # only be compiled on that system, so without this it would only be built when a
-# release is tagged (see release.yml).
+# release is tagged (see release.yml). The macOS code isn't built here or there, as
+# GitHub's Apple Silicon runners are too often unavailable, so run cargo clippy and
+# cargo test on a Mac after changing it.
 
 name: CI
 
@@ -76,36 +78,6 @@ jobs:
       # Among the tests, builds_msi packages the test build as an .msi.
       - run: cargo test --locked
 
-
-  macos:
-    name: macOS (Apple Silicon)
-    # An arm64 runner: the only kind of Mac the installer package is for.
-    runs-on: macos-15
-    env:
-      # The tests that use ffmpeg fail, rather than being skipped, without it.
-      REQUIRE_FFMPEG: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check this is Apple Silicon
-        run: test "$(uname -m)" = arm64
-      - name: Install ffmpeg
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install --quiet ffmpeg
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          toolchain: stable
-          components: clippy
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          prefix-key: v1-rust-ci
-      # Each system's own code is only linted on that system.
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      # Among the tests, builds_ad_hoc_signed_pkg packages the test build as a .pkg.
-      - run: cargo test --locked
 
   ubuntu:
     name: Ubuntu (${{ matrix.arch }})

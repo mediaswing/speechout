@@ -9,9 +9,10 @@
 #   * Windows: `speechout --package-msi dist` (src/package/windows.rs) writes
 #     the WiX source for an .msi and builds it with the WiX Toolset. The job runs
 #     twice, on x64 and Arm runners, each building and testing an MSI natively.
-#   * macOS: `speechout --package-macos dist` (src/package/macos.rs) makes the
-#     app bundle and a .pkg that installs it, for Apple Silicon only. It is ad
-#     hoc signed, not notarised, so macOS warns people who download it.
+#
+# The macOS .pkg isn't built here, as GitHub's Apple Silicon runners are too often
+# unavailable. It is made on a Mac with `speechout --package-macos dist`
+# (src/package/macos.rs) and added to the release by hand.
 #
 # Before publishing, every download is scanned by VirusTotal, and the release
 # notes end with a table of the results and links to the reports.
@@ -244,51 +245,6 @@ jobs:
           if-no-files-found: error
           retention-days: 28
 
-  macos:
-    name: macOS .pkg (Apple Silicon)
-    needs: version
-    runs-on: macos-15
-    env:
-      # The oldest macOS the package says it installs on.
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
-      # As in ci.yml: the tests that use ffmpeg fail, rather than being skipped,
-      # without it.
-      REQUIRE_FFMPEG: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check this is Apple Silicon
-        run: test "$(uname -m)" = arm64
-      - name: Install ffmpeg
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install --quiet ffmpeg
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          prefix-key: v1-rust
-      - run: cargo test --locked
-      - run: cargo build --release --locked
-      # Checks the package's contents and signature as it makes it.
-      - run: target/release/speechout --package-macos dist
-      - name: Test installing the .pkg
-        run: |
-          set -euo pipefail
-          sudo installer -pkg dist/*.pkg -target /
-          app="/Applications/Common Speech Output.app"
-          codesign --verify --strict "$app"
-          "$app/Contents/MacOS/speechout" --version
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: macos-aarch64
-          path: dist/*.pkg
-          if-no-files-found: error
-          retention-days: 28
-
   # Uploads each download to VirusTotal, waits for the scans and writes a table
   # of the results with links to the full reports. The table goes on this run's
   # summary page and at the end of the release notes. A detection is a warning,
@@ -297,7 +253,7 @@ jobs:
   # VT_API_KEY secret, and only this step can see it.
   virustotal:
     name: Scan the downloads with VirusTotal
-    needs: [linux, windows, macos]
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -312,7 +268,7 @@ jobs:
         run: |
           set -uo pipefail
           shopt -s nullglob
-          files=(dist/*.deb dist/*.msi dist/*.pkg)
+          files=(dist/*.deb dist/*.msi)
           api=https://www.virustotal.com/api/v3
           md=virustotal.md
           reply=$(mktemp)
@@ -424,7 +380,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [linux, windows, macos, virustotal]
+    needs: [linux, windows, virustotal]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -452,5 +408,4 @@ jobs:
           files: |
             artifacts/*.deb
             artifacts/*.msi
-            artifacts/*.pkg
           fail_on_unmatched_files: true
