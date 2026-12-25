@@ -68,6 +68,10 @@ jobs:
             runner: ubuntu-22.04
           - arch: arm64
             runner: ubuntu-22.04-arm
+    env:
+      # As in ci.yml: the tests that use ffmpeg fail, rather than being skipped,
+      # without it.
+      REQUIRE_FFMPEG: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +96,10 @@ jobs:
             libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
           # The architecture keeps amd64 and arm64 packages in separate caches.
           version: 1-${{ matrix.arch }}
-      # The step above carries on when a package fails to download.
+      # As in ci.yml, not with the packages above.
+      - name: Install ffmpeg
+        run: sudo apt-get install --yes --no-install-recommends ffmpeg
+      # The cached packages' step carries on when a package fails to download.
       - name: Check the packages are installed
         run: |
           command -v espeak-ng

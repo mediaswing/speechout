@@ -876,6 +876,8 @@ pub(crate) mod tests {
     #[test]
     fn real_ffmpeg_adds_the_description_as_an_extra_track() {
         let Some(program) = ffmpeg_or_skip() else { return };
+        let version = Command::new(&program).arg("-version").output().unwrap().stdout;
+        let version = String::from_utf8_lossy(&version);
         let dir = tempfile::tempdir().unwrap();
         let control = Control::default();
         let tone = |text: &str| {
@@ -901,8 +903,10 @@ pub(crate) mod tests {
             let listing = run(&program, &[], &out, &[], MAX_FFMPEG_TIME, &control, &|| {}).unwrap().unwrap().errors;
             assert_eq!(audio_tracks_in(&listing), tracks, "{listing}");
             assert!(listing.contains("Audio Description"), "{listing}");
-            // Only MP4 has somewhere to say what the track is for.
-            assert_eq!(listing.contains("(visual impaired)"), name.ends_with(".mp4"), "{listing}");
+            // Only MP4 has somewhere to say what the track is for, and ffmpeg 4
+            // (in Ubuntu 22.04) doesn't show it. The track's name is always there.
+            let says_purpose = name.ends_with(".mp4") && !version.starts_with("ffmpeg version 4.");
+            assert_eq!(listing.contains("(visual impaired)"), says_purpose, "{version}{listing}");
             assert!((duration_in(&listing).unwrap() - seconds).abs() <= 0.15, "{listing}");
             assert_eq!(std::fs::read(&video).unwrap(), before, "the original isn't touched");
 
