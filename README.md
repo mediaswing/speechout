@@ -381,7 +381,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 Set the version in `Cargo.toml`, add a section to `CHANGELOG.md`, and push a tag
 such as `v0.1.0`. [The release workflow](.github/workflows/release.yml) builds the
 .msi and .deb files, and publishes them. The macOS .pkg is made on a Mac with
-`speechout --package-macos dist`, and added to the release by hand. It is ad hoc
+`scripts/package-macos.sh`, which says how to add it to the release. It is ad hoc
 signed, not notarised.
 
 ## Licence
