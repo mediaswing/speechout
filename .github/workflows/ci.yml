@@ -1,7 +1,7 @@
 # Builds and tests the app on Windows, Ubuntu and macOS for every push to main and
 # every pull request. Each system's own code, in src/platform and src/package, can
 # only be compiled on that system, so without this it would only be built when a
-# release is tagged (see release.yml), and the macOS code not even then.
+# release is tagged (see release.yml).
 
 name: CI
 

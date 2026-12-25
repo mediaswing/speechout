@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   local AI system and saves an audio description: an MP3 as long as the video, with
   each description spoken at its moment. It can also save a copy of the video with the
   description mixed with its sound as an extra audio track, if they are the same length. It needs ffmpeg.
+- A download for Macs with Apple Silicon.
 
 ## [5.9.0] - 2026-12-23
 

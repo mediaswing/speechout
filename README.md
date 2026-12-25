@@ -38,13 +38,16 @@ Downloads are on the [releases page](https://github.com/mediaswing/speechout/rel
 | Windows on Arm PCs | `speechout-<version>-windows-aarch64.msi` |
 | Ubuntu 22.04 or later on x64 PCs | `speechout-<version>-ubuntu-amd64.deb` |
 | Ubuntu 22.04 or later on Arm | `speechout-<version>-ubuntu-arm64.deb` |
+| macOS 11 or later on Apple Silicon Macs | `speechout-<version>-macos-aarch64.pkg` |
 
 The downloads aren't signed with a paid certificate, so your computer may warn
 you. On Windows, choose **More info**, then **Run anyway**, then follow the
 installer's steps; its last page has a box to open the app.
 
-There is no download for macOS. To use the app on a Mac, [build it](#building)
-yourself.
+On a Mac, macOS will refuse to open the package at first. Try to open it once, then go
+to **System Settings**, **Privacy & Security**, choose **Open Anyway** beside the
+message about it, and follow the installer's steps. The app goes in your Applications
+folder. There is no download for Intel Macs.
 
 On Ubuntu, install with `sudo apt install ./speechout-<version>-ubuntu-amd64.deb`
 (or the `arm64` one), which also installs the eSpeak NG voices. HEIC photos need
@@ -377,8 +380,8 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 
 Set the version in `Cargo.toml`, add a section to `CHANGELOG.md`, and push a tag
 such as `v0.1.0`. [The release workflow](.github/workflows/release.yml) builds the
-.msi and .deb files, and publishes them. It doesn't build a macOS package, but
-`speechout --package-macos dist`, run on a Mac, makes an ad hoc signed .pkg.
+.msi, .deb and .pkg files, and publishes them. The .pkg is ad hoc signed, not
+notarised; `speechout --package-macos dist`, run on a Mac, makes the same one.
 
 ## Licence
 
