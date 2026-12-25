@@ -12,6 +12,8 @@
 //! * `whisper_programs()`, `whisper_installer()` and `whisper_help()`: where
 //!   whisper.cpp is usually installed, how to install it if the system has a
 //!   way (only ever used once the user agrees), and what to tell them if not.
+//! * `ffmpeg_programs()`, `ffmpeg_installer()` and `ffmpeg_help()`: the same
+//!   for ffmpeg, which takes the pictures from videos.
 //! * `restrict_dir_to_owner(dir)` and `create_private_file(path)`: keep the
 //!   database, which holds API keys, away from other users of the computer.
 //!
@@ -38,8 +40,8 @@ mod imp;
 mod unix;
 
 pub use imp::{
-    create_private_file, heic_to_jpeg, restrict_dir_to_owner, start_ollama, synthesize, system_voices, whisper_help,
-    whisper_installer, whisper_programs,
+    create_private_file, ffmpeg_help, ffmpeg_installer, ffmpeg_programs, heic_to_jpeg, restrict_dir_to_owner,
+    start_ollama, synthesize, system_voices, whisper_help, whisper_installer, whisper_programs,
 };
 
 /// The Ollama servers this app started itself, rather than opening Ollama's

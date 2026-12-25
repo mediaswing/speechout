@@ -23,7 +23,7 @@ const ZOOM_IN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key:
 const ZOOM_OUT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Minus);
 const ZOOM_RESET: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num0);
 
-const TAB_KEYS: [Key; 4] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4];
+const TAB_KEYS: [Key; 5] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5];
 
 /// Ctrl+1 for the first tab, Ctrl+2 for the second, and so on.
 pub(super) fn tab(tab: Tab) -> KeyboardShortcut {
@@ -39,20 +39,21 @@ pub(super) fn describe(ctx: &egui::Context) -> Vec<(String, &'static str)> {
     vec![
         ("Tab, Shift+Tab".to_owned(), t("Move between controls")),
         (t("Space, Enter").to_owned(), t("Press the control with the focus")),
-        (keys(&Tab::ALL.map(tab)), t("Go to General, Settings, Wordlist or Audio Player")),
-        (keys(&[OPEN]), t("Choose a file; on the Audio Player tab, an audio file")),
+        (keys(&Tab::ALL.map(tab)), t("Go to General, Settings, Wordlist, Audio Player or Describe Video")),
+        (keys(&[OPEN]), t("Choose a file; on the Describe Video tab, a video; on the Audio Player tab, an audio file")),
         (keys(&[READ]), t("Read aloud; on the Audio Player tab, play")),
         (keys(&[PAUSE]), t("Pause or resume")),
         (keys(&[PREVIOUS, NEXT]), t("On the Audio Player tab, in a playlist, go to the previous or next track")),
         (
             keys(&[STOP]),
             t(
-                "Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts",
+                "Stop reading, saving, opening, describing, playing or transcribing; close a dropdown list or the keyboard shortcuts",
             ),
         ),
         (
             keys(&[SAVE]),
-            t("Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript"),
+            t("Save as MP3; on the Settings tab, save the API key; on the Describe Video tab, save the audio \
+               description; on the Audio Player tab, save the transcript"),
         ),
         (keys(&[SHOW_SHORTCUTS]), t("Show or hide the keyboard shortcuts")),
         (keys(&[REPEAT_STATUS]), t("Say the status message again")),
@@ -126,10 +127,13 @@ impl App {
         }
 
         let on_audio = self.tab == Tab::AudioPlayer;
+        let on_video = self.tab == Tab::DescribeVideo;
         if ctx.input_mut(|i| i.consume_shortcut(&OPEN)) {
             self.close_shortcuts(ctx);
             if on_audio {
                 self.choose_audio();
+            } else if on_video {
+                self.choose_video();
             } else {
                 // The focus stays where it is if already on this tab.
                 if self.tab != Tab::General {
@@ -156,6 +160,7 @@ impl App {
         if ctx.input_mut(|i| i.consume_shortcut(&SAVE)) {
             match self.tab {
                 Tab::Settings => self.save_api_key(),
+                Tab::DescribeVideo => self.save_description(),
                 Tab::AudioPlayer => self.save_transcript(),
                 _ => self.save_as_mp3(),
             }
@@ -175,10 +180,14 @@ impl App {
                 self.close_shortcuts(ctx);
             } else if on_audio && self.audio.busy() {
                 self.stop_audio();
+            } else if on_video && self.video.busy() {
+                self.stop_video();
             } else if self.general.job.is_some() || self.general.loading.is_some() {
                 self.stop();
             } else if self.audio.busy() {
                 self.stop_audio();
+            } else if self.video.busy() {
+                self.stop_video();
             }
         }
     }

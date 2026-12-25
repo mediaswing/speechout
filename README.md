@@ -18,6 +18,8 @@ terminal, and the name of the file that is installed.
 - **Describes JPEG, JPEG XL and HEIF/HEIC photos** using an AI model on your own computer,
   through Ollama or an OpenAI-compatible server such as LM Studio.
 - **Says where a geotagged photo was taken**, if you turn this on.
+- **Describes MP4 and MOV videos** with the same local AI model, and saves an audio
+  description to play along with the video.
 - **Changes how words are spoken** with XML wordlists, to fix pronunciation or
   keep what is read aloud suitable for a classroom.
 - **Plays MP3 files and transcribes speech in them**, on your own computer with
@@ -46,11 +48,12 @@ yourself.
 
 On Ubuntu, install with `sudo apt install ./speechout-<version>-ubuntu-amd64.deb`
 (or the `arm64` one), which also installs the eSpeak NG voices. HEIC photos need
-`libheif-examples`, which is recommended and normally installed with it.
+`libheif-examples`, and describing videos needs `ffmpeg`. Both are recommended and
+normally installed with it.
 
 ## Using it
 
-The window has four tabs down the left side, with the selected tab's controls to
+The window has five tabs down the left side, with the selected tab's controls to
 the right. Each control has a line to itself, apart from the four buttons that
 control reading, which share one, and a few that sit beside the button that acts
 on them, such as **Wordlist to remove** with **Remove this wordlist**. With very
@@ -191,6 +194,39 @@ Speakers are told apart by the pitch and tone of their voices, worked out in the
 This works well when voices differ clearly, but two similar voices can be taken for
 one, and a change of speaker in the middle of a sentence can be missed.
 
+### Describe Video
+
+Choose an MP4 or MOV video. [ffmpeg](https://ffmpeg.org/) takes a picture from it every
+10 seconds, or as often as you choose with **How often to describe what is on screen**,
+and the local AI system on the Settings tab describes each one. Moments that are blank,
+or look the same as the last one described, are left out. The descriptions appear in the
+box, each with its time, such as `1:10: A dog runs along a beach.` **Describe** does it
+again, such as after choosing another model or how often. This can take a few seconds
+for each picture, so a long video takes a while; if you stop it, what was done is kept, unless earlier
+descriptions of the same video got as far, in which case those are.
+
+**Save Audio Description** saves an MP3 as long as the video, with each description
+spoken at its moment and silence in between, in the speech service and voice chosen on
+the General tab and with your wordlists applied. Start it at the same time as the video.
+A description that runs on delays the next, and one there is no time for is left out.
+The descriptions don't avoid speech in the video, so they can talk over it.
+
+**Save Video with Description** saves a copy of the video, of the same kind, with
+an extra audio track named "Audio Description". Choose that track in your video player to
+hear the video's own sound mixed with the descriptions, turned down while each one is
+spoken. If the video has several audio tracks, the first is used. The pictures and sound
+already there are copied as they are, and the original isn't changed. This only
+works if the audio description is as long as the video: if the last description would end
+after the video does, the app says so and saves nothing, but you can still save the MP3.
+
+The model sees one picture at a time, not movement, and it can be wrong, so check the
+descriptions before giving them to anyone who relies on them.
+
+If ffmpeg isn't installed and you have Homebrew on a Mac, the app asks before running
+`brew install ffmpeg`. On Ubuntu, install the `ffmpeg` package. On Windows, download it
+from [ffmpeg.org](https://ffmpeg.org/download.html) and put `ffmpeg.exe` in
+`%APPDATA%\CommonSpeech\ffmpeg`.
+
 ## Keyboard
 
 Press F1 at any time to see this list in the app. "Ctrl" is Cmd (⌘) on a Mac, where
@@ -200,13 +236,13 @@ F1 and F2 may need you to hold Fn as well.
 | --- | --- |
 | Tab, Shift+Tab | Move between controls |
 | Space, Enter | Press the control with the focus |
-| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4 | Go to General, Settings, Wordlist or Audio Player |
-| Ctrl+O | Choose a file; on the Audio Player tab, an audio file |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Go to General, Settings, Wordlist, Audio Player or Describe Video |
+| Ctrl+O | Choose a file; on the Describe Video tab, a video; on the Audio Player tab, an audio file |
 | Ctrl+R | Read aloud; on the Audio Player tab, play |
 | Ctrl+P | Pause or resume |
 | Ctrl+B, Ctrl+F | On the Audio Player tab, in a playlist, go to the previous or next track |
-| Escape | Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts |
-| Ctrl+S | Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript |
+| Escape | Stop reading, saving, opening, describing, playing or transcribing; close a dropdown list or the keyboard shortcuts |
+| Ctrl+S | Save as MP3; on the Settings tab, save the API key; on the Describe Video tab, save the audio description; on the Audio Player tab, save the transcript |
 | F1 | Show or hide the keyboard shortcuts |
 | F2 | Say the status message again |
 | Up, Down, Home, End, or a letter | Change the choice in a dropdown |
@@ -266,6 +302,7 @@ other tools. Anyone who can read the file can use them. See [SECURITY.md](SECURI
 | Read a document with a cloud voice | The text (with wordlists applied), to that service |
 | Read a web page | A request to the website for the page, as when a browser opens it, but with no scripts, pictures or trackers. With a cloud voice, the article's text also goes to that service |
 | Describe a photo | Nothing: the photo only goes to the AI system on this computer |
+| Describe a video | Nothing: ffmpeg and the AI system run on this computer. With a cloud voice, saving the audio description sends the descriptions to that service |
 | Play or transcribe an audio file | Nothing: whisper.cpp runs on this computer |
 | Transcribe for the first time, and agree to the download | A request to Hugging Face for the speech recognition model |
 | Turn on location lookup and describe a geotagged photo | The photo's coordinates, rounded to about 100 metres, to [OpenStreetMap Nominatim](https://nominatim.org/) |
@@ -294,6 +331,7 @@ Some tests need something real, so they only run when asked for:
 ```
 cargo test real_read_aloud -- --ignored                # plays through your speakers
 E2E_IMAGE=photo.jpg cargo test real_description -- --ignored --nocapture   # needs Ollama and the internet
+E2E_VIDEO=clip.mp4 cargo test real_video -- --ignored --nocapture   # needs ffmpeg and Ollama
 E2E_AUDIO=talk.mp3 cargo test real_transcription -- --ignored --nocapture   # needs whisper.cpp and its model
 E2E_URL=https://example.com cargo test real_web_page -- --ignored --nocapture   # needs the internet
 E2E_CSV=table.csv cargo test real_csv -- --ignored --nocapture              # prints how a CSV file is read
@@ -328,6 +366,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/table.rs` | CSV tables and spreadsheet sheets as sentences to read aloud |
 | `src/id3.rs` | The ID3 tags on saved MP3s, and spotting the app's own |
 | `src/vision.rs` | Image descriptions and GPS |
+| `src/video.rs` | Describing videos with ffmpeg, and making the audio description |
 | `src/transcribe/` | Telling speech from music, whisper.cpp, and telling speakers apart |
 | `src/wordlist.rs`, `wordlists/` | Wordlists and the examples |
 | `src/store.rs` | The SQLite database |

@@ -8,7 +8,7 @@ use anyhow::Context;
 
 const DEB_DEPENDS: &str = "libc6 (>= 2.35), libgcc-s1, libstdc++6, libasound2t64 | libasound2, \
 libgl1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, espeak-ng";
-const DEB_RECOMMENDS: &str = "libheif-examples, xdg-desktop-portal, at-spi2-core, orca";
+const DEB_RECOMMENDS: &str = "libheif-examples, ffmpeg, xdg-desktop-portal, at-spi2-core, orca";
 
 /// `Exec`, `StartupWMClass` and the file's own name are the executable's name,
 /// `crate::BIN_NAME`, which the window gives as its app id (src/main.rs), so

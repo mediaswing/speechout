@@ -92,6 +92,17 @@ the images sent to it. Nothing here can tell it apart from a real AI system.
 - What whisper.cpp writes is shown only as text, with control characters and
   text-direction overrides removed.
 
+## Describing videos
+
+- ffmpeg is run directly, by absolute path, from where it is usually installed or the
+  app's own `ffmpeg` folder, and never through a shell. Anything in that folder is run
+  as you, so only put ffmpeg there. It is never installed without a yes from you.
+- ffmpeg is told to read the file as an MP4 or MOV and to open only files, so something
+  else passed off as a video, such as a playlist, can't make it use the network. It gets
+  two minutes for each picture, and a video that says it is over 12 hours long is refused.
+- The pictures come back through a pipe and are never saved. They go only to the local
+  AI system, as photos do.
+
 ## Debug logs
 
 Logs never contain API keys or the text being read, and record only warnings and

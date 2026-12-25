@@ -21,6 +21,7 @@ mod shortcuts;
 #[cfg(test)]
 mod tests;
 mod updates;
+mod video_tab;
 mod widgets;
 mod wordlist_tab;
 
@@ -42,10 +43,11 @@ pub(crate) enum Tab {
     Settings,
     Wordlist,
     AudioPlayer,
+    DescribeVideo,
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [Tab::General, Tab::Settings, Tab::Wordlist, Tab::AudioPlayer];
+    const ALL: [Tab; 5] = [Tab::General, Tab::Settings, Tab::Wordlist, Tab::AudioPlayer, Tab::DescribeVideo];
 
     /// Names the tab's button for the focus, whatever the language.
     fn id(self) -> &'static str {
@@ -53,6 +55,7 @@ impl Tab {
             Tab::General => "General",
             Tab::Settings => "Settings",
             Tab::Wordlist => "Wordlist",
+            Tab::DescribeVideo => "Describe Video",
             Tab::AudioPlayer => "Audio Player",
         }
     }
@@ -63,6 +66,7 @@ impl Tab {
             Tab::General => t("General"),
             Tab::Settings => t("Settings"),
             Tab::Wordlist => t("Wordlist"),
+            Tab::DescribeVideo => t("Describe Video"),
             Tab::AudioPlayer => t("Audio Player"),
         }
     }
@@ -73,6 +77,7 @@ impl Tab {
             Tab::General => "🏠",
             Tab::Settings => "⚙",
             Tab::Wordlist => "🏷",
+            Tab::DescribeVideo => "🎬",
             Tab::AudioPlayer => "🎵",
         };
         format!("{icon}  {}", self.name())
@@ -156,6 +161,7 @@ pub struct App {
     /// Checking for a new version, at startup or from the Settings tab.
     updates: updates::UpdateState,
     wordlists: wordlist_tab::WordlistState,
+    video: video_tab::VideoState,
     audio: audio_tab::AudioState,
 }
 
@@ -189,6 +195,7 @@ impl App {
             settings_tab: settings::SettingsState::new(&store, &settings),
             updates: updates::UpdateState::default(),
             wordlists: wordlist_tab::WordlistState::new(wordlists),
+            video: video_tab::VideoState::default(),
             audio: audio_tab::AudioState::default(),
             settings,
             store,
@@ -288,6 +295,10 @@ impl App {
                 Msg::TranscribeStage(id, text) => self.transcription_stage(id, text),
                 Msg::TranscribeProgress(id, p) => self.transcription_progress(id, p),
                 Msg::Transcribed(id, result) => self.transcribed(id, result),
+                Msg::VideoStage(id, text) => self.video_stage(id, text),
+                Msg::VideoProgress(id, p) => self.video_progress(id, p),
+                Msg::VideoDescribed(id, result) => self.video_described(id, result),
+                Msg::VideoSaved(id, result) => self.description_saved(id, result),
                 Msg::Update(result, requested) => self.update_checked(result, requested),
                 Msg::Failed(text) => {
                     // Only reading aloud or saving fails this way. A file being
@@ -324,7 +335,7 @@ impl App {
     }
 
     fn tab_bar(&mut self, ui: &mut Ui) {
-        // So screen readers can say "tab 1 of 4".
+        // So screen readers can say "tab 1 of 5".
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
             node.set_role(Role::TabList);
             node.set_label(t("Tabs"));
@@ -366,13 +377,20 @@ impl App {
     fn open_dropped_file(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         if let Some(path) = dropped {
-            let tab = if audio_tab::is_audio(&path) { Tab::AudioPlayer } else { Tab::General };
+            let tab = if audio_tab::is_audio(&path) {
+                Tab::AudioPlayer
+            } else if crate::video::is_video(&path) {
+                Tab::DescribeVideo
+            } else {
+                Tab::General
+            };
             if self.tab != tab {
                 self.switch_tab(tab);
             }
             self.close_shortcuts(ctx);
             match tab {
                 Tab::AudioPlayer => self.open_audio(path),
+                Tab::DescribeVideo => self.open_video(path),
                 _ => self.open_file(path),
             }
         }
@@ -402,6 +420,7 @@ impl App {
                     Tab::General => self.show_general(ui),
                     Tab::Settings => self.show_settings(ui),
                     Tab::Wordlist => self.show_wordlists(ui),
+                    Tab::DescribeVideo => self.show_video(ui),
                     Tab::AudioPlayer => self.show_audio(ui),
                 }
             });
@@ -422,6 +441,7 @@ impl eframe::App for App {
     /// Called on closing the window and on Cmd+Q, after which macOS ends the
     /// app without returning to `main`.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.video.stop_for_exit();
         crate::platform::stop_started_ollama();
         log::info!("Exiting");
     }

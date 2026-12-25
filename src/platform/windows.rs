@@ -149,3 +149,21 @@ pub fn whisper_help() -> &'static str {
          github.com/ggml-org/whisper.cpp/releases, then choose whisper-cli.exe on the Settings tab",
     )
 }
+
+/// Windows has no usual place for ffmpeg, so it is only found in the app's own
+/// ffmpeg folder.
+pub fn ffmpeg_programs() -> Vec<std::path::PathBuf> {
+    Vec::new()
+}
+
+pub fn ffmpeg_installer() -> Option<crate::transcribe::whisper::Installer> {
+    None
+}
+
+pub fn ffmpeg_help() -> String {
+    crate::i18n::tf(
+        "Describing videos needs ffmpeg, which isn't installed. Download it for Windows from ffmpeg.org, put \
+         ffmpeg.exe in the folder {folder}, then try again.",
+        &[("folder", &crate::video::own_folder().display())],
+    )
+}

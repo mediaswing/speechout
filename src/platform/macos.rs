@@ -129,11 +129,14 @@ pub fn whisper_programs() -> Vec<std::path::PathBuf> {
         .collect()
 }
 
+fn brew() -> Option<std::path::PathBuf> {
+    BREW_PREFIXES.iter().map(|p| Path::new(p).join("bin/brew")).find(|p| p.is_file())
+}
+
 /// Homebrew, if it is installed.
 pub fn whisper_installer() -> Option<crate::transcribe::whisper::Installer> {
-    let brew = BREW_PREFIXES.iter().map(|p| Path::new(p).join("bin/brew")).find(|p| p.is_file())?;
     Some(crate::transcribe::whisper::Installer {
-        program: brew,
+        program: brew()?,
         args: &["install", "whisper-cpp"],
         command: "brew install whisper-cpp",
     })
@@ -144,6 +147,27 @@ pub fn whisper_help() -> &'static str {
         "whisper.cpp isn't installed. Install Homebrew from brew.sh and run \
          \"brew install whisper-cpp\", or choose the whisper-cli program on the Settings tab",
     )
+}
+
+pub fn ffmpeg_programs() -> Vec<std::path::PathBuf> {
+    BREW_PREFIXES.iter().map(|prefix| Path::new(prefix).join("bin/ffmpeg")).collect()
+}
+
+/// Homebrew, if it is installed.
+pub fn ffmpeg_installer() -> Option<crate::transcribe::whisper::Installer> {
+    Some(crate::transcribe::whisper::Installer {
+        program: brew()?,
+        args: &["install", "ffmpeg"],
+        command: "brew install ffmpeg",
+    })
+}
+
+pub fn ffmpeg_help() -> String {
+    crate::i18n::t(
+        "Describing videos needs ffmpeg, which isn't installed. Install Homebrew from brew.sh and run \
+         \"brew install ffmpeg\", then try again.",
+    )
+    .to_owned()
 }
 
 #[cfg(test)]

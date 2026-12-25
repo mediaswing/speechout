@@ -43,7 +43,7 @@ const SHORT_PROMPT: &str = "Describe this image in plain sentences.";
 /// A model that answered but couldn't help. Another prompt or model may do
 /// better, which isn't so of a server that isn't running.
 #[derive(Debug)]
-struct ModelProblem(String);
+pub struct ModelProblem(String);
 
 impl std::fmt::Display for ModelProblem {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -267,10 +267,8 @@ pub fn describe(
     resolve_gps: bool,
     on_starting: &dyn Fn(),
 ) -> anyhow::Result<String> {
-    let address = check_local_address(&ai.address)?;
-    let models = pick_models(ai, &address, on_starting)?;
-    let image = base64::engine::general_purpose::STANDARD.encode(prepare_image(path, kind)?);
-    let mut description = ask_until_answered(ai.kind, &address, &models, &image)?;
+    let mut describer = Describer::new(ai, on_starting)?;
+    let mut description = describer.describe(&prepare_image(path, kind)?, &[PROMPT, SHORT_PROMPT])?;
     if resolve_gps {
         match gps_coordinates(path) {
             Ok(Some((lat, lon))) => {
@@ -282,6 +280,35 @@ pub fn describe(
         }
     }
     Ok(description)
+}
+
+/// Describes one picture after another, as for a video.
+pub struct Describer {
+    kind: AiKind,
+    address: String,
+    models: Vec<String>,
+    /// Which model and prompt last gave an answer, so they are tried first.
+    worked: usize,
+}
+
+impl Describer {
+    /// Finds the models to use. If Ollama is installed but not running, starts
+    /// it first, calling `on_starting`.
+    pub fn new(ai: &LocalAi, on_starting: &dyn Fn()) -> anyhow::Result<Self> {
+        let address = check_local_address(&ai.address)?;
+        let models = pick_models(ai, &address, on_starting)?;
+        Ok(Self { kind: ai.kind, address, models, worked: 0 })
+    }
+
+    /// Describes a JPEG with the first of `prompts` that a model answers. Give
+    /// the same number of prompts each time.
+    pub fn describe(&mut self, jpeg: &[u8], prompts: &[&str]) -> anyhow::Result<String> {
+        let image = base64::engine::general_purpose::STANDARD.encode(jpeg);
+        let (description, worked) =
+            ask_until_answered(self.kind, &self.address, &self.models, prompts, &image, self.worked)?;
+        self.worked = worked;
+        Ok(description)
+    }
 }
 
 /// The models to try: the chosen one, or if there isn't one, the server's best
@@ -309,19 +336,28 @@ fn pick_models(ai: &LocalAi, address: &str, on_starting: &dyn Fn()) -> anyhow::R
 
 /// Tries each model with each prompt until one answers. If none does, the
 /// first model's problem is the one reported, as that's the one the user chose.
-fn ask_until_answered(kind: AiKind, address: &str, models: &[String], image: &str) -> anyhow::Result<String> {
+/// The pair numbered `first` is tried before the rest, and the number of the one
+/// that answered comes back with the description.
+fn ask_until_answered(
+    kind: AiKind,
+    address: &str,
+    models: &[String],
+    prompts: &[&str],
+    image: &str,
+    first: usize,
+) -> anyhow::Result<(String, usize)> {
     let mut first_problem = None;
-    for model in models {
-        for prompt in [PROMPT, SHORT_PROMPT] {
-            log::info!("Describing an image with the model {model}");
-            match ask(kind, address, model, prompt, image) {
-                Ok(description) => return Ok(description),
-                Err(e) if e.is::<ModelProblem>() => {
-                    log::warn!("{e:#}");
-                    first_problem.get_or_insert(e);
-                }
-                Err(e) => return Err(e),
+    let pairs: Vec<(&String, &str)> = models.iter().flat_map(|m| prompts.iter().map(move |p| (m, *p))).collect();
+    let order = std::iter::once(first).chain((0..pairs.len()).filter(|n| *n != first));
+    for (n, (model, prompt)) in order.filter_map(|n| pairs.get(n).map(|pair| (n, *pair))) {
+        log::info!("Describing an image with the model {model}");
+        match ask(kind, address, model, prompt, image) {
+            Ok(description) => return Ok((description, n)),
+            Err(e) if e.is::<ModelProblem>() => {
+                log::warn!("{e:#}");
+                first_problem.get_or_insert(e);
             }
+            Err(e) => return Err(e),
         }
     }
     Err(first_problem.unwrap_or_else(|| anyhow::anyhow!(t("the local AI system has no models"))))
@@ -888,7 +924,9 @@ mod tests {
     fn tries_every_model_and_prompt_then_reports_the_first_problem() {
         let (address, requests) = mock_server(r#"{"response":""}"#);
         let models = ["first".to_owned(), "second".to_owned()];
-        let error = ask_until_answered(AiKind::Ollama, &address, &models, "x").unwrap_err().to_string();
+        let error = ask_until_answered(AiKind::Ollama, &address, &models, &[PROMPT, SHORT_PROMPT], "x", 0)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("first"), "{error}");
         let asked: Vec<String> = requests.try_iter().collect();
         assert_eq!(asked.len(), 4);
@@ -897,7 +935,8 @@ mod tests {
 
     #[test]
     fn a_server_that_is_not_running_is_not_retried() {
-        let error = ask_until_answered(AiKind::Ollama, "http://127.0.0.1:9", &["a".to_owned()], "x").unwrap_err();
+        let error =
+            ask_until_answered(AiKind::Ollama, "http://127.0.0.1:9", &["a".to_owned()], &[PROMPT], "x", 0).unwrap_err();
         assert!(error.to_string().contains("no local AI system answered"), "{error}");
     }
 

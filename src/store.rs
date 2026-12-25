@@ -94,6 +94,9 @@ pub struct Settings {
     pub stitch_parts: bool,
     /// Play a sound when something works, fails, or opens a dialog box.
     pub play_sounds: bool,
+    /// How often a video is described, in seconds: one of
+    /// [`crate::video::INTERVALS`].
+    pub video_interval: u32,
     /// The language code chosen on the Settings tab, such as `cy`. Empty
     /// follows the computer's language.
     pub language: String,
@@ -114,6 +117,7 @@ impl Default for Settings {
             check_updates: true,
             stitch_parts: false,
             play_sounds: true,
+            video_interval: crate::video::DEFAULT_INTERVAL,
             language: String::new(),
         }
     }
@@ -236,6 +240,10 @@ impl Store {
         s.check_updates = self.get("check_updates")?.as_deref() != Some("0");
         s.stitch_parts = self.get("stitch_parts")?.as_deref() == Some("1");
         s.play_sounds = self.get("play_sounds")?.as_deref() != Some("0");
+        if let Some(v) = self.get("video_interval")? {
+            let known = crate::video::INTERVALS.into_iter().find(|i| i.to_string() == v);
+            s.video_interval = known.unwrap_or(s.video_interval);
+        }
         s.language = self.get("language")?.unwrap_or_default();
         Ok(s)
     }
@@ -265,6 +273,7 @@ impl Store {
         self.set("check_updates", if s.check_updates { "1" } else { "0" })?;
         self.set("stitch_parts", if s.stitch_parts { "1" } else { "0" })?;
         self.set("play_sounds", if s.play_sounds { "1" } else { "0" })?;
+        self.set("video_interval", &s.video_interval.to_string())?;
         self.set("language", &s.language)?;
         tx.commit()?;
 

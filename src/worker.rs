@@ -1,7 +1,7 @@
 //! The slow work, on background threads, so the window keeps answering the
 //! keyboard and the screen reader: opening files, describing images, finding
-//! voices, speaking and saving, playing audio files and transcribing them. Each
-//! job reports back with a [`Msg`].
+//! voices, speaking and saving, playing audio files and transcribing them, and
+//! describing videos. Each job reports back with a [`Msg`].
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -22,6 +22,7 @@ use crate::store::AiKind;
 use crate::text::capitalise;
 use crate::transcribe::{self, Heard, Summary, Transcript, whisper};
 use crate::update::{self, Version};
+use crate::video;
 use crate::vision::{self, LocalAi};
 use crate::web;
 use crate::wordlist::{Substitutions, Wordlist};
@@ -60,6 +61,15 @@ pub enum Msg {
     TranscribeProgress(u64, f32),
     /// A transcript, or `None` if stopped. An error is ready for the status bar.
     Transcribed(u64, Result<Option<Transcript>, String>),
+    /// What describing a video, or saving its audio description, is doing now
+    /// and how far through it is, numbered in the same way.
+    VideoStage(u64, String),
+    VideoProgress(u64, f32),
+    /// A video's description, or `None` if stopped before there was any.
+    VideoDescribed(u64, Result<Option<video::Description>, String>),
+    /// An audio description was saved, and how many descriptions there was no
+    /// time to say, or `None` if stopped.
+    VideoSaved(u64, Result<Option<usize>, String>),
     /// A newer version, if there is one, and whether the user asked.
     Update(Result<Option<Version>, String>, bool),
 }
@@ -467,14 +477,14 @@ pub enum ToTranscribe {
 /// What transcribing needs, decided on with the user beforehand.
 pub struct TranscribeJob {
     pub audio: ToTranscribe,
-    pub whisper: Whisper,
+    pub whisper: Program,
     pub model: PathBuf,
     /// The user agreed to download the model, which isn't there yet.
     pub download: bool,
 }
 
-/// The whisper.cpp program, or how to install it.
-pub enum Whisper {
+/// A program the app needs, or how to install it.
+pub enum Program {
     Installed(PathBuf),
     /// It isn't installed, and the user agreed to install it this way.
     ToInstall(whisper::Installer),
@@ -535,8 +545,8 @@ fn run_transcribe(
 ) -> anyhow::Result<Option<Transcript>> {
     let progress = TranscribeProgress::new(rep, id);
     let program = match job.whisper {
-        Whisper::Installed(program) => program,
-        Whisper::ToInstall(installer) => {
+        Program::Installed(program) => program,
+        Program::ToInstall(installer) => {
             progress.stage(t("Installing whisper.cpp. This can take a few minutes.").to_owned());
             if !whisper::install(&installer, control)? {
                 return Ok(None);
@@ -616,6 +626,128 @@ fn transcribe_tracks(
         None if count == 0 => anyhow::bail!(t("there were no tracks to transcribe")),
         _ => Ok(Some(out)),
     }
+}
+
+/// What describing a video needs, decided on with the user beforehand.
+pub struct VideoJob {
+    pub path: PathBuf,
+    pub ffmpeg: Program,
+    /// How often to take a picture, in seconds.
+    pub interval: u32,
+    pub ai: LocalAi,
+    /// As for [`load_file`].
+    pub models_id: u64,
+}
+
+/// The video to add an audio description to a copy of, and the ffmpeg to do it.
+pub struct DescribedVideo {
+    pub ffmpeg: PathBuf,
+    pub video: PathBuf,
+}
+
+pub fn describe_video(rep: &Reporter, id: u64, control: Arc<Control>, job: VideoJob) {
+    rep.spawn_or(
+        move |rep| {
+            let result = logged(Level::Warn, "Describing a video", run_describe_video(rep, id, &control, job));
+            rep.send(Msg::VideoDescribed(id, result));
+        },
+        move || Msg::VideoDescribed(id, Err(panic_message())),
+    );
+}
+
+fn run_describe_video(
+    rep: &Reporter,
+    id: u64,
+    control: &Control,
+    job: VideoJob,
+) -> anyhow::Result<Option<video::Description>> {
+    let program = match job.ffmpeg {
+        Program::Installed(program) => program,
+        Program::ToInstall(installer) => {
+            rep.send(Msg::VideoStage(id, t("Installing ffmpeg. This can take a few minutes.").to_owned()));
+            if !whisper::install(&installer, control)? {
+                return Ok(None);
+            }
+            video::find_program().context(t("ffmpeg was installed, but its program can't be found"))?
+        }
+    };
+    let describing = || t("Describing the video. This takes a while for a long one.").to_owned();
+    rep.send(Msg::VideoStage(id, describing()));
+    let started = AtomicBool::new(false);
+    let report = |step| match step {
+        video::Step::StartingOllama => {
+            started.store(true, Ordering::SeqCst);
+            rep.send(Msg::VideoStage(id, t("Starting Ollama. This can take a moment.").to_owned()));
+        }
+        video::Step::Describing(p) => {
+            // The first picture means Ollama has started.
+            if p == 0.0 && started.load(Ordering::SeqCst) {
+                rep.send(Msg::VideoStage(id, describing()));
+            }
+            rep.send(Msg::VideoProgress(id, p));
+        }
+    };
+    let result = video::describe(&program, &job.path, job.interval, &job.ai, control, &report);
+    // Ollama wasn't running when the Settings tab asked for its models.
+    if started.load(Ordering::SeqCst) {
+        let models = vision::list_models(job.ai.kind, &job.ai.address).map_err(|e| sentence(&e));
+        rep.send(Msg::Models(job.models_id, models, false));
+    }
+    result
+}
+
+/// Saves a video's audio description, in the voice `job` has, as an MP3, or
+/// `into` a copy of the video. The job's text isn't used: `description` has
+/// the words.
+pub fn save_description(
+    rep: &Reporter,
+    id: u64,
+    control: Arc<Control>,
+    job: SpeechJob,
+    description: Arc<video::Description>,
+    path: PathBuf,
+    into: Option<DescribedVideo>,
+) {
+    rep.spawn_or(
+        move |rep| {
+            let run = || {
+                let substitutions = Substitutions::new(&job.wordlists)?;
+                let sound_of = |text: &str| {
+                    let pieces = speech::split_text(&substitutions.apply(text), job.provider);
+                    pieces.iter().map(|piece| job.sound_of(piece)).collect()
+                };
+                let progress = |p| rep.send(Msg::VideoProgress(id, p));
+                // Speaking is the first half of the bar and copying the second,
+                // sent in whole percentages, so the window isn't woken for nothing.
+                let last = std::cell::Cell::new(None);
+                let copying = std::cell::Cell::new(false);
+                let report = |step| {
+                    let p = match step {
+                        video::SaveStep::Speaking(p) => p / 2.0,
+                        video::SaveStep::Copying(p) => {
+                            if !copying.replace(true) {
+                                let stage = t("Adding the audio description to a copy of the video.");
+                                rep.send(Msg::VideoStage(id, stage.to_owned()));
+                            }
+                            0.5 + p / 2.0
+                        }
+                    };
+                    let percent = Some((p * 100.0) as u32);
+                    if last.replace(percent) != percent {
+                        progress(p);
+                    }
+                };
+                match &into {
+                    Some(DescribedVideo { ffmpeg, video }) => {
+                        video::save_with_video(ffmpeg, video, &description, &path, &control, sound_of, &report)
+                    }
+                    None => video::save_track(&description, &path, &control, sound_of, &progress),
+                }
+            };
+            rep.send(Msg::VideoSaved(id, logged(Level::Warn, "Saving an audio description", run())));
+        },
+        move || Msg::VideoSaved(id, Err(panic_message())),
+    );
 }
 
 #[cfg(test)]

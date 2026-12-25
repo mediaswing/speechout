@@ -126,6 +126,20 @@ pub fn whisper_help() -> &'static str {
     )
 }
 
+pub fn ffmpeg_programs() -> Vec<PathBuf> {
+    find_program(&["ffmpeg"]).into_iter().collect()
+}
+
+/// Installing a package needs an administrator's password, so it is left to the user.
+pub fn ffmpeg_installer() -> Option<crate::transcribe::whisper::Installer> {
+    None
+}
+
+pub fn ffmpeg_help() -> String {
+    crate::i18n::t("Describing videos needs ffmpeg, which isn't installed. Install the ffmpeg package, then try again.")
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

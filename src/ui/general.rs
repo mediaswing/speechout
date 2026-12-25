@@ -232,11 +232,7 @@ impl App {
             tf("Opening {name}.", &[("name", &name)])
         });
         self.general.loading = Some(name);
-        let ai = LocalAi {
-            kind: self.settings.ai_kind,
-            address: self.settings.ai_address.clone(),
-            model: self.settings.ai_model.clone(),
-        };
+        let ai = self.local_ai();
         worker::load_file(
             &self.rep,
             self.general.load_id,
@@ -246,6 +242,15 @@ impl App {
             self.settings.resolve_gps,
             self.settings_tab.models_id,
         );
+    }
+
+    /// The local AI system chosen on the Settings tab.
+    pub(super) fn local_ai(&self) -> LocalAi {
+        LocalAi {
+            kind: self.settings.ai_kind,
+            address: self.settings.ai_address.clone(),
+            model: self.settings.ai_model.clone(),
+        }
     }
 
     /// Fetches the page at the address in the box. Returns whether the address
@@ -370,6 +375,16 @@ impl App {
         if self.general.job.is_some() {
             return Err(t("Something is already being read or saved. Stop it first.").to_owned());
         }
+        self.speech_job_for(text, chapters)
+    }
+
+    /// What's needed to speak `text` in the chosen voice, or a message saying
+    /// what's missing.
+    pub(super) fn speech_job_for(
+        &mut self,
+        text: Arc<String>,
+        chapters: Arc<Vec<document::Chapter>>,
+    ) -> Result<SpeechJob, String> {
         let provider = self.settings.provider;
         let Some(voice) = self.current_voice() else {
             // If finding them failed earlier, this tries again.

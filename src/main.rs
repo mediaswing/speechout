@@ -18,6 +18,7 @@ mod text;
 mod transcribe;
 mod ui;
 mod update;
+mod video;
 mod vision;
 mod web;
 mod wordlist;

@@ -1461,12 +1461,12 @@ Rhoi'r rhain yn eu lle?</translated>
     <translated>Pwyso'r rheolydd sydd â'r ffocws</translated>
   </message>
   <message>
-    <english>Go to General, Settings, Wordlist or Audio Player</english>
-    <translated>Mynd i Cyffredinol, Gosodiadau, Rhestr Eiriau neu Chwaraewr Sain</translated>
+    <english>Go to General, Settings, Wordlist, Audio Player or Describe Video</english>
+    <translated>Mynd i Cyffredinol, Gosodiadau, Rhestr Eiriau, Chwaraewr Sain neu Disgrifio Fideo</translated>
   </message>
   <message>
-    <english>Choose a file; on the Audio Player tab, an audio file</english>
-    <translated>Dewis ffeil; ar y tab Chwaraewr Sain, ffeil sain</translated>
+    <english>Choose a file; on the Describe Video tab, a video; on the Audio Player tab, an audio file</english>
+    <translated>Dewis ffeil; ar y tab Disgrifio Fideo, fideo; ar y tab Chwaraewr Sain, ffeil sain</translated>
   </message>
   <message>
     <english>Read aloud; on the Audio Player tab, play</english>
@@ -1481,12 +1481,12 @@ Rhoi'r rhain yn eu lle?</translated>
     <translated>Ar y tab Chwaraewr Sain, mewn rhestr chwarae, mynd i'r trac blaenorol neu nesaf</translated>
   </message>
   <message>
-    <english>Stop reading, saving, opening, playing or transcribing; close a dropdown list or the keyboard shortcuts</english>
-    <translated>Stopio darllen, cadw, agor, chwarae neu drawsgrifio; cau cwymplen neu'r llwybrau byr bysellfwrdd</translated>
+    <english>Stop reading, saving, opening, describing, playing or transcribing; close a dropdown list or the keyboard shortcuts</english>
+    <translated>Stopio darllen, cadw, agor, disgrifio, chwarae neu drawsgrifio; cau cwymplen neu'r llwybrau byr bysellfwrdd</translated>
   </message>
   <message>
-    <english>Save as MP3; on the Settings tab, save the API key; on the Audio Player tab, save the transcript</english>
-    <translated>Cadw fel MP3; ar y tab Gosodiadau, cadw'r allwedd API; ar y tab Chwaraewr Sain, cadw'r trawsgrifiad</translated>
+    <english>Save as MP3; on the Settings tab, save the API key; on the Describe Video tab, save the audio description; on the Audio Player tab, save the transcript</english>
+    <translated>Cadw fel MP3; ar y tab Gosodiadau, cadw'r allwedd API; ar y tab Disgrifio Fideo, cadw'r disgrifiad sain; ar y tab Chwaraewr Sain, cadw'r trawsgrifiad</translated>
   </message>
   <message>
     <english>Show or hide the keyboard shortcuts</english>
@@ -2043,5 +2043,253 @@ Agor y dudalen lwytho i lawr yn eich porwr gwe?</translated>
   <message>
     <english>Open the page</english>
     <translated>Agor y dudalen</translated>
+  </message>
+  <message>
+    <english>Describe Video</english>
+    <translated>Disgrifio Fideo</translated>
+  </message>
+  <message>
+    <english>Describe</english>
+    <translated>Disgrifio</translated>
+  </message>
+  <message>
+    <english>Choose a video</english>
+    <translated>Dewis fideo</translated>
+  </message>
+  <message>
+    <english>Choose a video first.</english>
+    <translated>Dewiswch fideo yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Choose a video to describe</english>
+    <translated>Dewiswch fideo i'w ddisgrifio</translated>
+  </message>
+  <message>
+    <english>MP4 and MOV videos</english>
+    <translated>Fideos MP4 a MOV</translated>
+  </message>
+  <message>
+    <english>Type the path of a video first.</english>
+    <translated>Teipiwch lwybr fideo yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>Video to describe (MP4 or MOV). Type its path and press Enter, or use the button to choose it.</english>
+    <translated>Fideo i'w ddisgrifio (MP4 neu MOV). Teipiwch ei lwybr a phwyso Enter, neu defnyddiwch y botwm i'w ddewis.</translated>
+  </message>
+  <message>
+    <english>This kind of file can't be described here. Choose an MP4 or MOV video.</english>
+    <translated>Does dim modd disgrifio'r math hwn o ffeil yma. Dewiswch fideo MP4 neu MOV.</translated>
+  </message>
+  <message>
+    <english>The file could not be opened.</english>
+    <translated>Nid oedd modd agor y ffeil.</translated>
+  </message>
+  <message>
+    <english>Pictures are taken from the video with ffmpeg and described by the local AI system chosen on the Settings tab, so the video never leaves this computer. The audio description is an MP3 file as long as the video, to play along with it, in the voice chosen on the General tab. It can also be added to a copy of the video as an extra audio track, mixed with the video's own sound, if it is as long as the video. It doesn't avoid speech in the video.</english>
+    <translated>Caiff lluniau eu tynnu o'r fideo gyda ffmpeg a'u disgrifio gan y system AI leol a ddewiswyd ar y tab Gosodiadau, felly nid yw'r fideo byth yn gadael y cyfrifiadur hwn. Ffeil MP3 mor hir â'r fideo yw'r disgrifiad sain, i'w chwarae gydag ef, yn y llais a ddewiswyd ar y tab Cyffredinol. Gellir ei ychwanegu hefyd at gopi o'r fideo fel trac sain ychwanegol, wedi'i gymysgu â sain y fideo ei hun, os yw mor hir â'r fideo. Nid yw'n osgoi lleferydd yn y fideo.</translated>
+  </message>
+  <message>
+    <english>{service} is a cloud service: the descriptions are sent to it over the internet when you save them.</english>
+    <translated>Gwasanaeth cwmwl yw {service}: caiff y disgrifiadau eu hanfon ato dros y rhyngrwyd pan fyddwch yn eu cadw.</translated>
+  </message>
+  <message>
+    <english>How often to describe what is on screen</english>
+    <translated>Pa mor aml i ddisgrifio'r hyn sydd ar y sgrin</translated>
+  </message>
+  <message>
+    <english>Every {count} seconds</english>
+    <translated>Bob {count} eiliad</translated>
+  </message>
+  <message>
+    <english>Every minute</english>
+    <translated>Bob munud</translated>
+  </message>
+  <message>
+    <english>Press Describe to use this for the video that is open.</english>
+    <translated>Pwyswch Disgrifio i ddefnyddio hyn ar gyfer y fideo sydd ar agor.</translated>
+  </message>
+  <message>
+    <english>Describing, {percent}%</english>
+    <translated>Yn disgrifio, {percent}%</translated>
+  </message>
+  <message>
+    <english>Descriptions, each with its time in the video</english>
+    <translated>Disgrifiadau, pob un gyda'i amser yn y fideo</translated>
+  </message>
+  <message>
+    <english>Describing the video. This takes a while for a long one.</english>
+    <translated>Yn disgrifio'r fideo. Mae hyn yn cymryd amser os yw'n un hir.</translated>
+  </message>
+  <message>
+    <english>Described {name}: 1 description, ready to save as an audio description.</english>
+    <translated>Wedi disgrifio {name}: 1 disgrifiad, yn barod i'w gadw fel disgrifiad sain.</translated>
+  </message>
+  <message>
+    <english>Described {name}: {count} descriptions, ready to save as an audio description.</english>
+    <translated>Wedi disgrifio {name}: {count} disgrifiad, yn barod i'w cadw fel disgrifiad sain.</translated>
+  </message>
+  <message>
+    <english>Describing {name} ended early, but what was done has been kept.</english>
+    <translated>Daeth disgrifio {name} i ben yn gynnar, ond cadwyd yr hyn a wnaed.</translated>
+  </message>
+  <message>
+    <english>Stopped describing {name}. What was done has been kept, and can be saved.</english>
+    <translated>Wedi stopio disgrifio {name}. Cadwyd yr hyn a wnaed, a gellir ei gadw fel ffeil.</translated>
+  </message>
+  <message>
+    <english>Stopped describing the video.</english>
+    <translated>Wedi stopio disgrifio'r fideo.</translated>
+  </message>
+  <message>
+    <english>Stopping, once the current moment has been described.</english>
+    <translated>Yn stopio, ar ôl i'r foment bresennol gael ei disgrifio.</translated>
+  </message>
+  <message>
+    <english>No video is being described.</english>
+    <translated>Does dim fideo'n cael ei ddisgrifio.</translated>
+  </message>
+  <message>
+    <english>1 moment couldn't be described.</english>
+    <translated>Nid oedd modd disgrifio 1 foment.</translated>
+  </message>
+  <message>
+    <english>{count} moments couldn't be described.</english>
+    <translated>Nid oedd modd disgrifio {count} o fomentau.</translated>
+  </message>
+  <message>
+    <english>The video is still being described. Wait for it to finish, or stop it first.</english>
+    <translated>Mae'r fideo'n dal i gael ei ddisgrifio. Arhoswch iddo orffen, neu stopiwch ef yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>The audio description is still being saved. Wait for it to finish, or stop it first.</english>
+    <translated>Mae'r disgrifiad sain yn dal i gael ei gadw. Arhoswch iddo orffen, neu stopiwch ef yn gyntaf.</translated>
+  </message>
+  <message>
+    <english>There's no description to save yet.</english>
+    <translated>Does dim disgrifiad i'w gadw eto.</translated>
+  </message>
+  <message>
+    <english>Save Audio Description</english>
+    <translated>Cadw Disgrifiad Sain</translated>
+  </message>
+  <message>
+    <english>Save the audio description</english>
+    <translated>Cadw'r disgrifiad sain</translated>
+  </message>
+  <message>
+    <english>{name} audio description.mp3</english>
+    <translated>Disgrifiad sain {name}.mp3</translated>
+  </message>
+  <message>
+    <english>1 description was left out, as there wasn't time to say it.</english>
+    <translated>Gadawyd 1 disgrifiad allan, gan nad oedd amser i'w ddweud.</translated>
+  </message>
+  <message>
+    <english>{count} descriptions were left out, as there wasn't time to say them.</english>
+    <translated>Gadawyd {count} disgrifiad allan, gan nad oedd amser i'w dweud.</translated>
+  </message>
+  <message>
+    <english>Install ffmpeg?</english>
+    <translated>Gosod ffmpeg?</translated>
+  </message>
+  <message>
+    <english>Installing ffmpeg. This can take a few minutes.</english>
+    <translated>Yn gosod ffmpeg. Gall hyn gymryd ychydig funudau.</translated>
+  </message>
+  <message>
+    <english>ffmpeg wasn't installed, so the video can't be described.</english>
+    <translated>Ni osodwyd ffmpeg, felly does dim modd disgrifio'r fideo.</translated>
+  </message>
+  <message>
+    <english>Describing videos needs ffmpeg, which isn't installed. Install it now by running "{command}"? This installs a program on your computer and can take a few minutes.</english>
+    <translated>Mae angen ffmpeg i ddisgrifio fideos, ac nid yw wedi'i osod. Ei osod nawr drwy redeg "{command}"? Mae hyn yn gosod rhaglen ar eich cyfrifiadur a gall gymryd ychydig funudau.</translated>
+  </message>
+  <message>
+    <english>Describing videos needs ffmpeg, which isn't installed. Install Homebrew from brew.sh and run "brew install ffmpeg", then try again.</english>
+    <translated>Mae angen ffmpeg i ddisgrifio fideos, ac nid yw wedi'i osod. Gosodwch Homebrew o brew.sh a rhedwch "brew install ffmpeg", yna rhowch gynnig arall arni.</translated>
+  </message>
+  <message>
+    <english>Describing videos needs ffmpeg, which isn't installed. Install the ffmpeg package, then try again.</english>
+    <translated>Mae angen ffmpeg i ddisgrifio fideos, ac nid yw wedi'i osod. Gosodwch y pecyn ffmpeg, yna rhowch gynnig arall arni.</translated>
+  </message>
+  <message>
+    <english>Describing videos needs ffmpeg, which isn't installed. Download it for Windows from ffmpeg.org, put ffmpeg.exe in the folder {folder}, then try again.</english>
+    <translated>Mae angen ffmpeg i ddisgrifio fideos, ac nid yw wedi'i osod. Llwythwch ef i lawr ar gyfer Windows o ffmpeg.org, rhowch ffmpeg.exe yn y ffolder {folder}, yna rhowch gynnig arall arni.</translated>
+  </message>
+  <message>
+    <english>ffmpeg could not be started from {path}</english>
+    <translated>nid oedd modd cychwyn ffmpeg o {path}</translated>
+  </message>
+  <message>
+    <english>ffmpeg could not take any pictures from the video. The debug log has what it said</english>
+    <translated>ni allai ffmpeg dynnu unrhyw luniau o'r fideo. Mae'r hyn a ddywedodd yn y log dadfygio</translated>
+  </message>
+  <message>
+    <english>ffmpeg took too long to read the video</english>
+    <translated>cymerodd ffmpeg ormod o amser i ddarllen y fideo</translated>
+  </message>
+  <message>
+    <english>ffmpeg was installed, but its program can't be found</english>
+    <translated>gosodwyd ffmpeg, ond does dim modd dod o hyd i'w raglen</translated>
+  </message>
+  <message>
+    <english>the video is blank, so there is nothing to describe</english>
+    <translated>mae'r fideo'n wag, felly does dim byd i'w ddisgrifio</translated>
+  </message>
+  <message>
+    <english>the video is longer than 12 hours</english>
+    <translated>mae'r fideo'n hirach na 12 awr</translated>
+  </message>
+  <message>
+    <english>there are no pictures in this file, only sound</english>
+    <translated>does dim lluniau yn y ffeil hon, dim ond sain</translated>
+  </message>
+  <message>
+    <english>this isn't an MP4 or MOV video that can be read, or it is damaged</english>
+    <translated>nid fideo MP4 neu MOV y gellir ei ddarllen yw hwn, neu mae wedi'i ddifrodi</translated>
+  </message>
+  <message>
+    <english>Save Video with Description</english>
+    <translated>Cadw Fideo gyda Disgrifiad</translated>
+  </message>
+  <message>
+    <english>Save a copy of the video with the audio description</english>
+    <translated>Cadw copi o'r fideo gyda'r disgrifiad sain</translated>
+  </message>
+  <message>
+    <english>{name} with audio description</english>
+    <translated>{name} gyda disgrifiad sain</translated>
+  </message>
+  <message>
+    <english>That is the original video, which is never changed. Choose another name.</english>
+    <translated>Dyna'r fideo gwreiddiol, nad yw byth yn cael ei newid. Dewiswch enw arall.</translated>
+  </message>
+  <message>
+    <english>the video has changed since it was described. Describe it again first</english>
+    <translated>mae'r fideo wedi newid ers iddo gael ei ddisgrifio. Disgrifiwch ef eto yn gyntaf</translated>
+  </message>
+  <message>
+    <english>the last description ends {seconds} seconds after the video does, so it wasn't added to it. Save Audio Description can still save it as an MP3 file</english>
+    <translated>mae'r disgrifiad olaf yn gorffen {seconds} eiliad ar ôl y fideo, felly ni chafodd ei ychwanegu ato. Gall Cadw Disgrifiad Sain ei gadw fel ffeil MP3 o hyd</translated>
+  </message>
+  <message>
+    <english>ffmpeg could not add the audio description to the video. The debug log has what it said</english>
+    <translated>ni allai ffmpeg ychwanegu'r disgrifiad sain at y fideo. Mae'r hyn a ddywedodd yn y log dadfygio</translated>
+  </message>
+  <message>
+    <english>could not save the video</english>
+    <translated>nid oedd modd cadw'r fideo</translated>
+  </message>
+  <message>
+    <english>The rest of the video could not be read.</english>
+    <translated>Nid oedd modd darllen gweddill y fideo.</translated>
+  </message>
+  <message>
+    <english>Adding the audio description to a copy of the video.</english>
+    <translated>Yn ychwanegu'r disgrifiad sain at gopi o'r fideo.</translated>
+  </message>
+  <message>
+    <english>The earlier descriptions have been kept.</english>
+    <translated>Mae'r disgrifiadau cynharach wedi'u cadw.</translated>
   </message>
 </translation>

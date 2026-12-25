@@ -219,6 +219,7 @@ fn the_keyboard_reaches_every_control_on_general_in_order() {
         "Settings",
         "Wordlist",
         "Audio Player",
+        "Describe Video",
         "What to read",
         "File to read",
         "Choose a file",
@@ -483,14 +484,27 @@ fn tabs_are_tabs_with_plain_names_and_a_selected_state() {
         .filter(|n| n.accesskit_node().role() == Role::Tab)
         .map(|n| n.accesskit_node().label().unwrap())
         .collect();
-    assert_eq!(names, ["General", "Settings", "Wordlist", "Audio Player"]);
+    assert_eq!(names, ["General", "Settings", "Wordlist", "Audio Player", "Describe Video"]);
     assert_eq!(selected(&h), ["General"]);
-    for (key, name) in
-        [(Key::Num2, "Settings"), (Key::Num3, "Wordlist"), (Key::Num4, "Audio Player"), (Key::Num1, "General")]
-    {
+    for (key, name) in [
+        (Key::Num2, "Settings"),
+        (Key::Num3, "Wordlist"),
+        (Key::Num4, "Audio Player"),
+        (Key::Num5, "Describe Video"),
+        (Key::Num1, "General"),
+    ] {
         command(&mut h, key);
         assert_eq!(selected(&h), [name]);
         assert_eq!(focused(&h).as_deref(), Some(name), "the focus goes with the tab");
+    }
+}
+
+#[test]
+fn every_tab_icon_can_be_drawn() {
+    let (h, _) = window();
+    let font = egui::FontId::proportional(15.0);
+    for tab in Tab::ALL {
+        assert!(h.ctx.fonts_mut(|f| f.has_glyphs(&font, &tab.label())), "{}", tab.label());
     }
 }
 
@@ -500,7 +514,7 @@ fn tabs_belong_to_a_tab_list() {
     let lists: Vec<_> = h.root().children_recursive().filter(|n| n.accesskit_node().role() == Role::TabList).collect();
     assert_eq!(lists.len(), 1, "one tab list");
     let tabs = lists[0].children_recursive().filter(|n| n.accesskit_node().role() == Role::Tab).count();
-    assert_eq!(tabs, 4);
+    assert_eq!(tabs, 5);
 }
 
 #[test]
@@ -543,6 +557,8 @@ fn headings_are_headings() {
 
     command(&mut h, Key::Num3);
     assert_eq!(headings(&h), ["Wordlist", "Installed Wordlists"]);
+    command(&mut h, Key::Num5);
+    assert_eq!(headings(&h), ["Describe Video"]);
     command(&mut h, Key::Num4);
     assert_eq!(headings(&h), ["Audio Player"]);
     press(&mut h, Key::F1);
@@ -1331,6 +1347,7 @@ fn the_keyboard_reaches_every_control_on_the_audio_player_in_order() {
     assert_eq!(focused(&h).as_deref(), Some("Audio Player"));
     let stops = tab_stops(&mut h, Modifiers::NONE);
     let expected = [
+        "Describe Video",
         "Audio file to play",
         "Choose an audio file",
         "Play",
@@ -2143,4 +2160,209 @@ fn typing_another_address_while_a_page_opens_does_not_change_what_was_asked_for(
     a.page_loaded(id, Ok(crate::web::Article { title: "Asked for".to_owned(), text: "Asked for.".to_owned() }));
     assert_eq!(a.general.loading, None, "the half-typed address isn't opened");
     assert_eq!(script.asked.borrow().as_slice(), ["Save the speech as an MP3 file: Asked for.mp3"]);
+}
+
+#[test]
+fn the_keyboard_reaches_every_control_on_describe_video_in_order() {
+    let (mut h, _) = window();
+    command(&mut h, Key::Num5);
+    assert_eq!(focused(&h).as_deref(), Some("Describe Video"));
+    let stops = tab_stops(&mut h, Modifiers::NONE);
+    let expected = [
+        "Video to describe",
+        "Choose a video",
+        "How often to describe",
+        "Describe",
+        "Stop",
+        "Save Audio Description",
+        "Save Video with Description",
+        "Descriptions, each with its time",
+        "General",
+        "Settings",
+        "Wordlist",
+        "Audio Player",
+        "Describe Video",
+    ];
+    assert_eq!(stops.len(), expected.len(), "{stops:?}");
+    for (stop, wanted) in stops.iter().zip(expected) {
+        assert!(stop.contains(wanted), "{stop:?} should be {wanted:?}: {stops:?}");
+    }
+    h.check_accessibility();
+}
+
+#[test]
+fn describe_video_says_what_it_needs_first() {
+    let (mut h, script) = window();
+    command(&mut h, Key::Num5);
+    command(&mut h, Key::S);
+    assert_eq!(status(&h), "Choose a video first.");
+    focus_on(&mut h, "Stop");
+    press(&mut h, Key::Space);
+    assert_eq!(status(&h), "No video is being described.");
+    script.files.borrow_mut().push_back(PathBuf::from("/tmp/talk.mp3"));
+    command(&mut h, Key::O);
+    assert_eq!(script.asked.borrow().last().unwrap(), "Choose a video to describe");
+    assert!(status(&h).contains("Choose an MP4 or MOV video"), "{}", status(&h));
+    script.files.borrow_mut().push_back(PathBuf::from("/does/not/exist.mov"));
+    command(&mut h, Key::O);
+    assert_eq!(status(&h), "exist.mov: The file could not be opened.");
+    assert_eq!(app(&h).tab, Tab::DescribeVideo);
+    assert!(!app(&h).video.busy());
+}
+
+#[test]
+fn how_often_to_describe_is_remembered() {
+    let (mut h, _) = window();
+    command(&mut h, Key::Num5);
+    focus_on(&mut h, "How often to describe");
+    assert_eq!(node_by_label(&h, "How often").accesskit_node().value().unwrap(), "Every 10 seconds");
+    press(&mut h, Key::End);
+    assert_eq!(node_by_label(&h, "How often").accesskit_node().value().unwrap(), "Every minute");
+    assert_eq!(saved_settings(&h).video_interval, 60);
+}
+
+/// A window with a stand-in ffmpeg, whose 20-second video has two scenes, and a
+/// stand-in AI system that says the same of both, along with the video.
+#[cfg(unix)]
+fn window_with_video(dir: &std::path::Path) -> (Window, Script, PathBuf) {
+    let (address, _requests) =
+        crate::vision::mock_server(r#"{"models":[{"name":"moondream"}],"response":"A red square."}"#);
+    let mut store = Store::in_memory().unwrap();
+    let mut settings = store.settings().unwrap();
+    settings.ai_address = address;
+    settings.video_interval = 5;
+    store.save_settings(&settings).unwrap();
+    let (mut h, script) = open(store);
+    app_mut(&mut h).video.ffmpeg = Some(crate::video::tests::stand_in_ffmpeg(dir, 20));
+    let video = dir.join("trip.MOV");
+    std::fs::write(&video, b"stand-in").unwrap();
+    command(&mut h, Key::Num5);
+    (h, script, video)
+}
+
+/// The whole way through, with the stand-ins and the real system voice. CI
+/// installs eSpeak NG for this on Ubuntu.
+#[cfg(unix)]
+#[test]
+fn from_video_to_audio_description_through_the_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script, video) = window_with_video(dir.path());
+    script.files.borrow_mut().push_back(video);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "Described trip.MOV");
+    assert_eq!(status(&h), "Described trip.MOV: 1 description, ready to save as an audio description.");
+    assert_eq!(app(&h).video.text(), "0:05: A red square.");
+    assert_eq!(script.asked.borrow().len(), 1, "nothing needed asking: {:?}", script.asked.borrow());
+
+    script.files.borrow_mut().push_back(dir.path().join("track"));
+    command(&mut h, Key::S);
+    assert_eq!(script.asked.borrow().last().unwrap(), "Save the audio description: trip audio description.mp3");
+    wait_for_status(&mut h, "Saved track.mp3.");
+    let pcm = crate::audio::decode(std::fs::read(dir.path().join("track.mp3")).unwrap()).unwrap();
+    let seconds = pcm.samples.len() as f64 / f64::from(pcm.rate);
+    assert!((seconds - 20.0).abs() < 0.3, "as long as the video: {seconds}");
+
+    // Never over the original, but as a copy of the same kind.
+    let original = dir.path().join("trip.MOV");
+    script.files.borrow_mut().push_back(original.clone());
+    focus_on(&mut h, "Save Video with Description");
+    press(&mut h, Key::Space);
+    let asked = script.asked.borrow().last().unwrap().clone();
+    assert!(asked.ends_with(": trip with audio description.mov"), "{asked}");
+    assert!(status(&h).contains("is the original video"), "{}", status(&h));
+    script.files.borrow_mut().push_back(dir.path().join("copy"));
+    press(&mut h, Key::Space);
+    wait_for_status(&mut h, "Saved copy.mov.");
+    assert_eq!(std::fs::read_to_string(dir.path().join("copy.mov")).unwrap(), "copied\n");
+    assert_eq!(std::fs::read(original).unwrap(), b"stand-in");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_video_that_cannot_be_described_leaves_nothing_of_the_last_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script, video) = window_with_video(dir.path());
+    script.files.borrow_mut().push_back(video);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "Described trip.MOV");
+    script.files.borrow_mut().push_back(PathBuf::from("/tmp/film.avi"));
+    command(&mut h, Key::O);
+    assert_eq!(app(&h).video.text(), "");
+    command(&mut h, Key::S);
+    assert_eq!(status(&h), "Choose a video first.");
+}
+
+#[test]
+fn stopping_a_video_and_late_answers() {
+    let (mut h, _) = window();
+    command(&mut h, Key::Num5);
+    let old = app_mut(&mut h).video.begin_for_test();
+    let id = app_mut(&mut h).video.begin_for_test();
+    command(&mut h, Key::S);
+    assert!(status(&h).contains("still being described"), "{}", status(&h));
+    escape(&mut h);
+    assert!(status(&h).starts_with("Stopping"), "{}", status(&h));
+    let found = |problem: Option<&str>| crate::video::Description {
+        cues: vec![crate::video::Cue { at: 5.0, text: "A dog.".to_owned() }],
+        seconds: 20.0,
+        failed: 1,
+        stopped: problem.is_none(),
+        problem: problem.map(str::to_owned),
+    };
+    app_mut(&mut h).video_described(old, Ok(None));
+    assert!(app(&h).video.busy(), "an answer about an earlier video doesn't end this one");
+    app_mut(&mut h).video_described(id, Ok(Some(found(None))));
+    h.run_steps(2);
+    assert!(status(&h).contains("has been kept"), "{}", status(&h));
+    assert!(status(&h).contains("1 moment couldn't be described."), "{}", status(&h));
+    assert_eq!(app(&h).video.text(), "0:05: A dog.");
+
+    // Describing again keeps the earlier descriptions unless it gets further.
+    let mut further = found(Some("It broke."));
+    further.cues[0] = crate::video::Cue { at: 10.0, text: "A cat.".to_owned() };
+    for (result, says, text) in [
+        (Ok(None), "Stopped describing the video. The earlier", "0:05: A dog."),
+        (Err("No answer.".to_owned()), "No answer. The earlier", "0:05: A dog."),
+        (Ok(Some(found(None))), "Stopped describing the video. The earlier", "0:05: A dog."),
+        (Ok(Some(found(Some("It broke.")))), "It broke. The earlier", "0:05: A dog."),
+        (Ok(Some(further)), "what was done has been kept.", "0:10: A cat."),
+    ] {
+        let id = app_mut(&mut h).video.begin_for_test();
+        app_mut(&mut h).video_described(id, result);
+        h.run_steps(2);
+        assert!(status(&h).contains(says), "{says}: {}", status(&h));
+        assert_eq!(app(&h).video.text(), text);
+    }
+    assert!(status(&h).ends_with("It broke."), "{}", status(&h));
+    assert_eq!(status_live(&h), Live::Assertive);
+}
+
+/// Closing the app while ffmpeg is copying a video leaves no half-made copy.
+#[cfg(unix)]
+#[test]
+fn closing_while_saving_a_video_leaves_nothing_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, script, video) = window_with_video(dir.path());
+    script.files.borrow_mut().push_back(video);
+    command(&mut h, Key::O);
+    wait_for_status(&mut h, "Described trip.MOV");
+    // From here on it never finishes copying.
+    let program = dir.path().join("ffmpeg");
+    let slow = std::fs::read_to_string(&program).unwrap().replace("echo copied", "exec sleep 60; echo copied");
+    std::fs::write(&program, slow).unwrap();
+    let hidden = || {
+        let names = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name());
+        names.filter(|n| n.to_string_lossy().ends_with(".tmp")).count()
+    };
+    script.files.borrow_mut().push_back(dir.path().join("copy.mov"));
+    focus_on(&mut h, "Save Video with Description");
+    press(&mut h, Key::Space);
+    let end = Instant::now() + Duration::from_secs(20);
+    while hidden() == 0 {
+        assert!(Instant::now() < end, "the copy never started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    app_mut(&mut h).video.stop_for_exit();
+    assert_eq!(hidden(), 0);
+    assert!(!dir.path().join("copy.mov").exists());
 }

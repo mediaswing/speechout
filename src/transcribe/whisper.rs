@@ -41,8 +41,8 @@ pub fn find_program(chosen: Option<&Path>) -> Option<PathBuf> {
     crate::platform::whisper_programs().into_iter().chain(in_own_folder).find(|p| p.is_file())
 }
 
-/// A way to install whisper.cpp on this system, offered only with the user's
-/// agreement.
+/// A way to install whisper.cpp, or ffmpeg, on this system, offered only with
+/// the user's agreement.
 pub struct Installer {
     pub program: PathBuf,
     pub args: &'static [&'static str],
@@ -52,7 +52,7 @@ pub struct Installer {
 
 /// Runs the installer. Returns `Ok(false)` if stopped.
 pub fn install(installer: &Installer, control: &Control) -> anyhow::Result<bool> {
-    log::info!("Installing whisper.cpp with {}", installer.command);
+    log::info!("Installing with {}", installer.command);
     let mut child = Command::new(&installer.program)
         .args(installer.args)
         .stdin(Stdio::null())

@@ -19,7 +19,7 @@ use crate::i18n::{t, tf};
 use crate::playlist::{self, Track};
 use crate::text::{capitalise, display_name, without_extension};
 use crate::transcribe::{Heard, Summary, Transcript, clock, sarcastic, speaker_label, whisper};
-use crate::worker::{self, Control, ToTranscribe, TranscribeJob, Whisper};
+use crate::worker::{self, Control, Program, ToTranscribe, TranscribeJob};
 
 /// What the file dialog offers: audio, and zips of it.
 const PICK_EXTENSIONS: &[&str] = &["mp3", "wav", "wma", "zip"];
@@ -303,9 +303,9 @@ impl App {
 
     /// whisper.cpp, or if it isn't installed, how to install it, once the user
     /// has agreed. `None`, having said why, if it can't be had.
-    fn whisper_or_agree_to_install(&mut self) -> Option<Whisper> {
+    fn whisper_or_agree_to_install(&mut self) -> Option<Program> {
         if let Some(program) = whisper::find_program(self.settings.whisper_program.as_deref()) {
-            return Some(Whisper::Installed(program));
+            return Some(Program::Installed(program));
         }
         if let Some(chosen) = &self.settings.whisper_program {
             let missing = tf(
@@ -329,7 +329,7 @@ impl App {
             self.set_error(sarcastic(no));
             return None;
         }
-        Some(Whisper::ToInstall(installer))
+        Some(Program::ToInstall(installer))
     }
 
     /// The speech recognition model, and whether it has to be downloaded
