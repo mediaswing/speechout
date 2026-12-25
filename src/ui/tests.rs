@@ -216,21 +216,8 @@ fn the_keyboard_reaches_every_control_on_general_in_order() {
     assert_eq!(focused(&h).as_deref(), Some("General"), "the focus starts somewhere");
     let stops = tab_stops(&mut h, Modifiers::NONE);
     let expected = [
-        "Settings",
-        "Wordlist",
-        "Audio Player",
-        "Describe Video",
-        "What to read",
-        "File to read",
-        "Choose a file",
-        "Speech Service",
-        "Voice",
-        "Read Aloud",
-        "Pause",
-        "Stop",
-        "Save as MP3",
-        "Text that will be read aloud",
-        "General",
+        "Settings", "Wordlist", "Audio Player", "Describe Video", "What to read", "File to read", "Choose a file",
+        "Speech Service", "Voice", "Read Aloud", "Pause", "Stop", "Save as MP3", "General",
     ];
     assert_eq!(stops.len(), expected.len(), "{stops:?}");
     for (stop, wanted) in stops.iter().zip(expected) {
@@ -243,9 +230,9 @@ fn the_keyboard_reaches_every_control_on_general_in_order() {
 fn shift_tab_goes_backwards() {
     let (mut h, _) = window();
     press_with(&mut h, Modifiers::SHIFT, Key::Tab);
-    assert!(focused(&h).unwrap().contains("Text that will be read aloud"), "{:?}", focused(&h));
-    press_with(&mut h, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&h).as_deref(), Some("Save as MP3"));
+    press_with(&mut h, Modifiers::SHIFT, Key::Tab);
+    assert_eq!(focused(&h).as_deref(), Some("Stop"));
 }
 
 fn choose_free_text(h: &mut Window) {
@@ -262,7 +249,6 @@ fn free_text_replaces_the_file_box_and_fills_the_pane() {
     choose_free_text(&mut h);
     let labels: Vec<String> = h.root().children_recursive().filter_map(|n| n.accesskit_node().label()).collect();
     assert!(!labels.iter().any(|l| l.contains("File to read") || l == "Choose a file"), "{labels:?}");
-    assert!(!labels.iter().any(|l| l.contains("Text that will be read aloud")), "{labels:?}");
     let free = node_by_label(&h, "Free Text: type or paste").rect();
     let dropdown = node_by_label(&h, "What to read").rect();
     assert!(
@@ -311,9 +297,11 @@ fn choosing_a_file_goes_back_to_reading_a_file_and_keeps_the_typed_text() {
 #[test]
 fn the_text_box_does_not_trap_the_keyboard() {
     let (mut h, _) = window();
-    focus_on(&mut h, "Text that will be read aloud");
+    command(&mut h, Key::Num4);
+    focus_on(&mut h, "Transcript");
+    assert!(node_by_label(&h, "Transcript").accesskit_node().is_read_only());
     press(&mut h, Key::Tab);
-    assert_eq!(focused(&h).as_deref(), Some("General"));
+    assert!(!focused(&h).unwrap().contains("Transcript"), "{:?}", focused(&h));
 }
 
 #[test]
@@ -663,10 +651,7 @@ fn opening_a_text_file_by_typing_its_path_and_pressing_enter() {
     assert!(focused(&h).unwrap().contains("File to read"), "the focus stays in the box");
     wait_for_status(&mut h, "note.txt is ready to read aloud: 5 words");
     assert_eq!(status_live(&h), Live::Polite);
-    h.step();
-    let shown = node_by_label(&h, "Text that will be read aloud").accesskit_node();
-    assert!(shown.value().unwrap().contains("Hello from a text file."));
-    assert!(shown.is_read_only());
+    assert_eq!(app(&h).general.opened.as_ref().unwrap().text.trim(), "Hello from a text file.");
 }
 
 #[test]
@@ -682,7 +667,7 @@ fn unsupported_and_missing_files_are_explained() {
 }
 
 #[test]
-fn a_long_document_is_shortened_only_in_the_text_box() {
+fn a_long_document_is_opened_whole() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("long.txt");
     std::fs::write(&path, "word ".repeat(10_000)).unwrap();
@@ -690,11 +675,8 @@ fn a_long_document_is_shortened_only_in_the_text_box() {
     script.files.borrow_mut().push_back(path);
     command(&mut h, Key::O);
     wait_for_status(&mut h, "10000 words");
-    h.step();
-    let opened = app(&h).general.opened.as_ref().unwrap();
-    assert_eq!(opened.text.split_whitespace().count(), 10_000);
-    assert!(opened.preview.len() < opened.text.len());
-    assert!(opened.preview.ends_with("All of it is read aloud and saved."));
+    let job = app_mut(&mut h).speech_job().ok().unwrap();
+    assert_eq!(job.text.split_whitespace().count(), 10_000);
 }
 
 #[test]
@@ -2083,8 +2065,7 @@ fn the_web_reader_opens_an_article_and_offers_its_headline_as_the_file_name() {
     );
     let text = app_mut(&mut h).speech_job().map(|j| j.text.to_string()).unwrap();
     assert!(text.starts_with("Young defender signs new contract with the club he joined at eight\nFirst."), "{text}");
-    h.step();
-    assert!(node_by_label(&h, "Text that will be read").accesskit_node().value().unwrap().contains("Second &"));
+    assert!(text.contains("Second &"), "{text}");
     command(&mut h, Key::S);
     assert_eq!(
         script.asked.borrow().last().unwrap(),

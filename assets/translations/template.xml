@@ -1060,10 +1060,6 @@ Replace it?</english>
     <translated></translated>
   </message>
   <message>
-    <english>This box shows only the start of the text. All of it is read aloud and saved.</english>
-    <translated></translated>
-  </message>
-  <message>
     <english>{name} is ready to read aloud: {words} words in {chapters} chapters.</english>
     <translated></translated>
   </message>
@@ -1265,10 +1261,6 @@ Replace them?</english>
   </message>
   <message>
     <english>Save as MP3</english>
-    <translated></translated>
-  </message>
-  <message>
-    <english>Text that will be read aloud, before wordlists are applied</english>
     <translated></translated>
   </message>
   <message>

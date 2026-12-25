@@ -107,8 +107,8 @@ such as the currency, is said once at the start, and empty cells are left out.
 Files that use semicolons or tabs between values, as some spreadsheets save them,
 work too.
 
-When you choose a photo, the local AI system describes it and the description goes
-in the text box, ready to read aloud or save. If Ollama is installed but not running,
+When you choose a photo, the local AI system describes it, and the description is
+ready to read aloud or save. If Ollama is installed but not running,
 the app starts it as soon as you choose a photo and says so in the status bar, and
 Ollama keeps running after the app closes. If the chosen model
 gives no answer, the app tries your other models that understand images.

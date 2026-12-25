@@ -977,10 +977,6 @@ Rhoi hon yn ei lle?</translated>
     <translated>Yn agor {name}.</translated>
   </message>
   <message>
-    <english>This box shows only the start of the text. All of it is read aloud and saved.</english>
-    <translated>Dim ond dechrau'r testun mae'r blwch hwn yn ei ddangos. Mae'r cyfan yn cael ei ddarllen yn uchel a'i gadw.</translated>
-  </message>
-  <message>
     <english>{name} is ready to read aloud: {words} words in {chapters} chapters.</english>
     <translated>Mae {name} yn barod i'w darllen yn uchel: {words} o eiriau mewn {chapters} o benodau.</translated>
   </message>
@@ -1175,10 +1171,6 @@ Rhoi'r rhain yn eu lle?</translated>
   <message>
     <english>Save as MP3</english>
     <translated>Cadw fel MP3</translated>
-  </message>
-  <message>
-    <english>Text that will be read aloud, before wordlists are applied</english>
-    <translated>Testun a fydd yn cael ei ddarllen yn uchel, cyn i'r rhestrau geiriau gael eu defnyddio</translated>
   </message>
   <message>
     <english>Settings</english>

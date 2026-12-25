@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use egui::Ui;
 
-use super::widgets::{
-    RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar, text_area,
-};
+use super::widgets::{RowButton, button_row, dropdown, editable_text_area, heading, path_field, progress_bar};
 use super::{App, Loadable, shortcuts};
 use crate::document::{self, Document, FileKind};
 use crate::i18n::{t, tf};
@@ -17,10 +15,6 @@ use crate::text::{as_file_name, display_name, without_extension};
 use crate::vision::LocalAi;
 use crate::web;
 use crate::worker::{self, Control, SpeechJob};
-
-/// How much of the text the text box shows. egui lays out the whole of a text
-/// box every time it changes, and screen readers are given all of it.
-const PREVIEW_CHARS: usize = 20_000;
 
 /// Everything the General tab keeps.
 #[derive(Default)]
@@ -100,8 +94,6 @@ pub(super) struct Opened {
     pub(super) text: Arc<String>,
     /// A book's chapters, which are saved a file for each.
     chapters: Arc<Vec<crate::document::Chapter>>,
-    /// What the text box shows: a long document would make it too slow.
-    pub(super) preview: String,
     /// The file's name, or the page's headline.
     name: String,
 }
@@ -318,14 +310,7 @@ impl App {
             Ok(Document { text, chapters }) => {
                 let words = text.split_whitespace().count();
                 let chapter_count = chapters.len();
-                let mut preview: String = text.chars().take(PREVIEW_CHARS).collect();
-                if preview.len() < text.len() {
-                    preview.push_str("\n\n");
-                    preview
-                        .push_str(t("This box shows only the start of the text. All of it is read aloud and saved."));
-                }
-                let opened =
-                    Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), preview, name: name.clone() });
+                let opened = Some(Opened { text: Arc::new(text), chapters: Arc::new(chapters), name: name.clone() });
                 match self.general.loading_source {
                     Source::Web => self.general.page = opened,
                     _ => self.general.opened = opened,
@@ -729,11 +714,5 @@ impl App {
             None => {}
         }
         self.progress_bar(ui);
-
-        // Typed text is already on show in its own box above.
-        if self.general.source != Source::FreeText {
-            let shown = self.general.chosen().map_or("", |o| o.preview.as_str());
-            text_area(ui, t("Text that will be read aloud, before wordlists are applied"), shown);
-        }
     }
 }
