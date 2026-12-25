@@ -284,7 +284,7 @@ fn pitch(frame: &[f32]) -> Option<f32> {
             (lag, r / energy)
         })
         .max_by(|a, b| a.1.total_cmp(&b.1))?;
-    (strength > 0.35).then(|| RATE as f32 / lag as f32)
+    (strength > 0.35).then_some(RATE as f32 / lag as f32)
 }
 
 /// An in-place radix-2 fast Fourier transform. The length must be a power of two.
