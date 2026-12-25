@@ -1,8 +1,7 @@
-# Builds and tests the app on Windows and Ubuntu for every push to main and every
-# pull request. Each system's own code, in src/platform and src/package, can only
-# be compiled on that system, so without this it would only be built when a
-# release is tagged (see release.yml). The macOS code isn't built here or there,
-# so run cargo clippy and cargo test on a Mac after changing it.
+# Builds and tests the app on Windows, Ubuntu and macOS for every push to main and
+# every pull request. Each system's own code, in src/platform and src/package, can
+# only be compiled on that system, so without this it would only be built when a
+# release is tagged (see release.yml), and the macOS code not even then.
 
 name: CI
 
@@ -78,6 +77,36 @@ jobs:
       - run: cargo test --locked
 
 
+  macos:
+    name: macOS (Apple Silicon)
+    # An arm64 runner: the only kind of Mac the installer package is for.
+    runs-on: macos-15
+    env:
+      # The tests that use ffmpeg fail, rather than being skipped, without it.
+      REQUIRE_FFMPEG: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check this is Apple Silicon
+        run: test "$(uname -m)" = arm64
+      - name: Install ffmpeg
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install --quiet ffmpeg
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: v1-rust-ci
+      # Each system's own code is only linted on that system.
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # Among the tests, builds_ad_hoc_signed_pkg packages the test build as a .pkg.
+      - run: cargo test --locked
+
   ubuntu:
     name: Ubuntu (${{ matrix.arch }})
     # As in release.yml: the oldest supported Ubuntu LTS, on both architectures.
@@ -91,6 +120,9 @@ jobs:
             runner: ubuntu-22.04
           - arch: arm64
             runner: ubuntu-22.04-arm
+    env:
+      # The tests that use ffmpeg fail, rather than being skipped, without it.
+      REQUIRE_FFMPEG: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,7 +148,11 @@ jobs:
             libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
           # The architecture keeps amd64 and arm64 packages in separate caches.
           version: 1-${{ matrix.arch }}
-      # The step above carries on, and caches what it got, when a package fails
+      # Not with the packages above: some of what ffmpeg needs is set up by install
+      # scripts, which that action doesn't run when it restores from its cache.
+      - name: Install ffmpeg
+        run: sudo apt-get install --yes --no-install-recommends ffmpeg
+      # The cached packages' step carries on, and caches what it got, when a package fails
       # to download. Stop here and say which, rather than later at the linker.
       - name: Check the packages are installed
         run: |

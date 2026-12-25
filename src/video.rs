@@ -623,6 +623,17 @@ pub(crate) mod tests {
     use super::*;
     use crate::store::AiKind;
 
+    /// The real ffmpeg, or `None` to skip the test on a computer without it. CI
+    /// sets REQUIRE_FFMPEG where it installs it, so there a skip is a failure.
+    fn ffmpeg_or_skip() -> Option<PathBuf> {
+        let found = find_program();
+        assert!(found.is_some() || std::env::var_os("REQUIRE_FFMPEG").is_none(), "ffmpeg isn't installed");
+        if found.is_none() {
+            eprintln!("skipped: ffmpeg isn't installed");
+        }
+        found
+    }
+
     fn cue(at: f64, text: &str) -> Cue {
         Cue { at, text: text.to_owned() }
     }
@@ -836,10 +847,7 @@ pub(crate) mod tests {
     /// playlist can't be passed off as a video.
     #[test]
     fn real_ffmpeg_reads_only_videos() {
-        let Some(program) = find_program() else {
-            eprintln!("skipped: ffmpeg isn't installed");
-            return;
-        };
+        let Some(program) = ffmpeg_or_skip() else { return };
         let dir = tempfile::tempdir().unwrap();
         let control = Control::default();
         let (video, sound) = (dir.path().join("a b.mov"), dir.path().join("sound.mov"));
@@ -867,10 +875,7 @@ pub(crate) mod tests {
     /// the video's own sound, but only if it ends when the video does.
     #[test]
     fn real_ffmpeg_adds_the_description_as_an_extra_track() {
-        let Some(program) = find_program() else {
-            eprintln!("skipped: ffmpeg isn't installed");
-            return;
-        };
+        let Some(program) = ffmpeg_or_skip() else { return };
         let dir = tempfile::tempdir().unwrap();
         let control = Control::default();
         let tone = |text: &str| {
