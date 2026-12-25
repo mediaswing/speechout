@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-25
+
 ### Removed
 
-- The box on the General tab that showed the text of a file or web page before
-  wordlists were applied. Wordlists that are turned on still apply to everything
-  read aloud or saved.
+- The box on the General tab that showed the text of a file or web page, or the
+  description of a photo, before wordlists were applied. Wordlists that are turned
+  on still apply to everything read aloud or saved.
 
 ## [6.0.0] - 2026-12-25
 

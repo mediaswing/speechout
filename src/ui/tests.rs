@@ -307,7 +307,7 @@ fn the_text_box_does_not_trap_the_keyboard() {
 #[test]
 fn every_tab_passes_the_accessible_name_check() {
     let (mut h, _) = window();
-    for key in [Key::Num1, Key::Num2, Key::Num3, Key::Num4] {
+    for key in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5] {
         command(&mut h, key);
         h.check_accessibility();
         for stop in tab_stops(&mut h, Modifiers::NONE) {
@@ -399,13 +399,23 @@ fn the_reading_buttons_work_and_keep_the_focus_when_pause_changes_to_resume() {
 fn every_control_fills_its_own_line() {
     let (mut h, _) = window();
     app_mut(&mut h).settings_tab.saved_keys.insert(crate::speech::Provider::OpenAi, true);
-    for key in [Key::Num1, Key::Num2, Key::Num3, Key::Num4] {
+    for key in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5] {
         command(&mut h, key);
         let mut rows: Vec<(Role, egui::Rect)> = h
             .root()
             .children_recursive()
             .filter(|n| {
-                let row = ["Read Aloud", "Pause", "Stop", "Save as MP3", "Play", "Transcribe"];
+                let row = [
+                    "Read Aloud",
+                    "Pause",
+                    "Stop",
+                    "Save as MP3",
+                    "Play",
+                    "Transcribe",
+                    "Describe",
+                    "Save Audio Description",
+                    "Save Video with Description",
+                ];
                 !n.accesskit_node().label().is_some_and(|l| row.contains(&l.as_str()))
             })
             .filter(|n| {

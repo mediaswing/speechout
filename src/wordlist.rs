@@ -32,9 +32,9 @@ const MAX_FIELD_CHARS: usize = 500;
 /// turned on. The classroom list starts off, because it changes the meaning of
 /// what is read, which nobody should get without asking for it.
 pub const EXAMPLES: &[(&str, bool)] = &[
-    (include_str!("../wordlists/uk-place-names.xml"), true),
-    (include_str!("../wordlists/technology-terms.xml"), true),
-    (include_str!("../wordlists/classroom-safe.xml"), false),
+    (include_str!("../assets/wordlists/uk-place-names.xml"), true),
+    (include_str!("../assets/wordlists/technology-terms.xml"), true),
+    (include_str!("../assets/wordlists/classroom-safe.xml"), false),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

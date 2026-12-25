@@ -1,7 +1,7 @@
 //! The macOS installer package: `speechout --package-macos <dir>` wraps the
 //! running binary in an `.app` bundle, ad hoc signs it, builds an installer
 //! package (.pkg) that puts the bundle in /Applications, and checks the result.
-//! All of it is here, so the release workflow needs no shell code.
+//! For a release, scripts/package-macos.sh builds the app and runs this.
 //!
 //! The signature is ad hoc because a real one needs a paid Apple certificate.
 //! Apple Silicon refuses to run unsigned code, and an ad hoc signature is enough

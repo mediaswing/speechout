@@ -11,11 +11,11 @@
 #     twice, on x64 and Arm runners, each building and testing an MSI natively.
 #
 # The macOS .pkg isn't built here, as GitHub's Apple Silicon runners are too often
-# unavailable. It is made on a Mac with scripts/package-macos.sh and
-# added to the release by hand.
+# unavailable. It is made on a Mac with scripts/package-macos.sh and added to the
+# release by hand.
 #
-# Before publishing, the downloads built here are scanned by VirusTotal, and the release
-# notes end with a table of the results and links to the reports.
+# Before publishing, the downloads built here are scanned by VirusTotal, and the
+# release notes end with a table of the results and links to the reports.
 #
 # Actions are pinned to full commit hashes, because tags can be moved, and this
 # workflow publishes what people install.

@@ -57,8 +57,8 @@ normally installed with it.
 ## Using it
 
 The window has five tabs down the left side, with the selected tab's controls to
-the right. Each control has a line to itself, apart from the four buttons that
-control reading, which share one, and a few that sit beside the button that acts
+the right. Each control has a line to itself, apart from rows of buttons, such as the
+four that control reading, and a few controls that sit beside the button that acts
 on them, such as **Wordlist to remove** with **Remove this wordlist**. With very
 large text, that button goes underneath instead. The status bar at the bottom
 says what is happening. Screen readers announce its messages without the focus
@@ -108,10 +108,10 @@ Files that use semicolons or tabs between values, as some spreadsheets save them
 work too.
 
 When you choose a photo, the local AI system describes it, and the description is
-ready to read aloud or save. If Ollama is installed but not running,
-the app starts it as soon as you choose a photo and says so in the status bar, and
-Ollama keeps running after the app closes. If the chosen model
-gives no answer, the app tries your other models that understand images.
+ready to read aloud or save. If Ollama is installed but not running, the app starts
+it as soon as you choose a photo and says so in the status bar, and Ollama keeps
+running after the app closes. If the chosen model gives no answer, the app tries your
+other models that understand images.
 
 ### Settings
 
@@ -363,6 +363,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/ui/` | The window, with one file per tab, and its accessibility tests |
 | `src/platform/` | Code that differs by system, one file per system |
 | `src/package/` | Release packaging, one file per system |
+| `scripts/package-macos.sh` | Making the macOS package for a release |
 | `src/speech/` | System and cloud voices |
 | `src/document.rs` | Text from PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX and ODS |
 | `src/web.rs` | Fetching a web page and finding the article in it |
@@ -371,7 +372,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/vision.rs` | Image descriptions and GPS |
 | `src/video.rs` | Describing videos with ffmpeg, and making the audio description |
 | `src/transcribe/` | Telling speech from music, whisper.cpp, and telling speakers apart |
-| `src/wordlist.rs`, `wordlists/` | Wordlists and the examples |
+| `src/wordlist.rs`, `assets/wordlists/` | Wordlists and the examples |
 | `src/store.rs` | The SQLite database |
 | `src/i18n.rs`, `assets/translations/` | Translations, the built-in Welsh and the template |
 
@@ -381,8 +382,8 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 Set the version in `Cargo.toml`, add a section to `CHANGELOG.md`, and push a tag
 such as `v0.1.0`. [The release workflow](.github/workflows/release.yml) builds the
 .msi and .deb files, and publishes them. The macOS .pkg is made on a Mac with
-`scripts/package-macos.sh`, which says how to add it to the release. It is ad hoc
-signed, not notarised.
+`scripts/package-macos.sh`, with the tag checked out, which says how to add it to the
+release. It is ad hoc signed, not notarised.
 
 ## Licence
 
