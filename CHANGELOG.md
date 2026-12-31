@@ -23,3 +23,12 @@
   currency column.
 - Words either side of some line breaks and tabs in DOCX files are no longer joined.
 - A debug log is moved aside when it reaches 5 MB, as SECURITY.md says.
+
+### Security
+
+- On Linux, a malformed message from another program on the same computer can no longer
+  cut the app off from D-Bus, which could stop screen readers working with it, or use up
+  its memory. The zbus and zvariant libraries are updated for
+  [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724),
+  [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740) and
+  [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741).

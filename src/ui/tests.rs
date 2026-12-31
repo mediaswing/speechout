@@ -1221,9 +1221,7 @@ fn a_wordlist_checkbox_goes_back_if_the_change_is_not_saved() {
     let path = dir.path().join("settings.sqlite3");
     let (mut h, _) = open(Store::open(&path).unwrap());
     let other = rusqlite::Connection::open(&path).unwrap();
-    other
-        .execute_batch("CREATE TRIGGER no BEFORE UPDATE ON wordlists BEGIN SELECT RAISE(ABORT, 'no'); END")
-        .unwrap();
+    other.execute_batch("CREATE TRIGGER no BEFORE UPDATE ON wordlists BEGIN SELECT RAISE(ABORT, 'no'); END").unwrap();
     command(&mut h, Key::Num3);
     focus_on(&mut h, "Classroom safe");
     press(&mut h, Key::Space);
