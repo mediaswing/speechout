@@ -385,6 +385,10 @@ such as `v0.1.0`. [The release workflow](.github/workflows/release.yml) builds t
 `src/scripts/package-macos.sh`, with the tag checked out, which says how to add it to the
 release. It is ad hoc signed, not notarised.
 
+[Another workflow](.github/workflows/prune-release-assets.yml) runs daily and deletes
+the downloads of older releases, including the .pkg, once they are more than 35 days
+old. The latest release always keeps its downloads.
+
 ## Licence
 
 [MIT](LICENSE).

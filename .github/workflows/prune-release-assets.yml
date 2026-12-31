@@ -1,0 +1,56 @@
+# Deletes the downloads attached to old GitHub releases once they are more than 35
+# days old, including the macOS .pkg added by hand. Deleted downloads can't be
+# recovered, only built again from the tag.
+#
+# The latest release always keeps its downloads, whatever their age, so there is
+# always something to install. Every release's page, notes and tag stay, as do
+# GitHub's own source code archives. Draft releases are left alone.
+
+name: Prune release assets
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prune-release-assets
+
+jobs:
+  prune:
+    name: Delete old release downloads
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      KEEP_DAYS: "35"
+    steps:
+      - name: Delete downloads past their keep date
+        run: |
+          set -euo pipefail
+          # If the latest release can't be found, this stops here, before
+          # anything is deleted.
+          LATEST=$(gh api "repos/$REPO/releases/latest" --jq .id)
+          export LATEST
+          old=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq '
+            (now - (env.KEEP_DAYS | tonumber) * 86400) as $cutoff
+            | .[]
+            | select(.draft | not)
+            | select(.id != (env.LATEST | tonumber))
+            | .tag_name as $tag
+            | .assets[]
+            | select((.created_at | fromdateiso8601) < $cutoff)
+            | "\(.id) \($tag) \(.name)"')
+          if [ -z "$old" ]; then
+            echo "No downloads to delete."
+            exit 0
+          fi
+          while read -r id tag name; do
+            echo "Deleting $name from $tag"
+            gh api --method DELETE "repos/$REPO/releases/assets/$id"
+          done <<< "$old"
