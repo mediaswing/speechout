@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Example classroom-safe wordlist for Common Speech Output.
+
+  Replaces common swear words and slurs with mild alternatives so that a
+  document can be read aloud in front of a class. It is off until you turn it
+  on, on the Wordlist tab, because it changes what the document says.
+
+  Matching is whole-word, so "Scunthorpe", "class" and "assess" are not
+  affected. No list of this kind is complete: check anything important first,
+  and add entries to suit your setting. Words with a common innocent meaning,
+  such as "ass" (a donkey), "cock" (a bird) and "Dick" (a name), are left out
+  on purpose so that they aren't changed by mistake. The exception is slurs with
+  another meaning in Britain, such as "faggots" (a dish) and "fag" (a cigarette),
+  which are replaced, as hearing one read out matters more.
+-->
+<wordlist name="Classroom safe" description="Replaces swear words and slurs with mild alternatives for reading aloud in class">
+  <!-- Swear words -->
+  <entry match="fuck" replace="flip"/>
+  <entry match="fucks" replace="flips"/>
+  <entry match="fucked" replace="flipped"/>
+  <entry match="fucking" replace="flipping"/>
+  <entry match="fucker" replace="so-and-so"/>
+  <entry match="motherfucker" replace="so-and-so"/>
+  <entry match="shit" replace="shoot"/>
+  <entry match="shits" replace="shoots"/>
+  <entry match="shitty" replace="rubbish"/>
+  <entry match="bullshit" replace="nonsense"/>
+  <entry match="damn" replace="darn"/>
+  <entry match="dammit" replace="drat"/>
+  <entry match="goddamn" replace="darn"/>
+  <entry match="hell" replace="heck"/>
+  <entry match="crap" replace="rubbish"/>
+  <entry match="crappy" replace="rubbish"/>
+  <entry match="bitch" replace="meanie"/>
+  <entry match="bastard" replace="so-and-so"/>
+  <entry match="arse" replace="bottom"/>
+  <entry match="arsehole" replace="idiot"/>
+  <entry match="asshole" replace="idiot"/>
+  <entry match="dickhead" replace="idiot"/>
+  <entry match="twat" replace="idiot"/>
+  <entry match="wanker" replace="idiot"/>
+  <entry match="tosser" replace="idiot"/>
+  <entry match="bollocks" replace="nonsense"/>
+  <entry match="bloody" replace="blooming"/>
+  <entry match="piss" replace="wee"/>
+  <entry match="pissed" replace="annoyed"/>
+  <entry match="bugger" replace="blast"/>
+  <entry match="wtf" replace="what on earth"/>
+  <entry match="omfg" replace="oh my goodness"/>
+  <!-- Other forms of them, as matching is whole-word -->
+  <entry match="fuckers" replace="so-and-sos"/>
+  <entry match="motherfuckers" replace="so-and-sos"/>
+  <entry match="bastards" replace="so-and-sos"/>
+  <entry match="fuckin" replace="flipping"/>
+  <entry match="motherfucking" replace="flipping"/>
+  <entry match="clusterfuck" replace="mess"/>
+  <entry match="fuckup" replace="mess"/>
+  <entry match="fuckwit" replace="idiot"/>
+  <entry match="shithead" replace="idiot"/>
+  <entry match="dipshit" replace="idiot"/>
+  <entry match="dumbass" replace="idiot"/>
+  <entry match="cunt" replace="idiot"/>
+  <entry match="bitchface" replace="idiot"/>
+  <entry match="fuckwits" replace="idiots"/>
+  <entry match="shitheads" replace="idiots"/>
+  <entry match="dipshits" replace="idiots"/>
+  <entry match="dumbasses" replace="idiots"/>
+  <entry match="cunts" replace="idiots"/>
+  <entry match="arseholes" replace="idiots"/>
+  <entry match="assholes" replace="idiots"/>
+  <entry match="dickheads" replace="idiots"/>
+  <entry match="twats" replace="idiots"/>
+  <entry match="wankers" replace="idiots"/>
+  <entry match="tossers" replace="idiots"/>
+  <entry match="shite" replace="rubbish"/>
+  <entry match="shittier" replace="rubbish"/>
+  <entry match="shittiest" replace="rubbish"/>
+  <entry match="crappier" replace="rubbish"/>
+  <entry match="crappiest" replace="rubbish"/>
+  <entry match="shitting" replace="pooing"/>
+  <entry match="shithole" replace="dump"/>
+  <entry match="shitholes" replace="dumps"/>
+  <entry match="horseshit" replace="nonsense"/>
+  <entry match="bullshitting" replace="nonsense"/>
+  <entry match="bullshitter" replace="nonsense"/>
+  <entry match="wanking" replace="messing about"/>
+  <entry match="wank" replace="mess about"/>
+  <entry match="damned" replace="darned"/>
+  <entry match="goddamned" replace="darned"/>
+  <entry match="damnit" replace="drat"/>
+  <entry match="goddammit" replace="drat"/>
+  <entry match="bitches" replace="meanies"/>
+  <entry match="bitchy" replace="mean"/>
+  <entry match="bitching" replace="moaning"/>
+  <entry match="arses" replace="bottoms"/>
+  <entry match="arsed" replace="bothered"/>
+  <entry match="pissing" replace="weeing"/>
+  <entry match="pisses" replace="wees"/>
+  <entry match="buggered" replace="blasted"/>
+  <entry match="buggers" replace="blasts"/>
+  <!-- Words used to put people down -->
+  <entry match="slag" replace="unkind word"/>
+  <entry match="slut" replace="unkind word"/>
+  <entry match="whore" replace="unkind word"/>
+  <entry match="retard" replace="unkind word"/>
+  <entry match="retarded" replace="unkind word"/>
+  <entry match="spastic" replace="unkind word"/>
+  <entry match="spaz" replace="unkind word"/>
+  <!-- Words used to put groups of people down -->
+  <entry match="spazzy" replace="unkind word"/>
+  <entry match="slutty" replace="unkind word"/>
+  <entry match="faggot" replace="unkind word"/>
+  <entry match="fag" replace="unkind word"/>
+  <entry match="poofter" replace="unkind word"/>
+  <entry match="lesbo" replace="unkind word"/>
+  <entry match="tranny" replace="unkind word"/>
+  <entry match="nigger" replace="unkind word"/>
+  <entry match="nigga" replace="unkind word"/>
+  <entry match="paki" replace="unkind word"/>
+  <entry match="wog" replace="unkind word"/>
+  <entry match="gook" replace="unkind word"/>
+  <entry match="kike" replace="unkind word"/>
+  <entry match="spic" replace="unkind word"/>
+  <entry match="wetback" replace="unkind word"/>
+  <entry match="raghead" replace="unkind word"/>
+  <entry match="towelhead" replace="unkind word"/>
+  <entry match="chinky" replace="unkind word"/>
+  <entry match="darkie" replace="unkind word"/>
+  <entry match="gyppo" replace="unkind word"/>
+  <entry match="pikey" replace="unkind word"/>
+  <entry match="slags" replace="unkind words"/>
+  <entry match="sluts" replace="unkind words"/>
+  <entry match="whores" replace="unkind words"/>
+  <entry match="retards" replace="unkind words"/>
+  <entry match="spastics" replace="unkind words"/>
+  <entry match="spazzes" replace="unkind words"/>
+  <entry match="faggots" replace="unkind words"/>
+  <entry match="fags" replace="unkind words"/>
+  <entry match="poofters" replace="unkind words"/>
+  <entry match="lesbos" replace="unkind words"/>
+  <entry match="trannies" replace="unkind words"/>
+  <entry match="niggers" replace="unkind words"/>
+  <entry match="niggas" replace="unkind words"/>
+  <entry match="pakis" replace="unkind words"/>
+  <entry match="wogs" replace="unkind words"/>
+  <entry match="gooks" replace="unkind words"/>
+  <entry match="kikes" replace="unkind words"/>
+  <entry match="spics" replace="unkind words"/>
+  <entry match="wetbacks" replace="unkind words"/>
+  <entry match="ragheads" replace="unkind words"/>
+  <entry match="towelheads" replace="unkind words"/>
+  <entry match="chinkies" replace="unkind words"/>
+  <entry match="darkies" replace="unkind words"/>
+  <entry match="gyppos" replace="unkind words"/>
+  <entry match="pikeys" replace="unkind words"/>
+</wordlist>

@@ -1,0 +1,7 @@
+The app's icon is "Chat, bubbles, speech, conversation, writing" by Laura Reem,
+from https://icon-icons.com/icon/chat-bubbles-speech-conversation-writing/121951
+under the Creative Commons Attribution 4.0 International License (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+commonspeech.svg is the original drawing, unchanged. The .png, .ico and .icns
+files are made from it, converted to other formats and sizes.

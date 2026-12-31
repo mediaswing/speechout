@@ -1,0 +1,4 @@
+# What cargo builds, and the packages made for a release
+/target/
+/dist/
+.DS_Store
