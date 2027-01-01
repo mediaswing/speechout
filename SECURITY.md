@@ -50,6 +50,11 @@ untrusted:
   can't be run as a command. Text goes through standard input, so it isn't visible
   in the process list.
 
+- A file chosen outside the app, such as on the right-click menu, is passed to a window that is already open by
+  writing its path in the app's data folder, for a moment. Another program running as you
+  could do the same, but only to have a file opened and read aloud, in the voice you
+  chose, which may be a cloud service's.
+
 A description is only as trustworthy as the model that wrote it, and a photo with
 text in it can influence what the model says. Descriptions are only ever shown and
 spoken, and the model has no way to act on anything.

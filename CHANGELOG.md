@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.3.2] - 2027-01-01
+
+### Added
+
+- Right-click a document or photo and choose "Read aloud with Common Speech Output" to
+  have it read. On Windows 11 it is under "Show more options". On a Mac it is under
+  Services or Quick Actions, and on Ubuntu it is on the menu in Files. If the app is
+  already open, the file is read in that window, in place of anything being read aloud or
+  played.
+- `speechout --read FILE` does the same from a terminal, and `speechout FILE` opens a file
+  without reading it. On Ubuntu, the app is also listed under "Open With".
+- Other files of plain text, such as Markdown and source code, can be read.
+
 ## [6.2.5] - 2026-12-31
 
 ### Changed

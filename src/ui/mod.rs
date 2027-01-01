@@ -25,7 +25,8 @@ mod video_tab;
 mod widgets;
 mod wordlist_tab;
 
-use std::path::PathBuf;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -33,6 +34,7 @@ use std::time::{Duration, Instant};
 use egui::accesskit::{Live, Role};
 use egui::{RichText, Ui};
 
+use crate::handover::{Listening, Request};
 use crate::i18n::{t, tf};
 use crate::sounds::Sound;
 use crate::speech::Provider;
@@ -41,6 +43,25 @@ use crate::worker::{Msg, Reporter};
 
 /// The longest closing the app waits for its jobs to tidy up.
 const EXIT_WAIT: Duration = Duration::from_secs(3);
+
+/// Files chosen outside the window within this long of each other were chosen
+/// together: file managers can start the app once for each.
+const TOGETHER: Duration = Duration::from_secs(1);
+
+/// Files chosen outside the window, waiting to be opened.
+#[derive(Default)]
+struct Asked {
+    /// Those chosen together are read one after another.
+    files: VecDeque<PathBuf>,
+    /// Whether to read them aloud, rather than only open them.
+    read: bool,
+    /// The first of them takes the place of whatever can be heard.
+    take_over: bool,
+    /// The status bar has said that the next one is waiting.
+    said: bool,
+    /// The last one chosen, and when.
+    last: Option<(PathBuf, Instant)>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tab {
@@ -148,6 +169,9 @@ pub struct App {
     rep: Reporter,
     rx: Receiver<Msg>,
     dialogs: Box<dyn Dialogs>,
+    asked: Asked,
+    /// Takes files from programs started while this window is open.
+    pub listening: Option<Listening>,
     tab: Tab,
     status: Status,
     /// A control waiting to be given the keyboard focus, by name.
@@ -206,6 +230,8 @@ impl App {
             rep,
             rx,
             dialogs,
+            asked: Asked::default(),
+            listening: None,
             tab: Tab::General,
             status: Status { text: t("Ready.").to_owned(), error: false },
             focus_wanted: Some(Tab::General.id()),
@@ -223,6 +249,11 @@ impl App {
         app.ensure_voices(app.settings.provider);
         app.request_models(false);
         app
+    }
+
+    /// For telling the window things from outside it.
+    pub fn reporter(&self) -> Reporter {
+        self.rep.clone()
     }
 
     /// Puts a message in the status bar, which screen readers announce. They
@@ -278,6 +309,7 @@ impl App {
     fn handle_messages(&mut self) {
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
+                Msg::Asked(request, when) => self.file_asked_for(request, when),
                 Msg::Voices(id, provider, result) => self.voices_loaded(id, provider, result),
                 Msg::Models(id, result, requested) => self.models_listed(id, result, requested),
                 Msg::Loaded(id, result) => self.file_loaded(id, result),
@@ -381,22 +413,100 @@ impl App {
     fn open_dropped_file(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         if let Some(path) = dropped {
-            let tab = if audio_tab::is_audio(&path) {
-                Tab::AudioPlayer
-            } else if crate::video::is_video(&path) {
-                Tab::DescribeVideo
-            } else {
-                Tab::General
-            };
-            if self.tab != tab {
-                self.switch_tab(tab);
-            }
-            self.close_shortcuts(ctx);
-            match tab {
-                Tab::AudioPlayer => self.open_audio(path),
-                Tab::DescribeVideo => self.open_video(path),
-                _ => self.open_file(path),
-            }
+            self.open_in_its_tab(ctx, path);
+        }
+    }
+
+    /// Opens a file in the tab for its kind.
+    fn open_in_its_tab(&mut self, ctx: &egui::Context, path: PathBuf) {
+        self.asked.files.clear();
+        let tab = if audio_tab::is_audio(&path) {
+            Tab::AudioPlayer
+        } else if crate::video::is_video(&path) {
+            Tab::DescribeVideo
+        } else {
+            Tab::General
+        };
+        if self.tab != tab {
+            self.switch_tab(tab);
+        }
+        self.close_shortcuts(ctx);
+        match tab {
+            Tab::AudioPlayer => self.open_audio(path),
+            Tab::DescribeVideo => self.open_video(path),
+            _ => self.open_file(path),
+        }
+    }
+
+    /// Notes a file chosen outside the window, such as on the computer's
+    /// right-click menu.
+    fn file_asked_for(&mut self, request: Request, when: Instant) {
+        let Request { path, read } = request;
+        let together = self.asked.last.take().filter(|(_, last)| when.duration_since(*last) < TOGETHER);
+        // Some file managers start the app twice for one double-click.
+        let repeated = together.as_ref().is_some_and(|(last, _)| *last == path);
+        self.asked.last = Some((path.clone(), when));
+        if repeated {
+            return;
+        }
+        self.asked.said = false;
+        if read && self.asked.read && together.is_some() {
+            return self.asked.files.push_back(path);
+        }
+        self.asked.files = VecDeque::from([path]);
+        self.asked.read = read;
+        self.asked.take_over = true;
+        if read {
+            // If finding them failed earlier, this tries again.
+            self.ensure_voices(self.settings.provider);
+        }
+    }
+
+    /// Opens the next file chosen outside the window, once it can be.
+    fn open_asked_file(&mut self, ctx: &egui::Context) {
+        let Some(path) = self.asked.files.front().cloned() else { return };
+        if !self.asked.read {
+            return self.open_in_its_tab(ctx, path);
+        }
+        if self.saving() {
+            return self.say_waiting(&path, |name| {
+                tf("{name} will be read aloud when the MP3 file is saved. Press Escape to cancel.", &[("name", name)])
+            });
+        }
+        if self.asked.take_over {
+            self.stop_playing();
+            self.stop_speaking();
+        }
+        // When something stops or finishes, its last message comes back here.
+        let busy = self.general.loading.is_some() || self.playing();
+        if self.general.job.is_some() || (busy && !self.asked.take_over) {
+            return;
+        }
+        if self.finding_voices() {
+            return self.say_waiting(&path, |name| {
+                tf("{name} will be read aloud when it is ready. Press Escape to stop.", &[("name", name)])
+            });
+        }
+        let mut rest = std::mem::take(&mut self.asked.files);
+        rest.pop_front();
+        if self.tab != Tab::General {
+            self.switch_tab(Tab::General);
+        }
+        self.close_shortcuts(ctx);
+        self.open_file(path);
+        // Not if it can't be read, which the status bar now says.
+        if self.general.loading.is_some() {
+            self.read_aloud();
+        }
+        self.asked.files = rest;
+        self.asked.take_over = false;
+        self.asked.said = false;
+    }
+
+    /// Says once that a file is waiting, and how to cancel it.
+    fn say_waiting(&mut self, path: &Path, message: impl FnOnce(&String) -> String) {
+        if !std::mem::replace(&mut self.asked.said, true) {
+            self.set_info(message(&crate::text::display_name(path)));
         }
     }
 
@@ -421,6 +531,7 @@ impl App {
         }
         self.handle_shortcuts(&ctx);
         self.open_dropped_file(&ctx);
+        self.open_asked_file(&ctx);
         egui::Panel::bottom("status_bar").show(ui, |ui| self.status_bar(ui));
         // The tabs give up some room when space is short, as when text is made
         // much larger, so the controls beside them stay usable.
@@ -450,6 +561,13 @@ impl eframe::App for App {
         self.take_escape(raw_input);
     }
 
+    /// Called even while the window is hidden, when `ui` isn't, so that files
+    /// chosen outside it are read all the same.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_messages();
+        self.open_asked_file(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
@@ -457,6 +575,10 @@ impl eframe::App for App {
     /// Called on closing the window and on Cmd+Q, after which macOS ends the
     /// app without returning to `main`.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // First, so that a file chosen from now on gets a window of its own.
+        if let Some(listening) = &self.listening {
+            listening.stop();
+        }
         self.stop_for_exit();
         crate::unfinished::delete();
         crate::platform::stop_started_ollama();

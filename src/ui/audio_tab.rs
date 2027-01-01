@@ -591,6 +591,17 @@ impl App {
         }
     }
 
+    pub(super) fn playing(&self) -> bool {
+        self.audio.playing.is_some()
+    }
+
+    /// Stops playing, if anything is, and leaves any transcription to finish.
+    pub(super) fn stop_playing(&mut self) {
+        if self.audio.playing.is_some() {
+            self.stop_audio();
+        }
+    }
+
     fn stop_transcribing(&mut self) {
         if let Some(control) = &self.audio.transcribing {
             control.request_stop();

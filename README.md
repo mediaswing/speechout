@@ -107,6 +107,26 @@ such as the currency, is said once at the start, and empty cells are left out.
 Files that use semicolons or tabs between values, as some spreadsheets save them,
 work too.
 
+To have a file read without opening the app first, right-click it, or select it and
+press Shift+F10 on Windows or Ubuntu, and choose **Read aloud with Common Speech
+Output**. A photo is described, then the description is read. It is there for every kind
+of document and image the app reads, once the app is installed:
+
+| System | Where it is |
+| --- | --- |
+| Windows 11 | Under **Show more options** |
+| Windows 10 | On the menu itself |
+| macOS | Under **Services** or **Quick Actions**. If it is missing, turn it on in System Settings, under **Keyboard**, **Keyboard Shortcuts**, **Services**, where you can also give it a shortcut |
+| Ubuntu | On the menu in Files, which needs the recommended `python3-nautilus` package and for Files to be restarted, such as by signing out and in. In other file managers, **Open With** opens the file in the app, and Ctrl+R then reads it |
+
+It is for one file at a time, which is read in the service and voice chosen on the General tab, so with
+a cloud voice the text is sent to that service. If the app is already open, the file
+opens in that window and takes the place of anything being read aloud or played, but
+waits for an MP3 that is being saved. Escape cancels it. In a terminal,
+`speechout --read FILE` does the same, and `speechout FILE` only opens the file.
+
+Other files of plain text, such as Markdown and source code, are read as TXT files are.
+
 When you choose a photo, the local AI system describes it, and the description is
 ready to read aloud or save. If Ollama is installed but not running, the app starts
 it as soon as you choose a photo and says so in the status bar, and Ollama keeps
@@ -374,6 +394,7 @@ vcpkg install "libheif[core,libde265]:x64-windows-static-md"
 | `src/transcribe/` | Telling speech from music, whisper.cpp, and telling speakers apart |
 | `src/wordlist.rs`, `wordlists/` | Wordlists and the examples |
 | `src/store.rs` | The SQLite database |
+| `src/handover.rs` | Passing a file to the window already open |
 | `src/i18n.rs`, `assets/translations/` | Translations, the built-in Welsh and the template |
 
 

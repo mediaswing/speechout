@@ -178,6 +178,8 @@ impl App {
                 egui::Popup::close_all(ctx);
             } else if self.shortcuts_open {
                 self.close_shortcuts(ctx);
+            } else if !self.asked.files.is_empty() {
+                self.stop();
             } else if on_audio && self.audio.busy() {
                 self.stop_audio();
             } else if on_video && self.video.busy() {

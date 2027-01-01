@@ -3,6 +3,7 @@
 
 mod audio;
 mod document;
+mod handover;
 mod i18n;
 mod id3;
 mod logging;
@@ -25,10 +26,15 @@ mod web;
 mod wordlist;
 mod worker;
 
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// The app's name, as the window, the installers and the README give it.
 pub const APP_TITLE: &str = "Common Speech Output";
+
+/// The command on the right-click menu of files the app can read.
+pub const READ_ALOUD_MENU: &str = "Read aloud with Common Speech Output";
 
 /// The executable's name, as installed and typed: `speechout`, from the
 /// `[[bin]]` in Cargo.toml. It is also this crate's name, so log targets start with it.
@@ -38,6 +44,8 @@ const USAGE: &str = "Common Speech Output
 
 Usage:
   speechout                     Start the application
+  speechout FILE                Start the application and open FILE
+  speechout --read FILE         Open a document or image and read it aloud
   speechout --version           Print the version
   speechout --help              Print this help
   speechout --package-macos DIR Build an ad hoc signed installer package (.pkg) in DIR (macOS)
@@ -62,13 +70,23 @@ fn attach_parent_console() {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // A file's name needn't be Unicode.
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     #[cfg(all(windows, not(debug_assertions)))]
-    if !args.is_empty() {
+    // Not when opening the window, which would then end with the command prompt.
+    if args.first().is_some_and(|arg| arg.to_string_lossy().starts_with('-')) && (args[0] != "--read" || args.len() < 2)
+    {
         attach_parent_console();
     }
-    match args.first().map(String::as_str) {
-        None => run_gui(),
+    match args.first().map(|arg| arg.to_string_lossy()).as_deref() {
+        None => run_gui(None),
+        Some("--read") => match args.get(1) {
+            Some(file) => run_gui(Some(request(file, true))),
+            None => {
+                eprintln!("--read needs a file\n\n{USAGE}");
+                ExitCode::from(2)
+            }
+        },
         Some("--version" | "-V") => {
             println!("{BIN_NAME} {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -83,6 +101,7 @@ fn main() -> ExitCode {
         Some("--package-deb") => package(args.get(1)),
         #[cfg(windows)]
         Some("--package-msi") => package(args.get(1)),
+        Some(other) if !other.starts_with('-') => run_gui(Some(request(&args[0], false))),
         Some(other) => {
             eprintln!("Unknown option: {other}\n\n{USAGE}");
             ExitCode::from(2)
@@ -90,8 +109,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn package(dir: Option<&String>) -> ExitCode {
-    let dir = std::path::PathBuf::from(dir.map_or("dist", String::as_str));
+/// A file given on the command line. The window it may be passed to has a
+/// current folder of its own, so its path is made absolute.
+fn request(file: &OsString, read: bool) -> handover::Request {
+    handover::Request { path: std::path::absolute(file).unwrap_or_else(|_| file.into()), read }
+}
+
+fn package(dir: Option<&OsString>) -> ExitCode {
+    let dir = dir.map_or_else(|| PathBuf::from("dist"), PathBuf::from);
     match package::build(&dir) {
         Ok(path) => {
             println!("{}", path.display());
@@ -104,7 +129,9 @@ fn package(dir: Option<&String>) -> ExitCode {
     }
 }
 
-fn run_gui() -> ExitCode {
+/// Opens the window, and `file` in it if there is one. If a window is already
+/// open, it is given the file instead.
+fn run_gui(file: Option<handover::Request>) -> ExitCode {
     // The settings say where the log goes, so they come first. If either can't
     // be opened, the app still runs and the status bar says what went wrong.
     let mut problems = Vec::new();
@@ -125,6 +152,17 @@ fn run_gui() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Before the log, as starting one puts an older one aside.
+    let mut window = handover::window(&store::data_dir());
+    if let (Some(window), Some(file)) = (&mut window, &file)
+        && !window.is_first()
+    {
+        #[cfg(windows)]
+        platform::let_window_come_forward();
+        if window.hand_over(file) {
+            return ExitCode::SUCCESS;
+        }
+    }
     let settings = store.settings().unwrap_or_default();
     if !settings.language.is_empty() {
         if let Err(e) = i18n::set_language(&settings.language) {
@@ -174,6 +212,13 @@ fn run_gui() -> ExitCode {
             let mut app = ui::App::new(&cc.egui_ctx, store, dialogs, problems.join(" "));
             // Here rather than in App::new, so that tests never reach GitHub.
             app.check_for_updates_at_startup();
+            let rep = app.reporter();
+            if let Some(file) = file {
+                rep.open_file(file);
+            }
+            #[cfg(target_os = "macos")]
+            platform::offer_service(rep.clone());
+            app.listening = window.map(|window| window.listen(move |file| rep.open_file(file)));
             Ok(Box::new(app))
         }),
     );

@@ -17,6 +17,10 @@
 //! * `restrict_dir_to_owner(dir)` and `create_private_file(path)`: keep the
 //!   database, which holds API keys, away from other users of the computer.
 //!
+//! macOS also has `offer_service(rep)`, in `finder.rs`, which answers the
+//! right-click menu. The other systems run `speechout --read <file>` instead,
+//! and Windows has `let_window_come_forward()` for when a window is already open.
+//!
 //! Programs are always started directly, by absolute path where the system
 //! allows, and never through a shell, so file names and voice names can't be
 //! interpreted as commands. Text goes through standard input, so it never
@@ -36,8 +40,16 @@ mod imp;
 #[path = "linux.rs"]
 mod imp;
 
+#[cfg(windows)]
+pub use imp::let_window_come_forward;
+
 #[cfg(unix)]
 mod unix;
+
+#[cfg(target_os = "macos")]
+mod finder;
+#[cfg(target_os = "macos")]
+pub use finder::offer_service;
 
 pub use imp::{
     create_private_file, ffmpeg_help, ffmpeg_installer, ffmpeg_programs, heic_to_jpeg, restrict_dir_to_owner,

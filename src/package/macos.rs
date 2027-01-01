@@ -182,7 +182,27 @@ fn distribution_xml() -> String {
     )
 }
 
+/// The kinds of file with "Read Aloud" on their right-click menu in Finder:
+/// macOS's names for `document::EXTENSIONS`.
+const FILE_TYPES: &[&str] = &[
+    "com.adobe.pdf",
+    "public.plain-text",
+    "org.openxmlformats.wordprocessingml.document",
+    "org.oasis-open.opendocument.text",
+    "org.openxmlformats.presentationml.presentation",
+    "org.idpf.epub-container",
+    "public.comma-separated-values-text",
+    "org.openxmlformats.spreadsheetml.sheet",
+    "org.oasis-open.opendocument.spreadsheet",
+    "public.jpeg",
+    "public.heic",
+    "public.heif",
+    "public.jpeg-xl",
+];
+
 fn info_plist() -> String {
+    let menu = crate::READ_ALOUD_MENU;
+    let file_types: String = FILE_TYPES.iter().map(|t| format!("<string>{t}</string>")).collect();
     let version = env!("CARGO_PKG_VERSION");
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -203,6 +223,16 @@ fn info_plist() -> String {
     <key>LSArchitecturePriority</key><array><string>arm64</string></array>
     <key>LSMinimumSystemVersion</key><string>11.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>{menu}</string></dict>
+            <key>NSMessage</key><string>readAloud</string>
+            <key>NSPortName</key><string>{APP_NAME}</string>
+            <key>NSRequiredContext</key><dict/>
+            <key>NSSendFileTypes</key><array>{file_types}</array>
+        </dict>
+    </array>
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 </dict>
 </plist>

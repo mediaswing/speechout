@@ -1160,11 +1160,11 @@ Replace them?</english>
     <translated></translated>
   </message>
   <message>
-    <english>Stopping.</english>
+    <english>Stopped opening {name}.</english>
     <translated></translated>
   </message>
   <message>
-    <english>Stopped opening {name}.</english>
+    <english>Stopping.</english>
     <translated></translated>
   </message>
   <message>
@@ -1293,6 +1293,10 @@ Replace them?</english>
   </message>
   <message>
     <english>Tabs</english>
+    <translated></translated>
+  </message>
+  <message>
+    <english>{name} will be read aloud when the MP3 file is saved. Press Escape to cancel.</english>
     <translated></translated>
   </message>
   <message>

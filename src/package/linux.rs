@@ -8,23 +8,69 @@ use anyhow::Context;
 
 const DEB_DEPENDS: &str = "libc6 (>= 2.35), libgcc-s1, libstdc++6, libasound2t64 | libasound2, \
 libgl1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, espeak-ng";
-const DEB_RECOMMENDS: &str = "libheif-examples, ffmpeg, xdg-desktop-portal, at-spi2-core, orca";
+const DEB_RECOMMENDS: &str = "libheif-examples, ffmpeg, xdg-desktop-portal, at-spi2-core, orca, python3-nautilus";
 
 /// `Exec`, `StartupWMClass` and the file's own name are the executable's name,
 /// `crate::BIN_NAME`, which the window gives as its app id (src/main.rs), so
 /// Wayland desktops can match the window to this entry and its icon.
+///
+/// `MimeType` lists the app under "Open With". That only opens the file, and
+/// doesn't read it, because a desktop with no other app for a kind of file uses
+/// this one when a file is double-clicked.
 const DESKTOP_ENTRY: &str = "[Desktop Entry]
 Type=Application
 Name=Common Speech Output
 GenericName=Text to speech reader
 Comment=Read documents aloud and describe photos
-Exec=speechout
+Exec=speechout %f
 Icon=commonspeech
 Terminal=false
 Categories=Utility;Accessibility;AudioVideo;Audio;
 Keywords=speech;tts;screen reader;accessibility;pdf;docx;odt;pptx;epub;ebook;csv;xlsx;ods;mp3;
 StartupWMClass=speechout
+MimeType=application/pdf;text/plain;text/csv;application/epub+zip;\
+application/vnd.openxmlformats-officedocument.wordprocessingml.document;\
+application/vnd.openxmlformats-officedocument.presentationml.presentation;\
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;\
+application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;\
+image/jpeg;image/heif;image/heic;image/jxl;
 ";
+
+/// Puts "Read aloud" on the right-click menu in Files (Nautilus), Ubuntu's file manager, which
+/// takes only extensions. The python3-nautilus package loads this one.
+fn nautilus_extension() -> String {
+    let extensions: Vec<String> = crate::document::EXTENSIONS.iter().map(|e| format!("\".{e}\"")).collect();
+    format!(
+        r#"# "Read aloud" on the right-click menu of files Common Speech Output can read.
+from gi.repository import Gio, GObject, Nautilus
+
+EXTENSIONS = ({extensions})
+
+
+class CommonSpeechMenu(GObject.GObject, Nautilus.MenuProvider):
+    # Older versions of Files pass the window as well, before the files.
+    def get_file_items(self, *args):
+        files = args[-1]
+        if len(files) != 1 or files[0].is_directory():
+            return []
+        path = files[0].get_location().get_path()
+        if path is None or not path.lower().endswith(EXTENSIONS):
+            return []
+        item = Nautilus.MenuItem(name="CommonSpeechMenu::Read", label="{label}")
+        item.connect("activate", self.read, path)
+        return [item]
+
+    def get_background_items(self, *args):
+        return []
+
+    def read(self, _item, path):
+        Gio.Subprocess.new(["/usr/bin/{bin}", "--read", path], Gio.SubprocessFlags.NONE)
+"#,
+        extensions = extensions.join(", "),
+        label = crate::READ_ALOUD_MENU,
+        bin = crate::BIN_NAME,
+    )
+}
 
 const COPYRIGHT: &str = "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: commonspeech
@@ -119,6 +165,7 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
     let files: Vec<DebFile> = vec![
         (BIN_PATH, 0o755, binary),
         ("./usr/share/applications/speechout.desktop", 0o644, DESKTOP_ENTRY.as_bytes().to_vec()),
+        ("./usr/share/nautilus-python/extensions/speechout.py", 0o644, nautilus_extension().into_bytes()),
         (
             "./usr/share/icons/hicolor/256x256/apps/commonspeech.png",
             0o644,
@@ -144,6 +191,8 @@ pub fn build(out_dir: &Path) -> anyhow::Result<PathBuf> {
         "./usr/bin/",
         "./usr/share/",
         "./usr/share/applications/",
+        "./usr/share/nautilus-python/",
+        "./usr/share/nautilus-python/extensions/",
         "./usr/share/icons/",
         "./usr/share/icons/hicolor/",
         "./usr/share/icons/hicolor/256x256/",
@@ -212,9 +261,19 @@ mod tests {
     }
 
     #[test]
+    fn files_have_read_aloud_on_their_menus() {
+        let mime_types = DESKTOP_ENTRY.lines().find(|l| l.starts_with("MimeType=")).unwrap();
+        assert!(mime_types.ends_with("image/jxl;"), "the list is on one line: {mime_types}");
+        assert!(!DESKTOP_ENTRY.contains("--read"), "double-clicking a file must not read it aloud");
+        let extension = nautilus_extension();
+        assert!(extension.contains("(\".pdf\", ") && extension.contains("\".jxl\")"), "{extension}");
+        assert!(extension.contains("[\"/usr/bin/speechout\", \"--read\", path]"), "{extension}");
+    }
+
+    #[test]
     fn installs_and_starts_the_program_by_its_name() {
         assert_eq!(BIN_PATH, format!("./usr/bin/{}", crate::BIN_NAME));
-        assert!(DESKTOP_ENTRY.contains(&format!("\nExec={}\n", crate::BIN_NAME)));
+        assert!(DESKTOP_ENTRY.contains(&format!("\nExec={} %f\n", crate::BIN_NAME)));
         assert!(DESKTOP_ENTRY.contains(&format!("\nStartupWMClass={}\n", crate::BIN_NAME)));
         assert!(DESKTOP_ENTRY.contains("\nName=Common Speech Output\n"));
     }

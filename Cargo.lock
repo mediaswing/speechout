@@ -767,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "commonspeech"
-version = "6.2.5"
+version = "6.3.2"
 dependencies = [
  "anyhow",
  "base64",
@@ -784,6 +784,9 @@ dependencies = [
  "libheif-rs",
  "log",
  "mp3lame-encoder",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "pdf-extract",
  "quick-xml 0.42.0",
  "regex",

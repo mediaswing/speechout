@@ -2446,3 +2446,136 @@ fn closing_while_saving_a_video_leaves_nothing_behind() {
     assert_eq!(hidden(), 0);
     assert!(!dir.path().join("copy.mov").exists());
 }
+
+/// As choosing "Read aloud" on a file's right-click menu does.
+fn ask_to_read(h: &mut Window, path: &Path) {
+    app(h).reporter().open_file(Request { path: path.to_owned(), read: true });
+    h.run_steps(3);
+}
+
+/// Lets time pass, so that the next file isn't taken as chosen with the last.
+fn later(h: &mut Window) {
+    app_mut(h).asked.last = None;
+}
+
+fn pretend_job(h: &mut Window, kind: general::JobKind) -> std::sync::Arc<crate::worker::Control> {
+    let control = std::sync::Arc::new(crate::worker::Control::default());
+    app_mut(h).general.job = Some((kind, control.clone()));
+    control
+}
+
+#[test]
+fn a_file_from_the_right_click_menu_is_opened_to_be_read_aloud() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("menu.txt");
+    std::fs::write(&path, "Hello.").unwrap();
+    let (mut h, _) = window();
+    command(&mut h, Key::Num2);
+    // The voices are still being found, as when the app has just started.
+    let provider = app(&h).settings.provider;
+    let voices = app_mut(&mut h).general.voices.insert(provider, Loadable::Loading).unwrap();
+    ask_to_read(&mut h, &path);
+    assert_eq!(app(&h).asked.files.len(), 1, "it waits for the chosen voice");
+    assert!(status(&h).starts_with("menu.txt will be read aloud when it is ready"), "{}", status(&h));
+    app_mut(&mut h).general.voices.insert(provider, voices);
+    let ctx = h.ctx.clone();
+    // What eframe calls while the window is hidden does the same.
+    app_mut(&mut h).open_asked_file(&ctx);
+    assert_eq!(app(&h).tab, Tab::General);
+    assert_eq!(app(&h).general.loading.as_deref(), Some("menu.txt"));
+    assert!(app(&h).general.after_loading == Some(general::JobKind::Speaking), "it is read once open");
+    // Stopped here, so that the tests make no sound.
+    app_mut(&mut h).stop();
+}
+
+#[test]
+fn a_file_from_the_right_click_menu_takes_over_from_what_is_being_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, _) = window();
+    let control = pretend_job(&mut h, general::JobKind::Speaking);
+    // Not a kind that can be read, so that the tests make no sound.
+    ask_to_read(&mut h, &dir.path().join("menu.xyz"));
+    assert!(control.stopped(), "what was being read is stopped");
+    assert_eq!(app(&h).asked.files.len(), 1, "and waited for");
+    // As when the worker says it has stopped.
+    app_mut(&mut h).general.finish_job();
+    h.run_steps(3);
+    assert!(app(&h).asked.files.is_empty());
+    assert!(status(&h).contains("can't be read"), "{}", status(&h));
+    assert!(app(&h).general.after_loading.is_none() && app(&h).general.job.is_none());
+}
+
+#[test]
+fn a_file_from_the_right_click_menu_waits_for_an_mp3_to_be_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, _) = window();
+    let control = pretend_job(&mut h, general::JobKind::Saving);
+    ask_to_read(&mut h, &dir.path().join("menu.xyz"));
+    assert!(status(&h).starts_with("menu.xyz will be read aloud when the MP3 file is saved"), "{}", status(&h));
+    escape(&mut h);
+    assert!(status(&h).starts_with("Stopped opening menu.xyz"), "{}", status(&h));
+    assert!(app(&h).asked.files.is_empty() && !control.stopped(), "only the file is cancelled");
+    later(&mut h);
+    ask_to_read(&mut h, &dir.path().join("menu.xyz"));
+    assert_eq!(app(&h).asked.files.len(), 1);
+    app_mut(&mut h).general.finish_job();
+    h.run_steps(3);
+    assert!(status(&h).contains("can't be read"), "it is opened after saving: {}", status(&h));
+}
+
+#[test]
+fn escape_cancels_a_file_waiting_for_the_last_to_stop() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, _) = window();
+    pretend_job(&mut h, general::JobKind::Speaking);
+    ask_to_read(&mut h, &dir.path().join("menu.xyz"));
+    escape(&mut h);
+    app_mut(&mut h).general.finish_job();
+    h.run_steps(3);
+    assert!(!status(&h).contains("can't be read"), "it was opened anyway");
+}
+
+#[test]
+fn files_chosen_together_are_read_in_turn_and_later_ones_take_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let [a, b, c] = ["a.xyz", "b.xyz", "c.xyz"].map(|name| dir.path().join(name));
+    let (mut h, _) = window();
+    pretend_job(&mut h, general::JobKind::Speaking);
+    for path in [&a, &b, &b] {
+        ask_to_read(&mut h, path);
+    }
+    assert_eq!(app(&h).asked.files, [a, b.clone()]);
+    // The first has been opened and is being read.
+    app_mut(&mut h).asked.files.pop_front();
+    app_mut(&mut h).asked.take_over = false;
+    let first = pretend_job(&mut h, general::JobKind::Speaking);
+    h.run_steps(3);
+    assert!(!first.stopped(), "the second waits for the first to finish");
+    assert_eq!(app(&h).asked.files, [b]);
+    later(&mut h);
+    ask_to_read(&mut h, &c);
+    assert!(first.stopped());
+    assert_eq!(app(&h).asked.files, [c]);
+}
+
+#[test]
+fn voices_that_failed_are_looked_for_again_when_a_file_is_to_be_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut h, _) = window();
+    let provider = app(&h).settings.provider;
+    app_mut(&mut h).general.voices.insert(provider, Loadable::Failed);
+    let request = Request { path: dir.path().join("menu.xyz"), read: true };
+    app_mut(&mut h).file_asked_for(request, Instant::now());
+    assert!(app(&h).finding_voices());
+}
+
+#[test]
+fn a_file_opened_from_outside_is_not_read_aloud() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notes.md");
+    std::fs::write(&path, "Some plain words.").unwrap();
+    let (mut h, _) = window();
+    app(&h).reporter().open_file(Request { path, read: false });
+    wait_for_status(&mut h, "notes.md is ready to read aloud: 3 words");
+    assert!(app(&h).general.job.is_none());
+}

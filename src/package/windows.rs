@@ -1,6 +1,7 @@
 //! The Windows installer: `speechout --package-msi <dir>` builds an `.msi`
 //! that installs the running executable, and any DLLs beside it, into
-//! `C:\Program Files\Common Speech Output` and adds a Start menu shortcut.
+//! `C:\Program Files\Common Speech Output` adds a Start menu shortcut,
+//! and puts "Read aloud" on the right-click menu of the files the app reads.
 //! Opened by double-clicking, it shows the standard installer dialogs
 //! (WixUI_InstallDir): welcome, licence, folder, install and finish, with a
 //! box on the last one to open the app. `msiexec /qn` still installs silently.
@@ -82,6 +83,30 @@ fn dlls_beside(exe: &Path) -> anyhow::Result<Vec<PathBuf>> {
     Ok(dlls)
 }
 
+/// The command on the right-click menu of each kind of file the app reads, in
+/// Explorer's own place for commands that don't depend on which app opens the
+/// file. Windows 11 lists it under "Show more options". It is only there for
+/// one file at a time, as Explorer would start the app once for each.
+fn read_aloud_menu() -> String {
+    let (label, bin) = (crate::READ_ALOUD_MENU, crate::BIN_NAME);
+    crate::document::EXTENSIONS
+        .iter()
+        .map(|extension| {
+            format!(
+                r#"        <Component Id="ReadAloud_{extension}">
+          <RegistryKey Root="HKLM" Key="Software\Classes\SystemFileAssociations\.{extension}\shell\{bin}.read">
+            <RegistryValue Type="string" Value="{label}" KeyPath="yes" />
+            <RegistryValue Name="Icon" Type="string" Value="&quot;[#MainExe]&quot;,0" />
+            <RegistryValue Name="MultiSelectModel" Type="string" Value="Single" />
+            <RegistryValue Key="command" Type="string" Value="&quot;[#MainExe]&quot; --read &quot;%1&quot;" />
+          </RegistryKey>
+        </Component>
+"#
+            )
+        })
+        .collect()
+}
+
 /// The installer's WiX source, installing the executable at `exe` and `dlls`,
 /// with the plain text `licence` installed and `licence_rtf` shown in a dialog.
 fn wxs(exe: &Path, dlls: &[PathBuf], licence: &Path, licence_rtf: &Path) -> String {
@@ -97,6 +122,7 @@ fn wxs(exe: &Path, dlls: &[PathBuf], licence: &Path, licence_rtf: &Path) -> Stri
             format!("        <Component><File Source=\"{}\" /></Component>\n", xml_escape(&dll.display().to_string()))
         })
         .collect();
+    let read_aloud_menu = read_aloud_menu();
     // The shortcut isn't advertised, because an advertised one must name an icon
     // from the Icon table, which would store a second, uncompressed copy of the
     // program. Windows shows the installed executable's own icon for it. A
@@ -144,7 +170,7 @@ fn wxs(exe: &Path, dlls: &[PathBuf], licence: &Path, licence_rtf: &Path) -> Stri
           <RegistryValue Root="HKLM" Key="Software\{MANUFACTURER}\{APP_NAME}" Name="InstallFolder"
                          Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         </Component>
-{dll_components}      </Directory>
+{read_aloud_menu}{dll_components}      </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut">
@@ -244,6 +270,17 @@ mod tests {
         let remembered = r#"Root="HKLM" Key="Software\mediaswing\Common Speech Output" Name="InstallFolder""#;
         assert_eq!(source.matches(remembered).count(), 2, "{source}");
         assert!(source.contains(r#"Value="[INSTALLFOLDER]""#));
+    }
+
+    #[test]
+    fn every_kind_of_file_has_read_aloud_on_its_menu() {
+        let source = wxs(Path::new("a.exe"), &[], Path::new("l.txt"), Path::new("l.rtf"));
+        for extension in crate::document::EXTENSIONS {
+            let key = format!(r"Software\Classes\SystemFileAssociations\.{extension}\shell\speechout.read");
+            assert_eq!(source.matches(&format!("Key=\"{key}\"")).count(), 1, "{extension}");
+        }
+        // Quoted, so that a path with spaces is one argument.
+        assert!(source.contains(r#"Value="&quot;[#MainExe]&quot; --read &quot;%1&quot;""#));
     }
 
     #[test]

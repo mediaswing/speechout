@@ -70,9 +70,37 @@ impl FileKind {
         }
     }
 
+    /// As `of`, but files of other kinds that hold plain text count as TXT, such
+    /// as Markdown and source code: file managers offer to open those too.
+    pub fn of_file(path: &Path) -> Option<Self> {
+        Self::of(path).or_else(|| holds_plain_text(path).then_some(FileKind::Txt))
+    }
+
     pub fn is_image(self) -> bool {
         matches!(self, FileKind::Jpeg | FileKind::Heif | FileKind::JpegXl)
     }
+}
+
+/// Text, but with so much else in it that it makes no sense read aloud.
+const MARKUP: &[&str] = &["htm", "html", "xhtml", "mht", "mhtml", "xml", "svg", "rtf", "ps", "eps"];
+
+/// Whether the file starts with nothing but text, in any encoding that
+/// `decode_text` knows.
+fn holds_plain_text(path: &Path) -> bool {
+    let extension = path.extension().unwrap_or_default();
+    if MARKUP.iter().any(|m| extension.eq_ignore_ascii_case(m)) {
+        return false;
+    }
+    // Opening something other than a file, such as a pipe, could wait forever.
+    if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
+        return false;
+    }
+    let mut start = Vec::new();
+    if std::fs::File::open(path).and_then(|f| f.take(8192).read_to_end(&mut start)).is_err() {
+        return false;
+    }
+    encoding_rs::Encoding::for_bom(&start).is_some()
+        || !start.iter().any(|b| b.is_ascii_control() && !b.is_ascii_whitespace())
 }
 
 /// The extensions offered in the file picker.
@@ -1023,6 +1051,7 @@ pub(crate) mod tests {
 
     #[test]
     fn knows_file_kinds_whatever_their_case() {
+        assert_eq!(FileKind::of_file(Path::new("a.PDF")), Some(FileKind::Pdf));
         assert_eq!(FileKind::of(Path::new("a.PDF")), Some(FileKind::Pdf));
         assert_eq!(FileKind::of(Path::new("a.JpG")), Some(FileKind::Jpeg));
         assert_eq!(FileKind::of(Path::new("a.heif")), Some(FileKind::Heif));
@@ -1566,5 +1595,23 @@ pub(crate) mod tests {
             let xhtml = format!("<html><body><p>one{br}two</p></body></html>");
             assert_eq!(xhtml_text(&xhtml, &HashSet::new()).0, "one\ntwo", "{br}");
         }
+    }
+
+    #[test]
+    fn other_files_of_plain_text_are_read_as_txt() {
+        let dir = tempfile::tempdir().unwrap();
+        let kind = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            FileKind::of_file(&path)
+        };
+        assert_eq!(kind("notes.md", "# Caf\u{e9}\r\n\tHello".as_bytes()), Some(FileKind::Txt));
+        assert_eq!(kind("script.py", b"print('caf\xe9')\n"), Some(FileKind::Txt));
+        assert_eq!(kind("README", b"Hello"), Some(FileKind::Txt));
+        assert_eq!(kind("utf16.log", b"\xff\xfeH\0i\0"), Some(FileKind::Txt));
+        assert_eq!(kind("program.exe", b"MZ\x90\0\x03\0"), None);
+        assert_eq!(kind("page.HTML", b"<p>Hello</p>"), None);
+        assert_eq!(FileKind::of_file(dir.path()), None);
+        assert_eq!(FileKind::of_file(&dir.path().join("missing.md")), None);
     }
 }

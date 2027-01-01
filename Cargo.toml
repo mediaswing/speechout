@@ -1,6 +1,6 @@
 [package]
 name = "commonspeech"
-version = "6.2.5"
+version = "6.3.2"
 edition = "2024"
 # The newest that any dependency needs.
 rust-version = "1.95"
@@ -74,6 +74,12 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-future = "0.3"
+
+# Answers "Read Aloud" on Finder's right-click menu (src/platform/finder.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSPasteboard", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL"] }
 
 # Release packaging (src/package/linux.rs): builds the .deb in Rust.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]

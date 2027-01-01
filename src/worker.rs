@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use log::Level;
 
 use crate::audio::{self, Playback};
 use crate::document::{self, Chapter, Document, FileKind};
+use crate::handover::Request;
 use crate::i18n::{t, tf};
 use crate::playlist::Track;
 use crate::saving::{self, Output};
@@ -28,6 +29,8 @@ use crate::web;
 use crate::wordlist::{Substitutions, Wordlist};
 
 pub enum Msg {
+    /// A file chosen outside the window, and when.
+    Asked(Request, Instant),
     Voices(u64, Provider, Result<Vec<Voice>, String>),
     /// The models on the local AI server, and whether the user asked for them.
     /// The number says which request it answers.
@@ -89,6 +92,14 @@ impl Reporter {
     fn send(&self, msg: Msg) {
         let _ = self.tx.send(msg);
         self.ctx.request_repaint();
+    }
+
+    /// Asks the window to open a file chosen outside it, and to come to the
+    /// front, as it may be behind others and is where to stop any reading.
+    pub fn open_file(&self, request: Request) {
+        self.ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        self.send(Msg::Asked(request, Instant::now()));
     }
 
     /// Runs `job` on a new thread. If it panics, `on_panic` makes the answer

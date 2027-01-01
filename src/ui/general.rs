@@ -160,6 +160,11 @@ impl App {
         worker::load_voices(&self.rep, *id, provider, key);
     }
 
+    /// Whether the chosen service's voices are on their way.
+    pub(super) fn finding_voices(&self) -> bool {
+        matches!(self.general.voices.get(&self.settings.provider), Some(Loadable::Loading))
+    }
+
     /// Forgets a service's voices, and any answer about them still to come,
     /// because its API key has changed.
     pub(super) fn forget_voices(&mut self, provider: Provider) {
@@ -214,6 +219,8 @@ impl App {
         // A typed name starting with "-" must not look like an option to the
         // programs that convert photos.
         let path = std::path::absolute(&path).unwrap_or(path);
+        // This is wanted now, rather than anything still waiting.
+        self.asked.files.clear();
         // Choosing or dropping a file means reading a file.
         self.general.source = Source::File;
         self.general.path_input = path.display().to_string();
@@ -221,7 +228,7 @@ impl App {
         // what is read aloud is never a file other than the one in the box.
         self.general.opened = None;
         self.general.start_loading(Source::File, None);
-        let Some(kind) = FileKind::of(&path) else {
+        let Some(kind) = FileKind::of_file(&path) else {
             self.set_error(t("This kind of file can't be read. Choose a PDF, TXT, DOCX, ODT, PPTX, EPUB, CSV, XLSX, ODS, JPEG, JPEG XL, HEIF or HEIC file."));
             return;
         };
@@ -256,6 +263,7 @@ impl App {
     /// Fetches the page at the address in the box. Returns whether the address
     /// is one that can be asked for.
     pub(super) fn open_page(&mut self) -> bool {
+        self.asked.files.clear();
         self.general.source = Source::Web;
         self.general.page = None;
         self.general.start_loading(Source::Web, None);
@@ -527,8 +535,20 @@ impl App {
         }
     }
 
+    /// Whether an MP3 is being saved.
+    pub(super) fn saving(&self) -> bool {
+        matches!(self.general.job, Some((JobKind::Saving, _)))
+    }
+
     pub(super) fn stop(&mut self) {
-        if let Some((_, control)) = &self.general.job {
+        // Nothing waiting may start once Stop is pressed. A file waiting for an
+        // MP3 to be saved is all that stops: pressing it again stops the saving.
+        let waiting = self.asked.files.drain(..).next();
+        if let Some(path) = waiting
+            && (self.saving() || (self.general.job.is_none() && self.general.loading.is_none()))
+        {
+            self.set_info(tf("Stopped opening {name}.", &[("name", &display_name(&path))]));
+        } else if let Some((_, control)) = &self.general.job {
             control.request_stop();
             self.general.paused = false;
             self.set_info(t("Stopping."));
@@ -540,6 +560,17 @@ impl App {
         } else {
             self.set_info(t("Nothing is being read aloud."));
         }
+    }
+
+    /// Stops reading aloud, but not saving, to make way for something else.
+    /// Returns whether there is still something to wait for.
+    pub(super) fn stop_speaking(&mut self) -> bool {
+        let Some((JobKind::Speaking, control)) = &self.general.job else {
+            return false;
+        };
+        control.request_stop();
+        self.general.paused = false;
+        true
     }
 
     /// A full-width progress bar. Screen readers get it as a progress indicator

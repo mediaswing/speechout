@@ -1009,6 +1009,10 @@ Rhoi hon yn ei lle?</translated>
     <translated>Cadwch allwedd API ar gyfer {service} ar y tab Gosodiadau yn gyntaf.</translated>
   </message>
   <message>
+    <english>{name} will be read aloud when the MP3 file is saved. Press Escape to cancel.</english>
+    <translated>Bydd {name} yn cael ei darllen yn uchel pan fydd y ffeil MP3 wedi'i chadw. Pwyswch Escape i ganslo.</translated>
+  </message>
+  <message>
     <english>{name} will be read aloud when it is ready. Press Escape to stop.</english>
     <translated>Bydd {name} yn cael ei darllen yn uchel pan fydd yn barod. Pwyswch Escape i stopio.</translated>
   </message>

@@ -94,6 +94,15 @@ pub fn heic_to_jpeg(path: &Path) -> anyhow::Result<Vec<u8>> {
 /// Stops console programs flashing up a window.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Lets the window already open come to the front. Windows only allows that to
+/// the program just used, which is this one, unless it passes the right on.
+pub fn let_window_come_forward() {
+    use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+    // SAFETY: takes only a process id. If it fails, the window's taskbar
+    // button flashes instead.
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
 /// Starts Ollama's tray app, which runs the server in the background, or the
 /// server alone if the tray app is missing. Only the per-user folder Ollama's
 /// installer uses is searched, so nothing unexpected on PATH can be started.
