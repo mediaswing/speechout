@@ -13,6 +13,12 @@
   without reading it. On Ubuntu, the app is also listed under "Open With".
 - Other files of plain text, such as Markdown and source code, can be read.
 
+### Security
+
+- On Linux, the zbus library, which connects the app to screen readers, is updated for
+  [RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752), a fault that
+  could stop a program answering others on the same computer.
+
 ## [6.2.5] - 2026-12-31
 
 ### Changed
